@@ -133,12 +133,13 @@ def _end(event: Event) -> Position:
 
 
 def _check_events(events: Iterator[Event], path: str) -> tuple[list[Finding], list[Scalar]]:
-    """Reject constructs (P6) and collect every scalar, also before a syntax error."""
+    """Reject constructs (P6) and collect every scalar, also before a syntax error. Reading
+    stops at the first level over ``MAX_DEPTH`` (plan Z1.3.9b, D8): the cost of the scanner
+    grows with the square of the depth, so a small file would hold a command for hours."""
     findings: list[Finding] = []
     scalars: list[Scalar] = []
     stack: list[_Level] = []
     documents = 0
-    deepest = False
     try:
         for event in events:
             if isinstance(event, DocumentStartEvent):
@@ -187,10 +188,10 @@ def _check_events(events: Iterator[Event], path: str) -> tuple[list[Finding], li
                 stack.append(_Level(mapping=isinstance(event, MappingStartEvent)))
                 if isinstance(event, SequenceStartEvent):
                     stack[-1].expect_key = False
-                if len(stack) > MAX_DEPTH and not deepest:
-                    deepest = True
+                if len(stack) > MAX_DEPTH:
                     message = f"Lists and mappings must not nest deeper than {MAX_DEPTH} levels."
                     findings.append(finding(SYNTAX, message, path, _start(event)))
+                    return findings, scalars
     except Exception as exc:  # any library error is a finding, never a crash
         findings.append(finding(SYNTAX, _syntax(exc), path, _mark(exc)))
     return findings, scalars
