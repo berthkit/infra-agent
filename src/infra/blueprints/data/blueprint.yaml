@@ -1,0 +1,78 @@
+# The blueprint data (ADR-026, ADR-033; plan Z1.3.10e, D5; README.md beside it): a stage of
+# the network and a stage of data with PostgreSQL and a bucket. The parameters are what a
+# client chooses; every other value is fixed here and changed by a human in spec.yaml after
+# the expansion. The defaults pass the catalogue of aws (the test of the availability).
+apiVersion: "infra/v0"
+kind: "Blueprint"
+metadata:
+  name: "data"
+  maturity: "beta"
+  description: "A private network and a PostgreSQL database with a bucket. Automated backups of the database are deleted after 7 days, and previous versions of files in the bucket are deleted for good after 90 days."
+parameters:
+  - name: "cloud"
+    kind: "cloud"
+    description: "The platform of both stages."
+  - name: "region"
+    kind: "region"
+    description: "The region of both stages, one of the regions of the platform."
+  - name: "owner"
+    kind: "owner"
+    description: "The team or role that owns both stages (tag infra:owner)."
+  - name: "netStage"
+    kind: "stage"
+    default: "net"
+    description: "The identifier of the stage of the network."
+  - name: "dataStage"
+    kind: "stage"
+    default: "data"
+    description: "The identifier of the stage of the database and the bucket."
+  - name: "dataClass"
+    kind: "dataClass"
+    description: "The class of data of the stage of data: internal, or personal for personal data (GDPR)."
+  - name: "cidr"
+    kind: "field"
+    default: "10.0.0.0/20"
+    description: "The private IPv4 block of the network; another one for a second expansion in the environment."
+  - name: "egress"
+    kind: "field"
+    default: "none"
+    description: "The way out to the internet: none, or nat for a gateway with an hourly cost."
+  - name: "postgresVersion"
+    kind: "field"
+    default: "17"
+    description: "The major version of PostgreSQL, one the catalogue of the platform offers."
+  - name: "postgresSize"
+    kind: "field"
+    default: "small"
+    description: "The compute size of the database: small (2 vCPU, at least 8 GB of memory), medium (4 vCPU, 16 GB) or large (8 vCPU, 32 GB)."
+  - name: "postgresHighAvailability"
+    kind: "field"
+    default: false
+    description: "A standby of the database with automatic failover."
+stages:
+  - stage: {param: "netStage"}
+    dataClass: "internal"
+    components:
+      - type: "network"
+        name: "main"
+        cidr: {param: "cidr"}
+        egress: {param: "egress"}
+  - stage: {param: "dataStage"}
+    dataClass: {param: "dataClass"}
+    dependsOn: [{param: "netStage"}]
+    components:
+      - type: "postgres"
+        name: "db"
+        network: {ref: {stage: {param: "netStage"}, component: "main", output: "privateNetwork"}}
+        version: {param: "postgresVersion"}
+        size: {param: "postgresSize"}
+        storageGb: 20
+        highAvailability: {param: "postgresHighAvailability"}
+        backup:
+          retentionDays: 7
+      - type: "bucket"
+        name: "assets"
+        versioning: true
+        lifecycle:
+          expireAfterDays: null
+          noncurrentExpireAfterDays: 90

@@ -1,0 +1,45 @@
+# Vulnerabilities that .github/scripts/audit_deps.py reports without failing CI
+# (plan Z1.1.9, P8). Each entry needs id (CVE, GHSA or PYSEC; aliases match too),
+# package, reason, reviewed and expires. An entry expires at most 180 days after its
+# review, and an expired entry fails CI until someone reviews it again.
+
+[[ignore]]
+id = "CVE-2024-23342"
+package = "ecdsa"
+reason = "Minerva timing attack on P-256 signing, key generation and ECDH, with no planned fix upstream. Verification is not affected, and Checkov only verifies (VerifyingKey.verify in checkov/common/external_checks/verification); no SigningKey anywhere in checkov 3.4.3 (research Z1.1.9, F14)."
+reviewed = 2026-11-11
+expires = 2027-05-10
+
+# orjson 3.13.0 in the Checkov lock (via policy-sentry; rdflib imports it optionally).
+# Published 2026-12-08..10, no fixed release upstream as of 2026-12-11. Short expiry on
+# purpose: regenerate the Checkov lock once orjson ships a fix and drop these entries.
+# Reachability was checked in the installed Checkov 3.4.3 environment on 2026-12-11;
+# recheck when infra starts running Checkov on generated code (today only --version).
+
+[[ignore]]
+id = "PYSEC-2026-4403"
+package = "orjson"
+reason = "Hash-collision key substitution in orjson.loads() needs attacker-controlled JSON. Checkov does not import orjson; policy-sentry 0.13.2 calls orjson.loads only on its bundled IAM definition or the user's own ~/.policy_sentry file, never on scanned input. infra runs Checkov only for --version today."
+reviewed = 2026-12-11
+expires = 2027-01-11
+
+[[ignore]]
+id = "PYSEC-2026-4404"
+package = "orjson"
+reason = "Heap overflow in orjson.dumps() (strings followed by numbers in a list). policy-sentry never calls orjson.dumps; rdflib calls it only in its RDF parsers, serializers and SPARQL JSON results (reached through spdx-tools for SPDX RDF), which infra does not request. infra runs Checkov only for --version today."
+reviewed = 2026-12-11
+expires = 2027-01-11
+
+[[ignore]]
+id = "PYSEC-2026-4405"
+package = "orjson"
+reason = "Use-after-free when orjson.loads() gets an already released memoryview, an application bug rather than hostile input. policy-sentry passes bytes from Path.read_bytes(), never a memoryview."
+reviewed = 2026-12-11
+expires = 2027-01-11
+
+[[ignore]]
+id = "PYSEC-2026-4406"
+package = "orjson"
+reason = "Heap overflow in orjson.dumps() when closing deeply nested arrays. Same reachability as PYSEC-2026-4404: no orjson.dumps in policy-sentry, rdflib only in RDF and SPARQL code infra does not request, and infra runs Checkov only for --version today."
+reviewed = 2026-12-11
+expires = 2027-01-11

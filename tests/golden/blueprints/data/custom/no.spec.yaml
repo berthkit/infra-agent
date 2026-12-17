@@ -1,0 +1,36 @@
+# Expanded from a blueprint of infra. This file now belongs to you: edit it
+# like any spec.yaml; infra checks it the same way.
+apiVersion: "infra/v0"
+kind: "Stack"
+metadata:
+  client: "acme"
+  project: "shop"
+  environment: "dev"
+  stage: "no"
+  owner: "platform-team"
+  blueprint:
+    name: "data"
+    version: "0.1.0"
+spec:
+  cloud: "aws"
+  region: "eu-west-1"
+  dataClass: "personal"
+  dependsOn:
+    - "on"
+  components:
+    - type: "postgres"
+      name: "db"
+      network:
+        ref: "stage.on.main.privateNetwork"
+      version: "16"
+      size: "medium"
+      storageGb: 20
+      highAvailability: true
+      backup:
+        retentionDays: 7
+    - type: "bucket"
+      name: "assets"
+      versioning: true
+      lifecycle:
+        expireAfterDays: null
+        noncurrentExpireAfterDays: 90

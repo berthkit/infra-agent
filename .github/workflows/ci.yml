@@ -1,0 +1,370 @@
+# CI for infra-agent (plan Z1.1.7): lint, types and tests on Linux for Python 3.14 and
+# 3.15 and on Windows for 3.14, the amd64 image, and macOS on arm64 in PRs that change the
+# tools or their locks and on demand. Windows with 3.15, the arm64 image and macOS for
+# every other change run in weekly.yml on main (plan Z1.1.15, P1, P3: the Actions minutes
+# of GitHub Free). No Intel job since 2026-12-16: it was most of the cost of a run.
+# No push trigger: a PR run already tests the merge commit, and a PR is merged only when
+# it is not behind main (CONTRIBUTING.md; plan Z1.1.15, P2). Run it by hand on main.
+# changes tells lockgen and test-macos what a PR changes; lockgen rebuilds the locks from
+# the publishers when a lock or its trust anchors change (plan Z1.1.11).
+# ci-ok is the one required check: it fails unless every other job passed (plan Z1.1.8).
+# Actions are pinned by commit SHA; no secrets, no cloud access.
+name: ci
+
+on:
+  pull_request:
+    # No labeled: a labeled run would put a second ci-ok on the same commit (plan Z1.1.8,
+    # P3).
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # The same CPython builds (python-build-standalone) on every runner, not e.g. Homebrew.
+  UV_PYTHON_PREFERENCE: only-managed
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  changes:
+    name: changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      lock: ${{ steps.files.outputs.lock }}
+      platform: ${{ steps.files.outputs.platform }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2 # a PR's merge commit and both its parents (plan Z1.1.11, P2)
+      - name: what the pull request changes
+        id: files
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: python3 -I .github/scripts/changes.py
+
+  # Always runs, so ci-ok sees it; its steps run unless changes said lock=false, so an
+  # empty or unclear output still rebuilds the locks (plan Z1.1.11, P1; review r2, W1).
+  lockgen:
+    name: lockgen
+    needs: [changes]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # The uv archive setup-uv downloads on this runner and its sha256 from the release's
+    # sha256.sum (uv 0.13.7, read 2026-11-12; plan Z1.1.13, P8). Same values in README.md
+    # and weekly.yml (tests/ci/test_workflow.py).
+    env:
+      INFRA_UV_ARCHIVE: uv-x86_64-unknown-linux-gnu.tar.gz
+      INFRA_UV_SHA256: "c5221ff41b7892bfc223543883600125f6a47fe845093e0f5bdff4f359196d83"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: needs.changes.outputs.lock != 'false'
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        if: needs.changes.outputs.lock != 'false'
+        with:
+          version: "0.13.7"
+          checksum: ${{ env.INFRA_UV_SHA256 }}
+          python-version: "3.14"
+      # Rebuilds every lock from the publishers' releases and fails on a difference or
+      # on an image tag that points to a newer digest (--fail-on-stale, plan P5).
+      - name: the locks and image pins still match their sources
+        if: needs.changes.outputs.lock != 'false'
+        env:
+          GH_TOKEN: ${{ github.token }} # gh api and gh attestation verify, read only
+        run: uv run --locked python -m infra.adapters.tools._lockgen --check --fail-on-stale
+
+  lint:
+    name: lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # The uv archive setup-uv downloads on this runner and its sha256 from the release's
+    # sha256.sum (uv 0.13.7, read 2026-11-12; plan Z1.1.13, P8). Same values in README.md
+    # and weekly.yml (tests/ci/test_workflow.py).
+    env:
+      INFRA_UV_ARCHIVE: uv-x86_64-unknown-linux-gnu.tar.gz
+      INFRA_UV_SHA256: "c5221ff41b7892bfc223543883600125f6a47fe845093e0f5bdff4f359196d83"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # gitleaks scans the whole history
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: "0.13.7"
+          checksum: ${{ env.INFRA_UV_SHA256 }}
+          python-version: "3.14"
+      - run: uv sync --locked
+      - run: uv run --locked pre-commit run --all-files --show-diff-on-failure
+      - name: gitleaks
+        env:
+          GITLEAKS_VERSION: "8.30.1"
+          # sha256 of gitleaks_8.30.1_linux_x64.tar.gz from gitleaks_8.30.1_checksums.txt,
+          # https://github.com/gitleaks/gitleaks/releases/tag/v8.30.1 (read 2026-11-06;
+          # equal to the release asset digest).
+          GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+        run: |
+          archive="$RUNNER_TEMP/gitleaks.tar.gz"
+          curl -sSfL -o "$archive" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  ${archive}" | sha256sum -c -
+          tar -xzf "$archive" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" git --config .gitleaks.toml --redact --ignore-gitleaks-allow \
+            --exit-code 1 --no-banner .
+      # The rules find keys built during the run, so no file holds one (plan Z1.2.8d, D16,
+      # W4). Each line ends with an allow comment, which --ignore-gitleaks-allow overrides
+      # (review r1 of the plan, note 2). Passes only on exit code 1, a fresh report and
+      # exactly the AWS and Scaleway rules; a broken config also exits 1, without a report.
+      - name: gitleaks catches an AWS and a Scaleway key (proof)
+        run: |
+          probe="$RUNNER_TEMP/secret-probe"
+          report="$RUNNER_TEMP/secret-probe-report.json"
+          rm -rf "$probe" "$report"
+          mkdir "$probe"
+          mark="gitleaks"":allow"
+          printf '%s # %s\n' "AKIA""QB2CD3EF4GH5JL6M" "$mark" \
+            "SCW""R4T6Y8U2I9O3P5A7K" "$mark" > "$probe/values.txt"
+          code=0
+          "$RUNNER_TEMP/gitleaks" dir --config .gitleaks.toml --redact --ignore-gitleaks-allow \
+            --no-banner --exit-code 1 --report-format json --report-path "$report" "$probe" \
+            || code=$?
+          python3 -I -c '
+          import json, pathlib, sys
+          code, path = sys.argv[1], pathlib.Path(sys.argv[2])
+          expected = ["aws-access-token", "scaleway-access-key"]
+          found = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+          rules = None
+          if isinstance(found, list):
+              rules = sorted({str(f.get("RuleID")) if isinstance(f, dict) else "?" for f in found})
+          print(f"gitleaks exit code {code}, report {path.is_file()}, rules {rules}")
+          if code != "1" or rules != expected:
+              sys.exit(f"expected exit code 1, a report and the rules {expected}")
+          ' "$code" "$report"
+      # Known vulnerabilities in both locks; a new advisory turns lint red until a fix or a
+      # reviewed exception in .github/pip-audit-ignores.toml (plan Z1.1.9, P7-P9).
+      - name: pip-audit on uv.lock and the Checkov lock
+        run: |
+          uv export --locked --all-groups --no-emit-project --format requirements.txt \
+            --output-file "$RUNNER_TEMP/uv.requirements.txt" --quiet
+          uv run --locked --group audit python .github/scripts/audit_deps.py \
+            check "$RUNNER_TEMP/uv.requirements.txt"
+          uv run --locked --group audit python .github/scripts/audit_deps.py \
+            check src/infra/adapters/tools/checkov.requirements.txt
+      - name: pip-audit catches a known vulnerability (proof)
+        run: >-
+          uv run --locked --group audit python .github/scripts/audit_deps.py
+          expect-vulnerable tests/fixtures/audit/vulnerable.requirements.txt
+          --package asteval --id PYSEC-2026-3807
+
+  test:
+    name: test (${{ matrix.os }}, ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+        python: ["3.14", "3.15"]
+        # Windows with 3.15 runs in weekly.yml (plan Z1.1.15, P3).
+        exclude:
+          - os: windows-2025
+            python: "3.15"
+        include:
+          # pre-commit needs PyYAML, which has no 3.15 wheels yet (ADR-009).
+          - python: "3.15"
+            no_group: hooks
+          # The uv archive setup-uv downloads on this runner and its sha256 from the
+          # release's sha256.sum (uv 0.13.7, read 2026-11-12; plan Z1.1.13, P8). Same values
+          # in README.md and weekly.yml (tests/ci/test_workflow.py).
+          - os: ubuntu-24.04
+            uv_archive: uv-x86_64-unknown-linux-gnu.tar.gz
+            uv_sha256: "c5221ff41b7892bfc223543883600125f6a47fe845093e0f5bdff4f359196d83"
+          - os: windows-2025
+            uv_archive: uv-x86_64-pc-windows-msvc.zip
+            uv_sha256: "0cdc5b38fe5a8168ed6a25814f5ba43c21d313dd3187314fccb37b7cec46e021"
+    env:
+      INFRA_UV_ARCHIVE: ${{ matrix.uv_archive }}
+      INFRA_UV_SHA256: ${{ matrix.uv_sha256 }}
+      UV_NO_GROUP: ${{ matrix.no_group }}
+      # Every open() without an encoding fails the tests on Windows (filterwarnings = error).
+      PYTHONWARNDEFAULTENCODING: ${{ startsWith(matrix.os, 'windows') && '1' || '' }}
+      # The lockgen GPG tests prove "rejects a bad signature" (plan Z1.1.6b, proof 3):
+      # on Ubuntu a missing gpgv fails them instead of skipping them.
+      INFRA_REQUIRE_GPGV: ${{ startsWith(matrix.os, 'ubuntu') && '1' || '' }}
+      # The path guard tests and the git proof of infra init fail instead of skipping
+      # when links, junctions or git are missing (plan Z1.2.2, D11).
+      INFRA_REQUIRE_FS_LINKS: "1"
+    steps:
+      - name: core.autocrlf=true (ADR-020; .gitattributes keeps the checkout LF)
+        if: runner.os == 'Windows'
+        run: |
+          git config --global core.autocrlf true
+          git config --global --get core.autocrlf
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: "0.13.7"
+          checksum: ${{ env.INFRA_UV_SHA256 }}
+          python-version: ${{ matrix.python }}
+      - run: uv sync --locked
+      - run: uv run --locked ruff check
+      - run: uv run --locked ruff format --check
+      - run: uv run --locked mypy
+      - run: uv run --locked pytest -q -rs
+      # A clean host: install the tools from the lock, then doctor and the real-tool
+      # tests (plan Z1.1.10b, P11). After the full pytest, so unit tests never see them.
+      - name: the tools directory on PATH
+        if: matrix.python == '3.14'
+        run: >-
+          uv run --locked python -c
+          "from pathlib import Path; print(Path.home() / '.local' / 'bin')"
+          >> "$GITHUB_PATH"
+      - name: infra tools install
+        if: matrix.python == '3.14'
+        run: uv run --locked infra --json tools install
+      - name: infra doctor after the install
+        if: matrix.python == '3.14'
+        run: uv run --locked infra doctor
+      - name: tests with the installed tools
+        if: matrix.python == '3.14'
+        env:
+          INFRA_REAL_TOOLS: "1"
+        run: uv run --locked pytest -q -rs tests/tools/test_real_tools.py
+
+  test-macos:
+    name: test-macos
+    # arm64 is the macOS platform of tools.lock.yaml (ADR-025): its steps install the tools
+    # and run doctor. A PR runs it only when changes says lock=true (the tools package or
+    # the Dockerfile), and so does workflow_dispatch; weekly.yml runs the same job on main
+    # (plan Z1.1.15, P1), also for a PR with OS-dependent code alone.
+    needs: [changes]
+    if: needs.changes.outputs.lock == 'true'
+    runs-on: macos-26
+    timeout-minutes: 15
+    # The uv archive setup-uv downloads on this runner and its sha256 from the release's
+    # sha256.sum (uv 0.13.7, read 2026-11-12; plan Z1.1.13, P8). Same values in README.md
+    # and weekly.yml (tests/ci/test_workflow.py).
+    env:
+      INFRA_UV_ARCHIVE: uv-aarch64-apple-darwin.tar.gz
+      INFRA_UV_SHA256: "81b811b57e4624df7ed3aac148e0359100d9962f3d9dce00aec533dc2e086731"
+      # The path guard tests and the git proof of infra init fail instead of skipping
+      # when links, junctions or git are missing (plan Z1.2.2, D11).
+      INFRA_REQUIRE_FS_LINKS: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: "0.13.7"
+          checksum: ${{ env.INFRA_UV_SHA256 }}
+          python-version: "3.14"
+      - run: uv sync --locked
+      - run: uv run --locked ruff check
+      - run: uv run --locked ruff format --check
+      - run: uv run --locked mypy
+      - run: uv run --locked pytest -q -rs
+      # A clean host: install the tools from the lock, then doctor and the real-tool
+      # tests (plan Z1.1.10b, P11). After the full pytest, so unit tests never see them.
+      - name: the tools directory on PATH
+        if: runner.arch == 'ARM64'
+        run: >-
+          uv run --locked python -c
+          "from pathlib import Path; print(Path.home() / '.local' / 'bin')"
+          >> "$GITHUB_PATH"
+      - name: infra tools install
+        if: runner.arch == 'ARM64'
+        run: uv run --locked infra --json tools install
+      - name: infra doctor after the install
+        if: runner.arch == 'ARM64'
+        run: uv run --locked infra doctor
+      - name: tests with the installed tools
+        if: runner.arch == 'ARM64'
+        env:
+          INFRA_REAL_TOOLS: "1"
+        run: uv run --locked pytest -q -rs tests/tools/test_real_tools.py
+
+  image:
+    # The container image, natively (plan Z1.1.6a, P8); arm64 runs in weekly.yml (plan
+    # Z1.1.15, P3).
+    name: image (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: commit time for reproducible image metadata
+        id: epoch
+        run: echo "value=$(git log -1 --pretty=%ct)" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: build the image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        env:
+          SOURCE_DATE_EPOCH: ${{ steps.epoch.outputs.value }}
+        with:
+          context: .
+          file: docker/Dockerfile
+          platforms: linux/${{ matrix.arch }}
+          build-args: REVISION=${{ github.sha }}
+          load: true
+          push: false
+          tags: infra-agent:ci
+      - name: build the test target
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        env:
+          SOURCE_DATE_EPOCH: ${{ steps.epoch.outputs.value }}
+        with:
+          context: .
+          file: docker/Dockerfile
+          target: test
+          platforms: linux/${{ matrix.arch }}
+          load: true
+          push: false
+          tags: infra-agent:ci-test
+      - name: infra doctor in the container (acceptance)
+        run: docker run --rm infra-agent:ci
+      - name: infra doctor without network
+        run: docker run --rm --network none infra-agent:ci doctor
+      - name: test suite in the container, with the real tools
+        run: docker run --rm -e INFRA_REAL_TOOLS=1 infra-agent:ci-test
+      - name: docker stop during infra doctor
+        run: bash docker/check-interrupt.sh infra-agent:ci
+
+  ci-ok:
+    name: ci-ok
+    # always(): a cancelled run must give a red ci-ok, not a skipped one, which would
+    # count as passed (plan Z1.1.8, P1).
+    if: always()
+    needs: [changes, lockgen, lint, test, test-macos, image]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+          sparse-checkout-cone-mode: false
+      - name: every required job passed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: python3 -I .github/scripts/ci_ok.py

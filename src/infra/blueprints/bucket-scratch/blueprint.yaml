@@ -1,0 +1,42 @@
+# The blueprint bucket-scratch (ADR-026, ADR-033; README.md beside it): a stage with one bucket
+# without versions, for temporary files. The number of days has no default: it deletes data.
+apiVersion: "infra/v0"
+kind: "Blueprint"
+metadata:
+  name: "bucket-scratch"
+  maturity: "beta"
+  description: "Weaker protection of data, for temporary files only: no previous versions, so a deleted or overwritten file cannot be restored, and each file is deleted for good the given number of days after its upload, used or not (null: never)."
+parameters:
+  - name: "cloud"
+    kind: "cloud"
+    description: "The platform of the stage."
+  - name: "region"
+    kind: "region"
+    description: "The region of the stage, one of the regions of the platform."
+  - name: "owner"
+    kind: "owner"
+    description: "The team or role that owns the stage (tag infra:owner)."
+  - name: "stage"
+    kind: "stage"
+    default: "scratch"
+    description: "The identifier of the stage."
+  - name: "component"
+    kind: "component"
+    default: "scratch"
+    description: "The identifier of the bucket, a part of its name: another one for each bucket of the environment. Never change it after the first apply."
+  - name: "dataClass"
+    kind: "dataClass"
+    description: "The class of data of the stage: internal, or personal for personal data (GDPR)."
+  - name: "expireAfterDays"
+    kind: "field"
+    description: "Each file is deleted for good this many days after its upload, used or not; null: never."
+stages:
+  - stage: {param: "stage"}
+    dataClass: {param: "dataClass"}
+    components:
+      - type: "bucket"
+        name: {param: "component"}
+        versioning: false
+        lifecycle:
+          expireAfterDays: {param: "expireAfterDays"}
+          noncurrentExpireAfterDays: null

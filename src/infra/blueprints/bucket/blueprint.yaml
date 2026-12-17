@@ -1,0 +1,42 @@
+# The blueprint bucket (ADR-026, ADR-033; README.md beside it): a stage with one bucket with
+# versions, for files that stay. The number of days has no default: it deletes data.
+apiVersion: "infra/v0"
+kind: "Blueprint"
+metadata:
+  name: "bucket"
+  maturity: "beta"
+  description: "Files that stay: current files never expire. A deleted or overwritten file is kept as a previous version, and that version is deleted for good the given number of days later (null: never)."
+parameters:
+  - name: "cloud"
+    kind: "cloud"
+    description: "The platform of the stage."
+  - name: "region"
+    kind: "region"
+    description: "The region of the stage, one of the regions of the platform."
+  - name: "owner"
+    kind: "owner"
+    description: "The team or role that owns the stage (tag infra:owner)."
+  - name: "stage"
+    kind: "stage"
+    default: "files"
+    description: "The identifier of the stage."
+  - name: "component"
+    kind: "component"
+    default: "files"
+    description: "The identifier of the bucket, a part of its name: another one for each bucket of the environment. Never change it after the first apply."
+  - name: "dataClass"
+    kind: "dataClass"
+    description: "The class of data of the stage: internal, or personal for personal data (GDPR)."
+  - name: "noncurrentExpireAfterDays"
+    kind: "field"
+    description: "The previous version of a deleted or overwritten file is deleted for good this many days after that change; null: never."
+stages:
+  - stage: {param: "stage"}
+    dataClass: {param: "dataClass"}
+    components:
+      - type: "bucket"
+        name: {param: "component"}
+        versioning: true
+        lifecycle:
+          expireAfterDays: null
+          noncurrentExpireAfterDays: {param: "noncurrentExpireAfterDays"}

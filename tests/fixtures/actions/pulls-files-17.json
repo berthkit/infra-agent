@@ -1,0 +1,56 @@
+[
+  {
+    "filename": ".github/workflows/ci.yml"
+  },
+  {
+    "filename": ".github/workflows/weekly.yml"
+  },
+  {
+    "filename": "README.md"
+  },
+  {
+    "filename": "docs/commands/README.md"
+  },
+  {
+    "filename": "docs/commands/doctor.md"
+  },
+  {
+    "filename": "docs/tools-lock.md"
+  },
+  {
+    "filename": "pyproject.toml"
+  },
+  {
+    "filename": "tests/ci/test_workflow.py"
+  },
+  {
+    "filename": "tests/cli/conftest.py"
+  },
+  {
+    "filename": "tests/cli/test_retired_codes.py"
+  },
+  {
+    "filename": "tests/conftest.py"
+  },
+  {
+    "filename": "tests/network_guard.py"
+  },
+  {
+    "filename": "tests/test_docs_versions.py"
+  },
+  {
+    "filename": "tests/test_network_guard.py"
+  },
+  {
+    "filename": "tests/tools/fake_tool.py"
+  },
+  {
+    "filename": "tests/tools/lockgen/test_network.py"
+  },
+  {
+    "filename": "tests/tools/test_runner.py"
+  },
+  {
+    "filename": "tests/uv_pins.py"
+  }
+]

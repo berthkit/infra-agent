@@ -1,0 +1,282 @@
+{
+  "$defs": {
+    "AwsClient": {
+      "additionalProperties": false,
+      "properties": {
+        "accounts": {
+          "items": {
+            "pattern": "^[0-9]{12}$",
+            "type": "string"
+          },
+          "title": "Accounts",
+          "type": "array"
+        },
+        "login": {
+          "discriminator": {
+            "mapping": {
+              "local": "#/$defs/LocalLogin",
+              "sso": "#/$defs/SsoLogin"
+            },
+            "propertyName": "method"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/SsoLogin"
+            },
+            {
+              "$ref": "#/$defs/LocalLogin"
+            }
+          ],
+          "title": "Login"
+        },
+        "regions": {
+          "items": {
+            "pattern": "^(?:(us|eu|ap|sa|ca|me|af|il|mx)-[a-z0-9]+-[0-9]+|cn-[a-z0-9]+-[0-9]+|eusc-(de)-[a-z0-9]+-[0-9]+|us-iso-[a-z0-9]+-[0-9]+|us-isob-[a-z0-9]+-[0-9]+|eu-isoe-[a-z0-9]+-[0-9]+|us-isof-[a-z0-9]+-[0-9]+|us-gov-[a-z0-9]+-[0-9]+)$",
+            "type": "string"
+          },
+          "title": "Regions",
+          "type": "array"
+        }
+      },
+      "required": [
+        "accounts",
+        "regions",
+        "login"
+      ],
+      "title": "AwsClient",
+      "type": "object"
+    },
+    "ClientMetadata": {
+      "additionalProperties": false,
+      "properties": {
+        "agency": {
+          "anyOf": [
+            {
+              "maxLength": 20,
+              "minLength": 2,
+              "pattern": "^[a-z][a-z0-9-]*[a-z0-9]$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Agency"
+        },
+        "id": {
+          "maxLength": 20,
+          "minLength": 2,
+          "pattern": "^[a-z][a-z0-9-]*[a-z0-9]$",
+          "title": "Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "ClientMetadata",
+      "type": "object"
+    },
+    "Clouds": {
+      "additionalProperties": false,
+      "properties": {
+        "aws": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AwsClient"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "scaleway": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ScalewayClient"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "title": "Clouds",
+      "type": "object"
+    },
+    "LocalLogin": {
+      "additionalProperties": false,
+      "description": "Login through the operator's own AWS configuration (e.g. IAM users with MFA).",
+      "properties": {
+        "method": {
+          "const": "local",
+          "title": "Method",
+          "type": "string"
+        }
+      },
+      "required": [
+        "method"
+      ],
+      "title": "LocalLogin",
+      "type": "object"
+    },
+    "ProfileLogin": {
+      "additionalProperties": false,
+      "description": "Login through a profile of the Scaleway configuration on the operator's machine.",
+      "properties": {
+        "method": {
+          "const": "profile",
+          "title": "Method",
+          "type": "string"
+        }
+      },
+      "required": [
+        "method"
+      ],
+      "title": "ProfileLogin",
+      "type": "object"
+    },
+    "ScalewayClient": {
+      "additionalProperties": false,
+      "properties": {
+        "login": {
+          "discriminator": {
+            "mapping": {
+              "profile": "#/$defs/ProfileLogin"
+            },
+            "propertyName": "method"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ProfileLogin"
+            }
+          ],
+          "title": "Login"
+        },
+        "organizations": {
+          "items": {
+            "$ref": "#/$defs/ScalewayOrganization"
+          },
+          "title": "Organizations",
+          "type": "array"
+        },
+        "regions": {
+          "items": {
+            "pattern": "^[a-z]{2}-[a-z]{3,7}$",
+            "type": "string"
+          },
+          "title": "Regions",
+          "type": "array"
+        },
+        "source_cidrs": {
+          "anyOf": [
+            {
+              "items": {
+                "description": "An IPv4 or IPv6 network in canonical form, e.g. 203.0.113.0/24; the check is syntactic only.",
+                "pattern": "^[0-9a-f:./]+$",
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Networks of the operators' machines for aws:SourceIp; absent means no limit. A private network cuts everyone off. The check is syntactic only: it does not judge whether the networks limit anything (e.g. two /1 networks).",
+          "title": "Source Cidrs"
+        }
+      },
+      "required": [
+        "organizations",
+        "regions",
+        "login"
+      ],
+      "title": "ScalewayClient",
+      "type": "object"
+    },
+    "ScalewayOrganization": {
+      "additionalProperties": false,
+      "description": "An organization of the client and its projects that infra may use.",
+      "properties": {
+        "organization_id": {
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "title": "Organization Id",
+          "type": "string"
+        },
+        "projects": {
+          "items": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+            "type": "string"
+          },
+          "title": "Projects",
+          "type": "array"
+        }
+      },
+      "required": [
+        "organization_id",
+        "projects"
+      ],
+      "title": "ScalewayOrganization",
+      "type": "object"
+    },
+    "SsoLogin": {
+      "additionalProperties": false,
+      "description": "Login through IAM Identity Center; the profile name stays on the operator's machine.",
+      "properties": {
+        "method": {
+          "const": "sso",
+          "title": "Method",
+          "type": "string"
+        },
+        "region": {
+          "pattern": "^(?:(us|eu|ap|sa|ca|me|af|il|mx)-[a-z0-9]+-[0-9]+|cn-[a-z0-9]+-[0-9]+|eusc-(de)-[a-z0-9]+-[0-9]+|us-iso-[a-z0-9]+-[0-9]+|us-isob-[a-z0-9]+-[0-9]+|eu-isoe-[a-z0-9]+-[0-9]+|us-isof-[a-z0-9]+-[0-9]+|us-gov-[a-z0-9]+-[0-9]+)$",
+          "title": "Region",
+          "type": "string"
+        },
+        "start_url": {
+          "title": "Start Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "method",
+        "start_url",
+        "region"
+      ],
+      "title": "SsoLogin",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "client.yaml: what the client allows.",
+  "properties": {
+    "apiVersion": {
+      "const": "infra/v0",
+      "title": "Apiversion",
+      "type": "string"
+    },
+    "clouds": {
+      "$ref": "#/$defs/Clouds"
+    },
+    "kind": {
+      "const": "Client",
+      "title": "Kind",
+      "type": "string"
+    },
+    "metadata": {
+      "$ref": "#/$defs/ClientMetadata"
+    }
+  },
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata",
+    "clouds"
+  ],
+  "title": "Client",
+  "type": "object"
+}

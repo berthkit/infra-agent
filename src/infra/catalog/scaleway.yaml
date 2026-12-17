@@ -1,0 +1,183 @@
+# The catalogue of the EU provider (plan Z1.3.4, D13; plan Z1.3.4b; docs/catalog.md). The
+# bucket has a module and an assessment of each field (Z1.3.4b; the module itself comes with
+# Z1.4.8); postgres and the network are planned, their fields come with Z5.9.1. The rules of
+# names cover the bucket (Z1.3.4c); those of postgres and the network come with Z5.9.1. The
+# section differences says what this platform does differently beyond the fields (invariant 6).
+apiVersion: "infra/v0"
+kind: "Catalog"
+platform: "scaleway"
+sources:
+  scw-regions:
+    title: "Scaleway SDK for Go: the regions fr-par, nl-ams, pl-waw and it-mil"
+    ref: "scaleway/scaleway-sdk-go@5f7a51a2884a:scw/locality.go"
+    read: 2026-11-25
+  infracost-providers:
+    title: "Infracost v0.10.49, Terraform providers: aws, azure and google only"
+    ref: "infracost/infracost@v0.10.49:internal/providers/terraform"
+    read: 2026-11-25
+  tf-scw-bucket:
+    title: "Provider scaleway 2.92.1, scaleway_object_bucket: versioning can never return to an unversioned state; expiration days and noncurrent_days at least 1; tags a map"
+    ref: "scaleway/terraform-provider-scaleway@v2.92.1:internal/services/object/bucket.go"
+    read: 2026-12-03
+  tf-scw-types:
+    title: "Provider scaleway 2.92.1, docs/resources: scaleway_object_bucket and scaleway_object_bucket_server_side_encryption_configuration exist as resources"
+    ref: "scaleway/terraform-provider-scaleway@v2.92.1:docs/resources"
+    read: 2026-12-03
+  scw-lifecycle:
+    title: "Scaleway lifecycle rules reference: with versioning enabled, Expiration deletes only the current version; NoncurrentVersionExpiration with NoncurrentDays"
+    ref: "scaleway/docs-content@06b218898eb3:pages/object-storage/storage-classes/lifecycle-rules-reference.mdx"
+    read: 2026-12-03
+  scw-s3-api:
+    title: "Scaleway Object Storage, an index of all available S3 API requests: none with PublicAccessBlock or Logging in its name"
+    ref: "scaleway/docs-content@06b218898eb3:pages/object-storage/api-clients/s3-api-support.mdx"
+    read: 2026-12-03
+  scw-audit-trail:
+    title: "Scaleway Audit Trail, resource integration: Object Storage is Not integrated yet"
+    ref: "scaleway/docs-content@06b218898eb3:pages/audit-trail/reference-content/resource-integration-with-adt.mdx"
+    read: 2026-12-03
+  scw-bucket-ops:
+    title: "Scaleway bucket operations, PutBucketTagging: an example of a tag set, without limits of count, length or characters"
+    ref: "scaleway/docs-content@06b218898eb3:pages/object-storage/api-clients/bucket-operations.mdx"
+    read: 2026-12-03
+  scw-bucket-names:
+    title: "Scaleway Object Storage FAQ, the bucket name: lowercase letters, digits and '-', no IP address form; bucket names are unique in the whole platform; no length given"
+    ref: "scaleway/docs-content@a095e4ac95e1:pages/object-storage/faq.mdx"
+    read: 2026-12-03
+cost:
+  source: "unknown"
+  note: "Infracost prices no resource of this platform: the cost is unknown (exit code 3) until the price adapter of Z2.6.1 (ADR-037)."
+  sources: ["infracost-providers"]
+regions:
+  known:
+    kind: "list"
+    regions: ["fr-par", "it-mil", "nl-ams", "pl-waw"]
+  # All four regions lie in states of the EU (research F34).
+  dataClasses:
+    internal:
+      kind: "list"
+      regions: ["fr-par", "it-mil", "nl-ams", "pl-waw"]
+    personal:
+      kind: "list"
+      regions: ["fr-par", "it-mil", "nl-ams", "pl-waw"]
+  sources: ["scw-regions"]
+components:
+  network:
+    supported:
+      status: "planned"
+      milestone: "MD.6"
+  postgres:
+    supported:
+      status: "planned"
+      milestone: "MD.6"
+  bucket:
+    supported:
+      status: "module"
+      module: "scaleway/bucket"
+      minToolVersion: "0.1.0"
+      fields:
+        versioning:
+          kind: "any"
+          sources: ["tf-scw-bucket"]
+          note: "Once enabled, versioning can never return to an unversioned state."
+        lifecycle.expireAfterDays:
+          kind: "any"
+          sources: ["scw-lifecycle", "tf-scw-bucket"]
+          note: "With versioning enabled, the expiration deletes only the current version of an object."
+        lifecycle.noncurrentExpireAfterDays:
+          kind: "any"
+          sources: ["scw-lifecycle", "tf-scw-bucket"]
+          note: "Not yet confirmed that the API takes a rule with this field alone, without expireAfterDays; Z1.4.8 tests it on the sandbox."
+# The types of OpenTofu each module may use, by mode (plan Z1.3.3b; docs/catalog.md). The list
+# of scaleway/bucket is the smallest set (plan Z1.3.4b, D2): no bucket policy, ACL, website or
+# data source of a bucket, which the Rego of ADR-029 forbids. Z1.4.8 corrects it in the commit
+# that bumps the lock; postgres and the network get theirs with Z5.9.1.
+modules:
+  scaleway/bucket:
+    managed:
+      - "scaleway_object_bucket"
+      - "scaleway_object_bucket_server_side_encryption_configuration"
+    data: []
+    ephemeral: []
+    sources: ["tf-scw-types"]
+    note: "Predicted from ADR-029 and the provider 2.92.1; Z1.4.8 corrects it in the commit that bumps the lock."
+# The rules of names (plan Z1.3.4c, D1-D3; docs/catalog.md): the bucket only, the one type
+# with a module. Its name is unique on the whole platform, so it ends with the suffix of the
+# project (ADR-021): '-' and the first 8 characters of the project's UUID, within the 63
+# characters assumed until Z1.4.8 tests them. The kind base comes with the auxiliary
+# resources of the bucket (Z1.9.5), postgres and the network with Z5.9.1.
+naming:
+  kinds:
+    bucket:
+      maxLength: 63
+      within: "platform"
+      reservedPrefixes: []
+      reservedSuffixes: []
+      sources: ["scw-bucket-names"]
+      note: "The documentation gives no length and the provider does not check one: 63 is assumed (decision of 2026-11-25) and Z1.4.8 tests it on the sandbox. No reserved prefixes or suffixes are documented."
+  components:
+    bucket: ["bucket"]
+  bucketNamespace: null
+  bucketSuffix: "project-id-8"
+# No rules of tags yet (null: unknown, never a default): the limits are tested with Z1.4.8 and
+# the rules come with Z1.4.10. The difference bucket-tags-map says what is known.
+tags: null
+# What this platform does differently (plan Z1.3.4b, D4, D5; docs/catalog.md, "Platform
+# differences"): a fact of the platform with its sources, or a boundary of infra in this phase by
+# the ADR its text names. The keys are sorted; other parts of infra point at them.
+differences:
+  bucket-always-private:
+    kind: "boundary"
+    scope: "bucket"
+    text: "A bucket is always private on every platform: spec.yaml has no field public. On this platform the bucket policy of infra never names the principal * (ADR-029)."
+  bucket-tags-map:
+    kind: "fact"
+    scope: "bucket"
+    text: "The tags of a bucket are a map of keys to values. The documentation gives no limits of their count, length or characters; Z1.4.8 tests them on the sandbox."
+    sources: ["scw-bucket-ops", "tf-scw-bucket"]
+  dedicated-organization:
+    kind: "boundary"
+    scope: "platform"
+    text: "The organization is dedicated to infra: no other IAM application or API key in it, not even of the owner, the CI of the client or tools outside infra (ADR-029)."
+  default-project-unchecked:
+    kind: "boundary"
+    scope: "platform"
+    text: "The default project of the organization is outside the check of contents of the guard: the stages of infra never use it, and validation rejects it in the files of the client (ADR-029)."
+  no-access-for-other-identities:
+    kind: "boundary"
+    scope: "bucket"
+    text: "Access to a bucket for other identities, such as the applications of the client, is not supported in the first phase (ADR-029)."
+  no-monitoring-routes:
+    kind: "boundary"
+    scope: "platform"
+    text: "Routes of an environment with only the section scaleway (environments.<env>.monitoring in project.yaml) are not supported in the first phase: it has no notification topic; the project's routes still feed the topic of the backend's region in AWS (ADR-008)."
+  no-policy-change-alarm:
+    kind: "fact"
+    scope: "bucket"
+    text: "No alarm on a change of the bucket policy, since Object Storage is not in Audit Trail. The next infra guard, before apply or after it, finds the change, and verify reads the confirmation from the log (ADR-029)."
+    sources: ["scw-audit-trail"]
+  no-secret-ref:
+    kind: "boundary"
+    scope: "platform"
+    text: "The field secretRef in a stage of this platform is not supported in the first phase (ADR-018)."
+  no-sse-kms:
+    kind: "boundary"
+    scope: "bucket"
+    text: "Encryption with a key of the client (SSE-KMS) is not supported in the first phase: the bucket of infra is encrypted with SSE-ONE (ADR-029)."
+  no-stolen-key-read-detection:
+    kind: "fact"
+    scope: "bucket"
+    text: "A read of data with a stolen key cannot be detected: Object Storage is not in Audit Trail, and the platform has no request for access logs of a bucket (ADR-029)."
+    sources: ["scw-audit-trail", "scw-s3-api"]
+  object-acl-checked-by-policy:
+    kind: "boundary"
+    scope: "bucket"
+    text: "A public ACL on an object of a private bucket is caught only by the Rego policy on the plan and by the bucket policy (ADR-029)."
+  public-access-by-policy:
+    kind: "fact"
+    scope: "bucket"
+    text: "The platform has no API to block public access: the bucket stays private by a bucket policy without the principal *, which a person applies from the package (ADR-029)."
+    sources: ["scw-s3-api"]
+  totp-only:
+    kind: "boundary"
+    scope: "platform"
+    text: "A second factor of login is recognised only as TOTP; any other gives a block (ADR-029)."

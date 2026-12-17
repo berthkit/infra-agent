@@ -1,0 +1,26 @@
+# Python
+.venv*/
+__pycache__/
+*.py[cod]
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+dist/
+build/
+
+# OpenTofu state, locks and plans (never committed)
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tflock
+plan.bin
+plan.json
+*.tfplan
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# import-linter (run tests/test_layers.py, or lint-imports --no-cache)
+.import_linter_cache/

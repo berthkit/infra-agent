@@ -1,0 +1,40 @@
+# Backend in AWS (ADR-029 A6), one environment in AWS and one at the EU provider.
+apiVersion: "infra/v0"
+kind: "Project"
+metadata:
+  id: "shop"
+  owner: "platform-team"
+backend:
+  type: "s3"
+  account: "012345678901"
+  region: "eu-central-1"
+  budget: {amount: 50, currency: "USD"}
+environments:
+  dev:
+    production: false
+    aws: {account: "123456789012", region: "eu-west-1"}
+    budget: {amount: 300, currency: "USD"}
+  eu:
+    production: true
+    scaleway: {project_id: "0b000000-0000-4000-8000-000000000001", region: "fr-par"}
+    budget: {amount: 400, currency: "USD"}
+identities:
+  aws:
+    plan_assumers:
+      - {account: "123456789012", permission_set: "InfraOperator"}
+      - {account: "012345678901", permission_set: "AdministratorAccess"}
+    apply:
+      - {account: "123456789012", permission_set: "InfraOperator"}
+    bootstrap_admins:
+      - {account: "012345678901", permission_set: "AdministratorAccess"}
+    break_glass:
+      - {account: "012345678901", permission_set: "InfraBreakGlass"}
+  scaleway:
+    organization_id: "0a000000-0000-4000-8000-000000000001"
+    operators:
+      - {user_id: "0c000000-0000-4000-8000-000000000002", application_id: "0d000000-0000-4000-8000-000000000001"}
+      - {user_id: "0c000000-0000-4000-8000-000000000001"}
+    apply:
+      - {user_id: "0c000000-0000-4000-8000-000000000001"}
+    bootstrap_admins:
+      - {user_id: "0c000000-0000-4000-8000-000000000003"}

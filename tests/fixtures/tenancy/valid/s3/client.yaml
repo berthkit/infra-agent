@@ -1,0 +1,15 @@
+# A client with AWS (plan Z1.2.1, proof 1; Z1.2.8a). Account numbers are the AWS
+# documentation examples.
+apiVersion: "infra/v0"
+kind: "Client"
+metadata:
+  id: "acme"
+  agency: "example-agency"
+clouds:
+  aws:
+    accounts: ["012345678901", "123456789012", "111122223333"]
+    regions: ["eu-central-1", "eu-west-1"]
+    login:
+      method: "sso"
+      start_url: "https://acme.awsapps.com/start"
+      region: "eu-central-1"

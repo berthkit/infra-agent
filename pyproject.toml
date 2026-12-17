@@ -1,0 +1,228 @@
+[project]
+name = "berthkit"
+version = "0.1.0.dev0"
+description = "Specifications of cloud infrastructure on AWS and Scaleway, validated offline. Pre-release: no OpenTofu output yet."
+readme = "README.md"
+requires-python = ">=3.14"
+classifiers = ["Development Status :: 2 - Pre-Alpha", "Environment :: Console"]
+dependencies = [
+    # Only in infra.adapters.aws.worker, the guard's subprocess (plan Z1.2.4, D10, D15);
+    # pinned: contract tests hold its provider chain and home directory reads (B35).
+    "botocore==1.43.127",
+    # The trust store of the Scaleway guard's HTTPS client, only in
+    # infra.adapters.scaleway.http (plan Z1.2.5h, D3; contract certifi-scaleway-http-only).
+    "certifi>=2026.11.20",
+    "pydantic>=2.14.2,<3",
+    "ruamel-yaml>=0.19.1,<0.20",
+    "typer>=0.27.3,<0.28",
+]
+
+[project.urls]
+Repository = "https://github.com/berthkit/infra-agent"
+
+[project.scripts]
+infra = "infra.cli.main:entrypoint"
+
+[build-system]
+requires = ["uv_build>=0.13.7,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv]
+required-version = ">=0.13.7,<0.14"
+default-groups = ["dev", "hooks", "lockgen"]
+
+[tool.uv.build-backend]
+module-name = "infra"
+
+[dependency-groups]
+# pip-audit for CI (plan Z1.1.9, P6), outside default-groups: `uv run --group audit`.
+audit = [
+    "pip-audit==2.10.1",
+]
+dev = [
+    "boto3==1.43.127",
+    "botocore-stubs==1.43.126",
+    "import-linter>=2.16,<3",
+    "moto==5.2.5",
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "ruff>=0.17.3",
+]
+hooks = [
+    "pre-commit>=4.7.0",
+    "zizmor>=1.32.0",
+]
+lockgen = [
+    "cryptography>=47",
+    "pypi-attestations>=0.0.31,<0.1",
+]
+
+[tool.ruff]
+target-version = "py314"
+line-length = 100
+src = ["src", "tests"]
+# ci-ok runs on the runner's system python3 (plan Z1.1.8, P6).
+per-file-target-version = { ".github/scripts/**" = "py312" }
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF", "S", "PTH", "PLW1514", "TID251", "T20"]
+preview = true
+explicit-preview-rules = true
+
+# Only in src/infra/domain/ (per-file-ignores below): files, network, clock and randomness
+# that import-linter cannot express (ADR-028, plan Z1.1b.2, D3 and D7). tests/test_layers.py
+# holds the exact key set.
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"pathlib.Path".msg = "domain/ does no file IO (ADR-028); use PurePosixPath or a port"
+"pathlib.PosixPath".msg = "domain/ does no file IO (ADR-028); use PurePosixPath or a port"
+"pathlib.WindowsPath".msg = "domain/ does no file IO (ADR-028); use PureWindowsPath or a port"
+"io.open".msg = "domain/ does no file IO (ADR-028); take text or a stream instead"
+"io.open_code".msg = "domain/ does no file IO (ADR-028); take text or a stream instead"
+"io.FileIO".msg = "domain/ does no file IO (ADR-028); take text or a stream instead"
+"urllib.request".msg = "domain/ does no network IO (ADR-028)"
+"urllib.error".msg = "domain/ does no network IO (ADR-028)"
+"datetime.datetime.now".msg = "domain/ does not read the clock (ADR-028); take the time as input"
+"datetime.datetime.utcnow".msg = "domain/ does not read the clock (ADR-028); take the time as input"
+"datetime.datetime.today".msg = "domain/ does not read the clock (ADR-028); take the time as input"
+"datetime.date.today".msg = "domain/ does not read the clock (ADR-028); take the date as input"
+"uuid.uuid1".msg = "domain/ stays deterministic (ADR-028); use uuid5 or take the id as input"
+"uuid.uuid4".msg = "domain/ stays deterministic (ADR-028); use uuid5 or take the id as input"
+
+[tool.ruff.lint.per-file-ignores]
+# The bans above and print/pprint (output belongs to cli/) hold only in domain/.
+"!src/infra/domain/**" = ["TID251", "T20"]
+"tests/**" = ["S101"]
+# The layer test runs ruff (sys.executable -m ruff) with constant argument lists.
+"tests/test_layers.py" = ["S101", "S603"]
+# Subprocess tests run sys.executable with constant argument lists.
+"tests/cli/test_entrypoint.py" = ["S101", "S603"]
+# The import-order test imports each module in a fresh sys.executable (plan Z1.3.1, review
+# r1, condition 1).
+"tests/spec/test_imports.py" = ["S101", "S603"]
+# The terminal's tests start the approval probe with sys.executable and argument lists.
+"tests/adapters/test_terminal.py" = ["S101", "S603"]
+"tests/tools/**" = ["S101", "S603"]
+# The runner is the one place that starts external tools: lists, no shell, checked paths.
+"src/infra/adapters/tools/runner.py" = ["S603"]
+"src/infra/adapters/tools/_windows.py" = ["S603"]
+# changes runs git with constant argument lists, no shell (plan Z1.1.11, P2); its test
+# builds a repository with the git on PATH.
+".github/scripts/changes.py" = ["S603"]
+# actions_cost runs gh api (GET) with an argument list, no shell (plan Z1.1.15, P4).
+".github/scripts/actions_cost.py" = ["S603"]
+"tests/ci/test_changes.py" = ["S101", "S603", "S607"]
+# The infra init proof runs the git on PATH with argument lists, no shell (plan Z1.2.2).
+"tests/cli/test_init_cli.py" = ["S101", "S603"]
+# The guard's subprocess starts the credential_process helper from an argument list split
+# like botocore does, no shell (plan Z1.2.4, D15, S2).
+"src/infra/adapters/aws/worker/logic.py" = ["S603"]
+# The guard's tests start the subprocess, helpers and cmd.exe / sh with argument lists.
+"tests/adapters/aws/**" = ["S101", "S603", "S607"]
+
+[tool.ruff.format]
+line-ending = "lf"
+
+# Layer contracts (ADR-028). tests/test_layers.py runs them and holds an exact copy, so a
+# change here also changes the test (plan Z1.1b.2, D5). No ignore_imports in the layer
+# contracts: an exception there is a failure signal of ADR-028. The one ignore_imports, in
+# certifi-scaleway-http-only, names the one module that contract allows (plan Z1.2.5h, W-X6).
+[tool.importlinter]
+root_package = "infra"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+id = "layers"
+name = "Hexagonal layers (ADR-028)"
+type = "layers"
+containers = ["infra"]
+layers = ["cli", "app | adapters", "ports", "domain"]
+exhaustive = true
+exhaustive_ignores = ["__main__"]
+
+[[tool.importlinter.contracts]]
+id = "domain-no-io"
+name = "domain/ without processes, network, OS, clock or cloud SDKs (ADR-028)"
+type = "forbidden"
+source_modules = ["infra.domain"]
+forbidden_modules = [
+    "asyncio", "boto3", "botocore", "click", "glob", "http", "httpx", "importlib",
+    "multiprocessing", "os", "random", "requests", "rich", "scaleway", "scaleway_core",
+    "shutil", "signal", "socket", "ssl", "subprocess", "sys", "tempfile", "threading", "time",
+    "typer", "urllib3",
+]
+
+# botocore runs only in the guard's subprocess, with the allow-listed environment and the
+# generated configuration (plan Z1.2.4, D15). A forbidden contract needs its source modules
+# listed; tests/test_botocore_boundary.py checks the whole package without a list (B43).
+[[tool.importlinter.contracts]]
+id = "botocore-worker-only"
+name = "botocore only in the guard's subprocess, infra.adapters.aws.worker (plan Z1.2.4)"
+type = "forbidden"
+source_modules = [
+    "infra.__main__", "infra.adapters.aws.decision_log", "infra.adapters.aws.env",
+    "infra.adapters.aws.files", "infra.adapters.aws.identity", "infra.adapters.aws.protocol",
+    "infra.adapters.blueprints", "infra.adapters.catalog",
+    "infra.adapters.fs", "infra.adapters.scaleway", "infra.adapters.terminal",
+    "infra.adapters.tools", "infra.app",
+    "infra.cli", "infra.domain", "infra.ports",
+]
+forbidden_modules = ["awscrt", "boto3", "botocore", "moto", "s3transfer"]
+
+# The adapters of the two platforms never import each other (plan Z1.2.5a, D1; ADR-028):
+# each platform's guard and clients stay replaceable on their own.
+[[tool.importlinter.contracts]]
+id = "platform-adapters-independent"
+name = "The AWS and Scaleway adapters are independent (plan Z1.2.5a)"
+type = "independence"
+modules = ["infra.adapters.aws", "infra.adapters.scaleway"]
+
+# The approval document never imports the decision log: an entry carries a document, not
+# the other way round (plan Z1.8.3a, condition 1).
+[[tool.importlinter.contracts]]
+id = "approval-without-log"
+name = "domain/approval without domain/log (plan Z1.8.3a)"
+type = "forbidden"
+source_modules = ["infra.domain.approval"]
+forbidden_modules = ["infra.domain.log"]
+
+# certifi only in the HTTPS client of the Scaleway guard (plan Z1.2.5h, D3, W-V2, W-X6):
+# the whole package is the source, so also infra.adapters.aws.worker and every future module
+# of infra.adapters.scaleway; the one allowed import is ignored by name, because a list of
+# sources would miss new modules. Ignoring it also drops the chains through it
+# (infra.cli.cloud -> infra.adapters.scaleway.http -> certifi), so allow_indirect_imports
+# stays off. tests/test_certifi_boundary.py checks the same with grimp.
+[[tool.importlinter.contracts]]
+id = "certifi-scaleway-http-only"
+name = "certifi only in infra.adapters.scaleway.http (plan Z1.2.5h)"
+type = "forbidden"
+source_modules = ["infra"]
+forbidden_modules = ["certifi"]
+ignore_imports = ["infra.adapters.scaleway.http -> certifi"]
+
+# The listing of environments and stages that infra validate reads needs no blueprint, and
+# stages.py (the write of blueprint expand) builds on it, never the other way round (plan
+# Z1.3.9, D8, condition 8).
+[[tool.importlinter.contracts]]
+id = "stage-listing-without-blueprints"
+name = "adapters/fs/environment without blueprints or stages.py (plan Z1.3.9)"
+type = "forbidden"
+source_modules = ["infra.adapters.fs.environment"]
+forbidden_modules = ["infra.adapters.fs.stages", "infra.domain.blueprints"]
+
+[tool.mypy]
+python_version = "3.14"
+strict = true
+warn_unreachable = true
+files = ["src", "tests", ".github/scripts"]
+plugins = ["pydantic.mypy"]
+
+[tool.pytest]
+testpaths = ["tests"]
+strict = true
+filterwarnings = ["error"]
+# platformdirs (via pre-commit) registers a pytest plugin only where the hooks group is installed;
+# disabling it keeps the plugin set identical on 3.14 and 3.15.
+# pytester runs the network guard's proof in a fresh process (plan Z1.1.13, P2).
+addopts = ["-ra", "-p", "no:platformdirs", "-p", "pytester"]
+# A test hung past 5 min prints every thread's stack (impl-rv Z1.2.5h r2, note 3).
+faulthandler_timeout = 300

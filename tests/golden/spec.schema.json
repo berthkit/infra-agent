@@ -1,0 +1,501 @@
+{
+  "$defs": {
+    "AwsStackSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "cloud": {
+          "const": "aws",
+          "title": "Cloud",
+          "type": "string"
+        },
+        "components": {
+          "description": "The resources of the stage, at least one; each with every field of its type and no defaults. Names are unique within the stage.",
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "bucket": "#/$defs/Bucket",
+                "network": "#/$defs/Network",
+                "postgres": "#/$defs/Postgres"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/Network"
+              },
+              {
+                "$ref": "#/$defs/Postgres"
+              },
+              {
+                "$ref": "#/$defs/Bucket"
+              }
+            ]
+          },
+          "minItems": 1,
+          "title": "Components",
+          "type": "array"
+        },
+        "dataClass": {
+          "description": "The highest class of data in the stage: 'personal' when any resource holds personal data (GDPR), otherwise 'internal'. Says nothing about confidentiality.",
+          "enum": [
+            "internal",
+            "personal"
+          ],
+          "title": "Dataclass",
+          "type": "string"
+        },
+        "dependsOn": {
+          "default": [],
+          "description": "Stages of the same environment whose outputs this stage reads; never itself and never a bootstrap stage.",
+          "items": {
+            "maxLength": 30,
+            "minLength": 2,
+            "pattern": "^[a-z][a-z0-9-]*[a-z0-9]$",
+            "type": "string"
+          },
+          "title": "Dependson",
+          "type": "array",
+          "uniqueItems": true
+        },
+        "region": {
+          "description": "Region of the stage's resources; allowed in client.yaml (clouds.aws).",
+          "pattern": "^(?:(us|eu|ap|sa|ca|me|af|il|mx)-[a-z0-9]+-[0-9]+|cn-[a-z0-9]+-[0-9]+|eusc-(de)-[a-z0-9]+-[0-9]+|us-iso-[a-z0-9]+-[0-9]+|us-isob-[a-z0-9]+-[0-9]+|eu-isoe-[a-z0-9]+-[0-9]+|us-isof-[a-z0-9]+-[0-9]+|us-gov-[a-z0-9]+-[0-9]+)$",
+          "title": "Region",
+          "type": "string"
+        }
+      },
+      "required": [
+        "cloud",
+        "region",
+        "dataClass",
+        "components"
+      ],
+      "title": "AwsStackSpec",
+      "type": "object"
+    },
+    "BlueprintOrigin": {
+      "additionalProperties": false,
+      "description": "Where a stage came from (decision P6 of 2026-11-26): data, read by no rule.",
+      "properties": {
+        "name": {
+          "description": "The blueprint the stage was expanded from.",
+          "maxLength": 20,
+          "minLength": 2,
+          "pattern": "^[a-z][a-z0-9-]*[a-z0-9]$",
+          "title": "Name",
+          "type": "string"
+        },
+        "version": {
+          "description": "The release of infra that expanded it; blueprints go with infra.",
+          "maxLength": 40,
+          "minLength": 5,
+          "pattern": "^(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*)(?:(?:a|b|rc)(?:0|[1-9][0-9]*))?(?:\\.post(?:0|[1-9][0-9]*))?(?:\\.dev(?:0|[1-9][0-9]*))?$",
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version"
+      ],
+      "title": "BlueprintOrigin",
+      "type": "object"
+    },
+    "Bucket": {
+      "additionalProperties": false,
+      "description": "An object storage bucket; always private, encrypted and reached over TLS only.",
+      "properties": {
+        "lifecycle": {
+          "$ref": "#/$defs/BucketLifecycle"
+        },
+        "name": {
+          "description": "Identifier of the component within the stage; it names the module and the resources, so it never changes after the first apply.",
+          "maxLength": 20,
+          "minLength": 2,
+          "pattern": "^[a-z][a-z0-9-]*[a-z0-9]$",
+          "title": "Name",
+          "type": "string"
+        },
+        "type": {
+          "const": "bucket",
+          "title": "Type",
+          "type": "string"
+        },
+        "versioning": {
+          "description": "Keep previous versions of objects. Once on, it can only be suspended, never turned off again.",
+          "title": "Versioning",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "type",
+        "name",
+        "versioning",
+        "lifecycle"
+      ],
+      "title": "Bucket",
+      "type": "object"
+    },
+    "BucketLifecycle": {
+      "additionalProperties": false,
+      "properties": {
+        "expireAfterDays": {
+          "anyOf": [
+            {
+              "maximum": 36500,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Days after which current objects are deleted; null: they never expire. Adding or shortening it deletes data.",
+          "title": "Expireafterdays"
+        },
+        "noncurrentExpireAfterDays": {
+          "anyOf": [
+            {
+              "maximum": 36500,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Days after which previous versions of objects are deleted; null: they never expire.",
+          "title": "Noncurrentexpireafterdays"
+        }
+      },
+      "required": [
+        "expireAfterDays",
+        "noncurrentExpireAfterDays"
+      ],
+      "title": "BucketLifecycle",
+      "type": "object"
+    },
+    "Network": {
+      "additionalProperties": false,
+      "description": "A private network of the stage: one block of addresses and its way out.",
+      "properties": {
+        "cidr": {
+          "description": "Private IPv4 block (RFC 1918) of the network, its first address, with a prefix from /20 to /24; never changes after the first apply (the platforms replace the network).",
+          "pattern": "^(?:10\\.(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])|172\\.(?:1[6-9]|2[0-9]|3[01])\\.(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])|192\\.168\\.(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9]))/(?:20|21|22|23|24)$",
+          "title": "Cidr",
+          "type": "string"
+        },
+        "egress": {
+          "description": "'nat': private resources reach the internet through a gateway with a fixed hourly cost and, depending on the platform, a charge for data; 'none': no way out to the internet.",
+          "enum": [
+            "nat",
+            "none"
+          ],
+          "title": "Egress",
+          "type": "string"
+        },
+        "name": {
+          "description": "Identifier of the component within the stage; it names the module and the resources, so it never changes after the first apply.",
+          "maxLength": 20,
+          "minLength": 2,
+          "pattern": "^[a-z][a-z0-9-]*[a-z0-9]$",
+          "title": "Name",
+          "type": "string"
+        },
+        "type": {
+          "const": "network",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "name",
+        "cidr",
+        "egress"
+      ],
+      "title": "Network",
+      "type": "object"
+    },
+    "Postgres": {
+      "additionalProperties": false,
+      "description": "A managed PostgreSQL database, always encrypted and protected from deletion.",
+      "properties": {
+        "backup": {
+          "$ref": "#/$defs/PostgresBackup"
+        },
+        "highAvailability": {
+          "description": "A standby with automatic failover, managed by the platform.",
+          "title": "Highavailability",
+          "type": "boolean"
+        },
+        "name": {
+          "description": "Identifier of the component within the stage; it names the module and the resources, so it never changes after the first apply.",
+          "maxLength": 20,
+          "minLength": 2,
+          "pattern": "^[a-z][a-z0-9-]*[a-z0-9]$",
+          "title": "Name",
+          "type": "string"
+        },
+        "network": {
+          "$ref": "#/$defs/Ref",
+          "description": "The private network of the database: the output privateNetwork of a network component of this stage or of a stage in dependsOn, e.g. {ref: \"stage.net.main.privateNetwork\"} or {ref: \"component.main.privateNetwork\"}. The database has no public endpoint."
+        },
+        "size": {
+          "description": "Compute size: 'small' 2 vCPU and at least 8 GB of memory, 'medium' 4 vCPU and at least 16 GB of memory, 'large' 8 vCPU and at least 32 GB of memory, each without CPU credits; the node class of each platform comes from the catalogue.",
+          "enum": [
+            "small",
+            "medium",
+            "large"
+          ],
+          "title": "Size",
+          "type": "string"
+        },
+        "storageGb": {
+          "description": "Allocated disk of at least this many GB, a multiple of 5; the limits of each platform come from the catalogue.",
+          "maximum": 100000,
+          "minimum": 5,
+          "multipleOf": 5,
+          "title": "Storagegb",
+          "type": "integer"
+        },
+        "type": {
+          "const": "postgres",
+          "title": "Type",
+          "type": "string"
+        },
+        "version": {
+          "description": "Major version of PostgreSQL as text, e.g. \"16\"; the versions of each platform come from the catalogue.",
+          "pattern": "^[1-9][0-9]$",
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "name",
+        "network",
+        "version",
+        "size",
+        "storageGb",
+        "highAvailability",
+        "backup"
+      ],
+      "title": "Postgres",
+      "type": "object"
+    },
+    "PostgresBackup": {
+      "additionalProperties": false,
+      "properties": {
+        "retentionDays": {
+          "description": "Days the platform keeps automated backups, 1 to 35.",
+          "maximum": 35,
+          "minimum": 1,
+          "title": "Retentiondays",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "retentionDays"
+      ],
+      "title": "PostgresBackup",
+      "type": "object"
+    },
+    "Ref": {
+      "additionalProperties": false,
+      "description": "A reference to an output of a component.",
+      "properties": {
+        "ref": {
+          "description": "component.<component>.<output> for a component of this stage, or stage.<stage>.<component>.<output> for a component of a stage in dependsOn; <output> comes from the catalogue of outputs of the component's type. project.bootstrap.<component>.<output> is reserved: no field takes it yet, and the outputs of bootstrap-<environment> are bound by infra, never written here.",
+          "pattern": "^(?:component\\.[a-z][a-z0-9-]{0,18}[a-z0-9]\\.[a-z][A-Za-z0-9]{1,39}|stage\\.[a-z][a-z0-9-]{0,28}[a-z0-9]\\.[a-z][a-z0-9-]{0,18}[a-z0-9]\\.[a-z][A-Za-z0-9]{1,39}|project\\.bootstrap\\.[a-z][a-z0-9-]{0,18}[a-z0-9]\\.[a-z][A-Za-z0-9]{1,39})$",
+          "title": "Ref",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ref"
+      ],
+      "title": "Ref",
+      "type": "object"
+    },
+    "ScalewayStackSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "cloud": {
+          "const": "scaleway",
+          "title": "Cloud",
+          "type": "string"
+        },
+        "components": {
+          "description": "The resources of the stage, at least one; each with every field of its type and no defaults. Names are unique within the stage.",
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "bucket": "#/$defs/Bucket",
+                "network": "#/$defs/Network",
+                "postgres": "#/$defs/Postgres"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/Network"
+              },
+              {
+                "$ref": "#/$defs/Postgres"
+              },
+              {
+                "$ref": "#/$defs/Bucket"
+              }
+            ]
+          },
+          "minItems": 1,
+          "title": "Components",
+          "type": "array"
+        },
+        "dataClass": {
+          "description": "The highest class of data in the stage: 'personal' when any resource holds personal data (GDPR), otherwise 'internal'. Says nothing about confidentiality.",
+          "enum": [
+            "internal",
+            "personal"
+          ],
+          "title": "Dataclass",
+          "type": "string"
+        },
+        "dependsOn": {
+          "default": [],
+          "description": "Stages of the same environment whose outputs this stage reads; never itself and never a bootstrap stage.",
+          "items": {
+            "maxLength": 30,
+            "minLength": 2,
+            "pattern": "^[a-z][a-z0-9-]*[a-z0-9]$",
+            "type": "string"
+          },
+          "title": "Dependson",
+          "type": "array",
+          "uniqueItems": true
+        },
+        "region": {
+          "description": "Region of the stage's resources; allowed in client.yaml (clouds.scaleway).",
+          "pattern": "^[a-z]{2}-[a-z]{3,7}$",
+          "title": "Region",
+          "type": "string"
+        }
+      },
+      "required": [
+        "cloud",
+        "region",
+        "dataClass",
+        "components"
+      ],
+      "title": "ScalewayStackSpec",
+      "type": "object"
+    },
+    "StackMetadata": {
+      "additionalProperties": false,
+      "properties": {
+        "blueprint": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BlueprintOrigin"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The blueprint and the release of infra the stage was expanded from; changes no check, rendering or finding."
+        },
+        "client": {
+          "maxLength": 20,
+          "minLength": 2,
+          "pattern": "^[a-z][a-z0-9-]*[a-z0-9]$",
+          "title": "Client",
+          "type": "string"
+        },
+        "environment": {
+          "description": "Identifier of an environment; 'project' is reserved for the resources of the project level.",
+          "maxLength": 20,
+          "minLength": 2,
+          "pattern": "^[a-z][a-z0-9-]*[a-z0-9]$",
+          "title": "Environment",
+          "type": "string"
+        },
+        "owner": {
+          "description": "Identifier of the team or role that owns the stage (tag infra:owner); lowercase letters, digits and '-', never an e-mail address.",
+          "maxLength": 63,
+          "minLength": 2,
+          "pattern": "^[a-z][a-z0-9-]*[a-z0-9]$",
+          "title": "Owner",
+          "type": "string"
+        },
+        "project": {
+          "maxLength": 20,
+          "minLength": 2,
+          "pattern": "^[a-z][a-z0-9-]*[a-z0-9]$",
+          "title": "Project",
+          "type": "string"
+        },
+        "stage": {
+          "maxLength": 30,
+          "minLength": 2,
+          "pattern": "^[a-z][a-z0-9-]*[a-z0-9]$",
+          "title": "Stage",
+          "type": "string"
+        }
+      },
+      "required": [
+        "client",
+        "project",
+        "environment",
+        "stage",
+        "owner"
+      ],
+      "title": "StackMetadata",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "spec.yaml: what one stage of one environment holds.",
+  "properties": {
+    "apiVersion": {
+      "const": "infra/v0",
+      "title": "Apiversion",
+      "type": "string"
+    },
+    "kind": {
+      "const": "Stack",
+      "title": "Kind",
+      "type": "string"
+    },
+    "metadata": {
+      "$ref": "#/$defs/StackMetadata"
+    },
+    "spec": {
+      "discriminator": {
+        "mapping": {
+          "aws": "#/$defs/AwsStackSpec",
+          "scaleway": "#/$defs/ScalewayStackSpec"
+        },
+        "propertyName": "cloud"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/AwsStackSpec"
+        },
+        {
+          "$ref": "#/$defs/ScalewayStackSpec"
+        }
+      ],
+      "title": "Spec"
+    }
+  },
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata",
+    "spec"
+  ],
+  "title": "Stack",
+  "type": "object"
+}

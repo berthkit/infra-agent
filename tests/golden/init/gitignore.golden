@@ -1,0 +1,9 @@
+# Written by infra init. Keep these lines: infra init checks for them.
+# OpenTofu working directories with providers and modules.
+.terraform/
+# Local state, its backups and lock files; errored.tfstate after a failed write.
+*.tfstate*
+# Plans: infra keeps them outside the repository; these lines catch manual runs.
+plan.bin
+plan.json
+*.tfplan

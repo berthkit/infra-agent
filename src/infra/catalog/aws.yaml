@@ -1,0 +1,420 @@
+# The catalogue of AWS: what each type of component supports (plan Z1.3.4; docs/catalog.md).
+# Data of infra, never of a client: the adapter infra.adapters.catalog reads it from the
+# package and checks it against the models of spec.yaml on load (catalog_problems).
+# Every value has sources, and each source the day it was read (invariant 4). Changing
+# a class or a version changes the resources of every client after the next render.
+apiVersion: "infra/v0"
+kind: "Catalog"
+platform: "aws"
+sources:
+  rds-storage:
+    title: "Amazon RDS DB instance storage: gp3 from 20 to 65,536 GiB for PostgreSQL"
+    ref: "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/CHAP_Storage.html"
+    read: 2026-11-25
+  tf-aws-db-instance:
+    title: "aws_db_instance: allocated_storage in gibibytes, backup_retention_period 0 to 35, db_subnet_group_name, multi_az"
+    ref: "hashicorp/terraform-provider-aws@v6.74.0:website/docs/r/db_instance.html.markdown"
+    read: 2026-11-25
+  rds-pg-calendar:
+    title: "Amazon RDS for PostgreSQL release calendar: end of RDS standard support"
+    ref: "https://docs.aws.amazon.com/AmazonRDS/latest/PostgreSQLReleaseNotes/postgresql-release-calendar.html"
+    read: 2026-11-25
+  rds-class-support:
+    # The class rows quoted word for word (review r1 of the plan, condition 8).
+    title: 'Supported DB engines for DB instance classes, db.m7g.large, xlarge and 2xlarge, PostgreSQL: "All PostgreSQL 17, 16, and 15 versions, 14.5 and higher 14 versions, and 13.4 and higher 13 versions"'
+    ref: "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.DBInstanceClass.Support.html"
+    read: 2026-11-25
+  rds-class-summary:
+    title: "Hardware specifications for DB instance classes (vCPU, memory GiB): db.m7g.large 2, 8; db.m7g.xlarge 4, 16; db.m7g.2xlarge 8, 32"
+    ref: "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.DBInstanceClass.Summary.html"
+    read: 2026-11-25
+  rds-multi-az:
+    title: "Multi-AZ DB instance deployments: a synchronous standby replica in a different Availability Zone"
+    ref: "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZSingleStandby.html"
+    read: 2026-11-25
+  vpc-cidr:
+    title: "VPC CIDR blocks: an IPv4 block from /16 to /28"
+    ref: "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-cidr-blocks.html"
+    read: 2026-11-25
+  nat-pricing:
+    title: "NAT gateway pricing: each hour available and each gigabyte processed"
+    ref: "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-pricing.html"
+    read: 2026-11-25
+  tf-aws-s3-versioning:
+    title: "aws_s3_bucket_versioning: a versioned bucket cannot return to unversioned"
+    ref: "hashicorp/terraform-provider-aws@v6.74.0:website/docs/r/s3_bucket_versioning.html.markdown"
+    read: 2026-11-25
+  tf-aws-s3-lifecycle:
+    title: "aws_s3_bucket_lifecycle_configuration: expiration days and noncurrent_days, positive integers"
+    ref: "hashicorp/terraform-provider-aws@v6.74.0:website/docs/r/s3_bucket_lifecycle_configuration.html.markdown"
+    read: 2026-11-25
+  infracost-nat:
+    title: "Infracost v0.10.49, NAT gateway: hours and data processed, monthly_data_processed_gb 0 by default"
+    ref: "infracost/infracost@v0.10.49:internal/resources/aws/nat_gateway.go"
+    read: 2026-11-25
+  infracost-db:
+    title: "Infracost v0.10.49, aws_db_instance: instance_class, storage_type, allocated_storage, multi_az, backup_retention_period"
+    ref: "infracost/infracost@v0.10.49:internal/providers/terraform/aws/db_instance.go"
+    read: 2026-11-25
+  tf-aws-types:
+    title: "Provider aws 6.74.0, tofu providers schema -json: every type of the lists of modules exists in its mode, none is deprecated, only aws_db_instance has sensitive attributes"
+    ref: "hashicorp/terraform-provider-aws@v6.74.0:website/docs"
+    read: 2026-11-25
+  botocore-partitions:
+    title: "botocore 1.43.127, partitions.json: the regions of the partition aws and their names"
+    ref: "boto/botocore@1.43.127:botocore/data/partitions.json"
+    read: 2026-11-25
+  aws-regions:
+    title: "AWS Regions, column Geography: eu-central-1 Germany, eu-west-1 Ireland, eu-west-2 United Kingdom, eu-south-1 Italy, eu-west-3 France, eu-south-2 Spain, eu-north-1 Sweden, eu-central-2 Switzerland; me-south-1 Bahrain, me-central-1 United Arab Emirates"
+    ref: "https://docs.aws.amazon.com/global-infrastructure/latest/regions/aws-regions.html"
+    read: 2026-11-26
+  eu-countries:
+    title: "The 27 countries of the EU: among them Germany, Ireland, Italy, France, Spain and Sweden; not Switzerland or the United Kingdom"
+    ref: "https://european-union.europa.eu/principles-countries-history/eu-countries_en"
+    read: 2026-11-25
+  s3-bucket-names:
+    title: "General purpose bucket naming rules: 3 to 63 lowercase letters, digits, '.' and '-'; reserved prefixes xn--, sthree-, amzn-s3-demo-; reserved suffixes -s3alias, --ol-s3, .mrap, --x-s3, --table-s3, and -an in the account-regional namespace"
+    ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/bucketnamingrules.html"
+    read: 2026-11-25
+  s3-namespaces:
+    title: "Bucket namespaces: an account-regional name ends with -<account>-<region>-an within its 63 characters and only its account creates it; in all AWS Regions except Bahrain and UAE"
+    ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/gpbucketnamespaces.html"
+    read: 2026-11-25
+  tf-aws-s3-bucket:
+    title: "aws_s3_bucket: bucket and bucket_namespace (account-regional or global, global by default) force a new resource"
+    ref: "hashicorp/terraform-provider-aws@v6.74.0:website/docs/r/s3_bucket.html.markdown"
+    read: 2026-11-25
+  tf-aws-changelog:
+    title: "Provider aws CHANGELOG: bucket_namespace of aws_s3_bucket added in 6.37.0 (2026-03-18)"
+    ref: "hashicorp/terraform-provider-aws@v6.74.0:CHANGELOG.md"
+    read: 2026-11-25
+  rds-instance-id:
+    title: "CreateDBInstance, DBInstanceIdentifier: 1 to 63 letters, digits or hyphens; first a letter; no hyphen at the end and no two hyphens in a row"
+    ref: "https://docs.aws.amazon.com/AmazonRDS/latest/APIReference/API_CreateDBInstance.html"
+    read: 2026-11-25
+  iam-role-name:
+    title: "CreateRole, RoleName: 1 to 64 characters, unique within the account without regard to letter case"
+    ref: "https://docs.aws.amazon.com/IAM/latest/APIReference/API_CreateRole.html"
+    read: 2026-11-25
+  cw-dashboard:
+    title: "PutDashboard, DashboardName: up to 255 characters of A-Z a-z 0-9 - _; a dashboard is global in the account, and the same name overwrites it"
+    ref: "https://docs.aws.amazon.com/AmazonCloudWatch/latest/APIReference/API_PutDashboard.html"
+    read: 2026-11-25
+  budgets-name:
+    title: "Budget, BudgetName: 1 to 100 characters, without a colon or a backslash"
+    ref: "https://docs.aws.amazon.com/aws-cost-management/latest/APIReference/API_budgets_Budget.html"
+    read: 2026-11-25
+  tag-editor:
+    title: "Tag Editor, best practices: a key of 1 to 128 and a value of 0 to 256 characters; letters, digits, spaces and _ . : / = + - @; aws: is reserved"
+    ref: "https://docs.aws.amazon.com/tag-editor/latest/userguide/best-practices-and-strats.html"
+    read: 2026-11-27
+  iam-tags:
+    title: "Tags for IAM resources: letters, digits, spaces and _ . : / = + - @; neither a key nor a value may begin with aws:"
+    ref: "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_tags.html"
+    read: 2026-11-27
+  rds-tagging:
+    title: "Tagging Amazon RDS resources: a value of 1 to 256 characters; neither a key nor a value may begin with aws: or rds:; the table of the RDS API leaves @ out of the characters"
+    ref: "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_Tagging.html"
+    read: 2026-11-27
+  ec2-api-tag:
+    title: "EC2 API reference, Tag: a key of at most 127 Unicode characters that may not begin with aws:; a value of at most 256 characters"
+    ref: "https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_Tag.html"
+    read: 2026-11-27
+cost:
+  source: "infracost"
+  note: "Parts that depend on use, such as the GB a NAT gateway processes, are priced only from a usage file; without one Infracost counts them as zero."
+  sources: ["infracost-nat", "infracost-db"]
+regions:
+  known:
+    kind: "any"
+  dataClasses:
+    internal:
+      kind: "any"
+    # The regions of AWS in states of the EU: the country of each region (aws-regions) is a
+    # state of the EU (eu-countries). Not Zurich, not London and not the partition aws-eusc,
+    # which need decisions of their own. The rule SPEC-REGION-002 reads this list.
+    personal:
+      kind: "list"
+      regions: ["eu-central-1", "eu-north-1", "eu-south-1", "eu-south-2", "eu-west-1", "eu-west-3"]
+  sources: ["aws-regions", "botocore-partitions", "eu-countries"]
+components:
+  network:
+    supported:
+      status: "module"
+      module: "aws/vpc-baseline"
+      minToolVersion: "0.1.0"
+      fields:
+        cidr:
+          kind: "any"
+          sources: ["vpc-cidr"]
+          note: "AWS takes a VPC block from /16 to /28; the format narrows the prefixes further (docs/formats/spec.md)."
+        egress:
+          kind: "any"
+          sources: ["nat-pricing"]
+          note: "nat: a NAT gateway, charged for each hour it is available and for each GB it processes."
+  postgres:
+    supported:
+      status: "module"
+      module: "aws/rds-postgres"
+      minToolVersion: "0.1.0"
+      fields:
+        network.ref:
+          kind: "any"
+          sources: ["tf-aws-db-instance"]
+          note: "The database goes into a DB subnet group in the VPC of the referenced network."
+        version:
+          kind: "versions"
+          # 18 joins as a compatible change once a source with a date gives it for the
+          # classes below (decision P1(a) of 2026-11-25).
+          versions:
+            "15":
+              standardSupportEnd: 2028-02-29
+            "16":
+              standardSupportEnd: 2029-02-28
+            "17":
+              standardSupportEnd: 2030-02-28
+          sources: ["rds-pg-calendar"]
+          note: null
+        size:
+          kind: "sizes"
+          sizes:
+            small:
+              name: "db.m7g.large"
+              vcpu: 2
+              memory: 8
+              memoryUnit: "GiB"
+              burstable: false
+              versions: ["15", "16", "17"]
+            medium:
+              name: "db.m7g.xlarge"
+              vcpu: 4
+              memory: 16
+              memoryUnit: "GiB"
+              burstable: false
+              versions: ["15", "16", "17"]
+            large:
+              name: "db.m7g.2xlarge"
+              vcpu: 8
+              memory: 32
+              memoryUnit: "GiB"
+              burstable: false
+              versions: ["15", "16", "17"]
+          sources: ["rds-class-support", "rds-class-summary"]
+          note: "Graviton classes of fixed performance, without CPU credits. Availability in each region is read before Z1.4.5."
+        storageGb:
+          kind: "range"
+          min: 20
+          max: 65536
+          unit: "GiB"
+          sources: ["rds-storage", "tf-aws-db-instance"]
+          note: "gp3. AWS takes the number as GiB, more than GB, so the disk is at least the GB asked; the limits of the format apply as well (docs/formats/spec.md)."
+        highAvailability:
+          kind: "any"
+          sources: ["rds-multi-az", "tf-aws-db-instance"]
+          note: "true: Multi-AZ, a synchronous standby replica in a different Availability Zone."
+        backup.retentionDays:
+          kind: "range"
+          min: 0
+          max: 35
+          unit: "days"
+          sources: ["tf-aws-db-instance"]
+          note: "0 would turn automated backups off; the limits of the format apply as well (docs/formats/spec.md)."
+  bucket:
+    supported:
+      status: "module"
+      module: "aws/s3-bucket"
+      minToolVersion: "0.1.0"
+      fields:
+        versioning:
+          kind: "any"
+          sources: ["tf-aws-s3-versioning"]
+          note: "Once enabled, versioning can only be suspended, never turned off."
+        lifecycle.expireAfterDays:
+          kind: "any"
+          sources: ["tf-aws-s3-lifecycle"]
+          note: null
+        lifecycle.noncurrentExpireAfterDays:
+          kind: "any"
+          sources: ["tf-aws-s3-lifecycle"]
+          note: null
+# The types of OpenTofu each module may use, by mode (plan Z1.3.3b; docs/catalog.md):
+# managed is the block resource. A type outside its module's list is an error before the
+# plan (ADR-045) and in the policy on plan.json (ADR-002). The lists are a prediction
+# from the rows of Z1.4.4-Z1.4.6 until the modules exist; each Z1.4.x corrects its list
+# in the commit that bumps the lock. Ephemeral lists stay empty until ADR-045 says how a
+# type with an effect at plan is reviewed (review r1 of the plan, condition 9).
+modules:
+  aws/rds-postgres:
+    managed:
+      - "aws_cloudwatch_dashboard"
+      - "aws_cloudwatch_metric_alarm"
+      - "aws_db_instance"
+      - "aws_db_parameter_group"
+      - "aws_db_subnet_group"
+      - "aws_iam_role"
+      - "aws_iam_role_policy_attachment"
+      - "aws_kms_alias"
+      - "aws_kms_key"
+      - "aws_security_group"
+      - "aws_vpc_security_group_egress_rule"
+      - "aws_vpc_security_group_ingress_rule"
+    data:
+      - "aws_caller_identity"
+      - "aws_iam_policy_document"
+      - "aws_partition"
+      - "aws_rds_engine_version"
+      - "aws_rds_orderable_db_instance"
+      - "aws_region"
+      - "aws_secretsmanager_secret"
+      - "aws_subnet"
+      - "aws_vpc"
+    ephemeral: []
+    sources: ["tf-aws-types"]
+    note: "Predicted from the rows of M1.4; Z1.4.x corrects it in the commit that bumps the lock."
+  aws/s3-bucket:
+    managed:
+      - "aws_cloudwatch_dashboard"
+      - "aws_cloudwatch_metric_alarm"
+      - "aws_s3_bucket"
+      - "aws_s3_bucket_lifecycle_configuration"
+      - "aws_s3_bucket_ownership_controls"
+      - "aws_s3_bucket_policy"
+      - "aws_s3_bucket_public_access_block"
+      - "aws_s3_bucket_server_side_encryption_configuration"
+      - "aws_s3_bucket_versioning"
+    data:
+      - "aws_caller_identity"
+      - "aws_iam_policy_document"
+      - "aws_partition"
+      - "aws_region"
+    ephemeral: []
+    sources: ["tf-aws-types"]
+    note: "Predicted from the rows of M1.4; Z1.4.x corrects it in the commit that bumps the lock."
+  aws/vpc-baseline:
+    managed:
+      - "aws_cloudwatch_dashboard"
+      - "aws_cloudwatch_log_group"
+      - "aws_cloudwatch_metric_alarm"
+      - "aws_default_network_acl"
+      - "aws_default_route_table"
+      - "aws_default_security_group"
+      - "aws_eip"
+      - "aws_flow_log"
+      - "aws_iam_role"
+      - "aws_iam_role_policy"
+      - "aws_internet_gateway"
+      - "aws_nat_gateway"
+      - "aws_route"
+      - "aws_route_table"
+      - "aws_route_table_association"
+      - "aws_subnet"
+      - "aws_vpc"
+      - "aws_vpc_endpoint"
+      - "aws_vpc_endpoint_route_table_association"
+    data:
+      - "aws_availability_zones"
+      - "aws_caller_identity"
+      - "aws_iam_policy_document"
+      - "aws_partition"
+      - "aws_region"
+    ephemeral: []
+    sources: ["tf-aws-types"]
+    note: "Predicted from the rows of M1.4; Z1.4.x corrects it in the commit that bumps the lock."
+# The rules of names (plan Z1.3.6; docs/catalog.md). Every kind of a component comes from
+# its one logical name {client}-{project}-{environment}-{component} (ADR-021); a name
+# longer than maxLength is shortened with a hash. Changing a rule after the first apply
+# renames resources: only with names.lock.yaml (Z1.3.6b).
+naming:
+  kinds:
+    base:
+      maxLength: 63
+      within: "account"
+      reservedPrefixes: []
+      reservedSuffixes: []
+      sources: ["budgets-name", "cw-dashboard"]
+      note: "Modules add a fixed suffix of at most 37 characters (63 + 37 = 100, the limit of a budget). In one type of resource every auxiliary resource has a suffix, never the bare base name, and the suffixes of one type have the same number of parts."
+    bucket:
+      maxLength: 63
+      within: "platform"
+      reservedPrefixes: ["amzn-s3-demo-", "sthree-", "xn--"]
+      reservedSuffixes: ["--ol-s3", "--table-s3", "--x-s3", "-s3alias", ".mrap"]
+      sources: ["s3-bucket-names", "tf-aws-s3-bucket"]
+      note: "The reserved suffixes matter for global names only: a new bucket always ends with -<account>-<region>-an, and a global name exists only as a frozen name (Z1.3.6b)."
+    database:
+      maxLength: 63
+      within: "account-region"
+      reservedPrefixes: []
+      reservedSuffixes: []
+      sources: ["rds-instance-id"]
+      note: null
+    role:
+      maxLength: 64
+      within: "account"
+      reservedPrefixes: []
+      reservedSuffixes: []
+      sources: ["iam-role-name"]
+      note: "The one role of a component takes exactly this name, without a suffix."
+  components:
+    network: ["base", "role"]
+    postgres: ["base", "database", "role"]
+    bucket: ["base", "bucket"]
+  # regions: the regions of the partition aws in botocore 1.43.127 without the pseudo-region
+  # aws-global and without unsupported; unsupported: Bahrain and UAE (s3-namespaces), whose
+  # codes aws-regions and botocore-partitions give. A region on neither list, also of
+  # another partition, has an unknown support: its buckets get no name (fail-closed).
+  bucketNamespace:
+    default: "account-regional"
+    regions:
+      - "af-south-1"
+      - "ap-east-1"
+      - "ap-east-2"
+      - "ap-northeast-1"
+      - "ap-northeast-2"
+      - "ap-northeast-3"
+      - "ap-south-1"
+      - "ap-south-2"
+      - "ap-southeast-1"
+      - "ap-southeast-2"
+      - "ap-southeast-3"
+      - "ap-southeast-4"
+      - "ap-southeast-5"
+      - "ap-southeast-6"
+      - "ap-southeast-7"
+      - "ca-central-1"
+      - "ca-west-1"
+      - "eu-central-1"
+      - "eu-central-2"
+      - "eu-north-1"
+      - "eu-south-1"
+      - "eu-south-2"
+      - "eu-west-1"
+      - "eu-west-2"
+      - "eu-west-3"
+      - "il-central-1"
+      - "me-west-1"
+      - "mx-central-1"
+      - "sa-east-1"
+      - "sa-west-1"
+      - "us-east-1"
+      - "us-east-2"
+      - "us-west-1"
+      - "us-west-2"
+    unsupported: ["me-central-1", "me-south-1"]
+    sources: ["aws-regions", "botocore-partitions", "s3-namespaces", "tf-aws-changelog"]
+    note: "The regions of the partition aws in botocore 1.43.127 without unsupported. Modules with a bucket need the provider aws 6.37.0 or later for bucket_namespace."
+  # The name of a bucket holds the account and region by the namespace, not a project suffix.
+  bucketSuffix: null
+# The rules of tags (plan Z1.3.6d; docs/catalog.md): the strictest value of the sources for
+# every resource infra tags. On load, every key and value infra:* must fit them (D11 of plan
+# Z1.3.6b), or the catalogue does not load.
+tags:
+  keyMaxLength: 127
+  valueMinLength: 1
+  valueMaxLength: 256
+  punctuation: "_.:/=+-@"
+  reservedPrefixes: ["aws:", "rds:"]
+  sources: ["ec2-api-tag", "iam-tags", "rds-tagging", "tag-editor"]
+  note: "The strictest values of the sources: a key of 127 characters (EC2 API; 128 elsewhere), a value of at least 1 (RDS). RDS gives the characters with and without @; the tags infra:* use letters, digits, ':', '/' and '-' only."
+# What AWS does differently beyond the assessment of a field (plan Z1.3.4b; docs/catalog.md):
+# none, since the other platforms describe their differences from it.
+differences: {}

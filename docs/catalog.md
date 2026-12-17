@@ -1,0 +1,276 @@
+# Platform catalogue
+
+The catalogue says what each platform supports for each type of component of `spec.yaml`. Validation rejects a type, field or value that the platform of the stage does not support before any OpenTofu code exists, not in the plan or in `apply`. A missing entry never passes silently.
+
+The catalogue files are data of the tool, not of the client: `src/infra/catalog/<platform>.yaml` in the package (`aws.yaml`, `scaleway.yaml`). No flag, environment variable or file in the client repository replaces them. Model: `src/infra/domain/catalog/models.py`, rule: `src/infra/domain/spec/platform.py`.
+
+## Structure
+
+```text
+apiVersion: "infra/v0"
+kind: "Catalog"
+platform: "aws"                       # equal to the file name and to spec.cloud of the platform
+sources:                              # sources with the date they were read
+  <id>: {title: "…", ref: "https://…" or "<owner>/<repo>@<tag>:<path>", read: 2026-11-25}
+cost: {source: "infracost" | "unknown", note: "…" | null, sources: [<id>, …]}
+regions:
+  known: {kind: "any"} | {kind: "list", regions: [...]}
+  dataClasses: {internal: <as known>, personal: <as known>}
+  sources: [<id>, …]
+components:
+  <type>:
+    supported:                        # what the platform supports
+      status: "module"                # the module exists or is being built
+      module: "aws/rds-postgres"      # prefix = platform
+      minToolVersion: "0.1.0"
+      fields:
+        <field path>: <assessment>
+    # or
+    supported: {status: "planned", milestone: "MD.6"}
+naming:                               # rules of names, or an explicit null
+  kinds: {base: <kind>, bucket: <kind>, database: <kind>, role: <kind>}
+  components: {network: [base, role], postgres: [base, database, role], bucket: [base, bucket]}
+  bucketNamespace: {default: "account-regional", regions: [...], unsupported: [...], sources: [...], note: …} | null
+  bucketSuffix: "project-id-8" | null   # suffix of the project in the bucket name
+tags: {keyMaxLength: 127, valueMinLength: 1, valueMaxLength: 256, punctuation: "…", reservedPrefixes: [...], sources: [...], note: …} | null
+modules:                              # lists of allowed types; can be {}
+  aws/rds-postgres:                   # reference of the module, prefix = platform
+    managed: ["aws_db_instance", …]   # the block resource; sorted, no duplicates
+    data: ["aws_caller_identity", …]
+    ephemeral: []
+    sources: [<id>, …]
+    note: "…" | null
+differences:                          # differences of the platform; can be {}
+  <id>: {kind: "fact", scope: "platform" | <type>, text: "…", sources: [<id>, …]}
+  <id>: {kind: "boundary", scope: "platform" | <type>, text: "… (ADR-NNN)."}
+```
+
+Every type of component (`network`, `postgres`, `bucket`) has an entry in the catalogue of every platform. An entry `status: "planned"` has only a milestone, a label of a later version, and means "not supported" to validation. An entry `status: "module"` assesses **every** leaf field of the model of the type, except `type` and `name`.
+
+**A field path** is the names of the fields in `spec.yaml` from the component down, joined with a dot: `storageGb`, `backup.retentionDays`, `lifecycle.expireAfterDays`, `network.ref`. A field without an assessment, an assessment of a field the model does not have, and a typo (e.g. `storageGB`) are errors when the catalogue loads.
+
+Dates are YAML dates without quotes (`2026-11-25`), versions are quoted text (`"16"`). The texts `title`, `note`, `reason` and the values of `values` are printable ASCII. Messages of validation show only `reason` and the data of assessments (limits with a unit, allowed values, milestone), never `title` and `note`.
+
+## Kinds of assessment
+
+| `kind` | Fields of the assessment | For which field | Meaning |
+| --- | --- | --- | --- |
+| `any` | `sources`, `note` | any | the platform supports every value the format allows |
+| `range` | `min`, `max`, `unit` (`GB`, `GiB`, `days`), `sources`, `note` | whole number | a value from `min` to `max`, both included |
+| `values` | `values`, `sources`, `note` | text or enumeration | only these values (for an enumeration: a subset of its values) |
+| `sizes` | `sizes` (size → node class), `sources`, `note` | `size` | the node class for every neutral size |
+| `versions` | `versions` (version → `standardSupportEnd`), `sources`, `note` | `version` | the major versions offered, with the end of their standard support |
+| `unsupported` | `reason`, `milestone` | any | the platform does not support the field; only `null` is allowed |
+
+Every assessment except `unsupported` has at least one source. `note` describes a difference of the platform (e.g. GiB instead of GB) or is an explicit `null`. A node class in `sizes` has `name`, `vcpu`, `memory`, `memoryUnit`, `burstable` and `versions`: the major versions the class supports by its source. The catalogue does not load when a version of the field `version` is not supported by one of the classes.
+
+Limits in the catalogue are limits of the platform. The format has its own ([spec.md](formats/spec.md#postgres)), and a value must fit both. Example: `storageGb` on AWS is from 20 to 65536 GiB in the catalogue, and the format needs a multiple of 5, so in practice from 20 to 65535 is allowed. Backup retention on AWS is from 0 to 35 days in the catalogue, and the format takes from 1 to 35.
+
+## Allow-list of types
+
+The section `modules` says which OpenTofu types each module may use. A type outside the list of its module is to be an error before the plan and in the policy `forbidden-config` on `plan.json`. The renderer, the CI of the modules and that policy come in later versions; today the tool checks only the lists themselves.
+
+The modes are named as in the JSON of OpenTofu: `managed` (the block `resource` in HCL), `data` and `ephemeral`. When the catalogue loads, the model checks that:
+
+- every module with `status: "module"` has an entry in `modules` with at least one type. A list of one mode can be empty. The section is required also without entries (`modules: {}`);
+- the prefix of a key is the platform of the file. An entry can be for a module outside the components, e.g. a bootstrap module (`aws/state-backend`);
+- lists are sorted, without duplicates, and the name of a type is lower-case letters and digits joined with a single `_` (no wildcards or dots);
+- every entry has sources with a date, and a `note` or an explicit `null`;
+- no type on a list is forbidden (next section).
+
+A broken list is an error of the tool when it loads (exit code 1), not a finding in the client's specification. The message gives the module, mode, type and a fixed reason.
+
+**The lists are a prediction.** The modules `aws/vpc-baseline`, `aws/rds-postgres`, `aws/s3-bucket` and `scaleway/bucket` do not exist yet. The AWS lists (58 entries) come from the schema of the provider aws 6.74.0. The list of `scaleway/bucket` is the smallest set: `scaleway_object_bucket` and `scaleway_object_bucket_server_side_encryption_configuration` (provider scaleway 2.92.1), without the bucket policy, ACL, website and bucket data source. Each list is corrected when its module is added. A test pins the full lists.
+
+**The `ephemeral` lists are empty.** An ephemeral type opens at every plan, and can then run code, create a resource or read a secret (e.g. `aws_lambda_invocation`, `scaleway_cockpit_token`, the ephemeral `aws_ssm_parameter` and `scaleway_secret_version`). A test pins the empty lists until there is a decision on this group.
+
+**The list of the stage file** is one for all platforms and is in the code (`STAGE_TYPES` in `src/infra/domain/catalog/allowed_types.py`): `data` = `terraform_remote_state`, `managed` and `ephemeral` empty. Calls of modules are not types, so they are not on it.
+
+## Forbidden types
+
+The forbidden types are constants in the code of the tool (`FORBIDDEN_TYPES` and `forbidden_reason` in `src/infra/domain/catalog/allowed_types.py`), not in YAML. A catalogue with such a type on the list of a module does not load.
+
+| Group | Types (mode) | Reason |
+| --- | --- | --- |
+| (a) named types | `random_password`, `tls_private_key`, `aws_iam_access_key`, `aws_secretsmanager_secret_version` (`managed`); `aws_secretsmanager_secret_version`, `aws_ssm_parameter`, `aws_kms_secrets` (`data`) | a secret in the state |
+| (b) data sources with a `sensitive` attribute | 16 in `hashicorp/aws` 6.74.0, 20 in `scaleway/scaleway` 2.93.0, `tls_public_key` in `hashicorp/tls` 4.4.2 (`data`) | a secret in the state |
+| (c) counterparts at the EU provider | `scaleway_secret_version` (`managed`); `scaleway_iam_api_key` (`managed` and `ephemeral`) | a secret in the state; the ephemeral type creates a key each time it opens |
+| (d) rules on the name, in every mode | a type equal to `external`, `http` or `local`, or starting with one of them and `_`; `terraform_remote_state` | a command, the network or a local file at plan; only the stage file reads the state of another stage |
+
+Group (b) follows a rule: a data source with any attribute at any depth (`block_types` and the `nested_type` of an attribute) that has `"sensitive": true` in the output of `tofu providers schema -json` (read on 2026-11-25 with OpenTofu 1.13.8). The providers `external`, `http`, `null` and `random` have no such data sources, and the prefix rule catches `data.local_sensitive_file`. Ephemeral types with the names of group (a) are not forbidden, because they leave nothing in the state.
+
+`managed` resources with a `sensitive` attribute (e.g. `aws_db_instance` with `password`) are not forbidden as types. This version does not check:
+
+- arguments such as `aws_db_instance.password` (`manage_master_user_password` is to replace it) and `scaleway_rdb_instance.password`;
+- that `terraform_remote_state` uses only `backend = "s3"` and the `config` of the template;
+- that a type comes from its pinned provider (`provider_name`, `full_name`), and an allow-list of providers, also for provider functions;
+- that the lists agree with the schema of the pinned provider.
+
+## Review of a new type
+
+A new type in a module is a change of the list in the catalogue file and of the consistency test in the same pull request. The reviewer asks about:
+
+1. **A secret in the state.** Does the type have a `sensitive` attribute, or return a secret without that flag? Then it goes on the forbidden list or under a rule on the argument.
+2. **Opening at plan (ephemeral type).** What does the type do at every plan, and which permission does the identity `infra-plan` need? For now the `ephemeral` lists stay empty.
+3. **An effect at plan.** Does the data source or ephemeral type run code, create a resource or write anything (e.g. `aws_lambda_invocation`)? Nothing may change in the cloud at plan.
+4. **The source.** The type exists in its mode in the provider version of `sources`, is not deprecated, and the source has the date it was read.
+
+## Data for policies
+
+The policy `forbidden-config` (a later version) reads the lists from one document built from the models (`policy_data` in `src/infra/domain/catalog/policy_data.py`), not from the YAML files. Its form (sorted keys, LF, no timestamp):
+
+```json
+{"infra_catalog": {"apiVersion": "infra/v0",
+                   "modules": {"aws/rds-postgres": {"data": [], "ephemeral": [], "managed": []}},
+                   "stage": {"data": ["terraform_remote_state"], "ephemeral": [], "managed": []}}}
+```
+
+The document has no `sources` and no `note`. The full form for the packaged catalogues is in `tests/golden/catalog-policy-data.json`. A change of the form is a change of the contract with `infra-policies` and goes together with the policy.
+
+The consumer must block, not report "no violations", when the document, the key `infra_catalog`, the entry of a planned module or the key of a mode is missing, or `apiVersion` is unknown. A `deny` rule on `data.infra_catalog` is silent without the document, so the policy checks explicitly that it is there. To run it safely with Conftest:
+- write the document to one file in a temporary directory, never to `src/infra/catalog/`, and give `--data` exactly this file, never a directory: Conftest merges the keys of all files of a directory without a warning;
+- run without `CONFTEST_*` variables and in a directory without `conftest.toml`: `no-fail = true` gives exit code 0 despite violations;
+- read the result from the JSON output, not only from the exit code.
+
+## Neutral sizes
+
+`size` means the same on every platform. The meaning is a constant in the code (`src/infra/domain/catalog/sizes.py`), and the catalogue gives the node class that meets it:
+
+| Size | vCPU | Memory | Class on AWS |
+| --- | --- | --- | --- |
+| `small` | 2 | from 8 GB, less than 16 GB | `db.m7g.large` (8 GiB) |
+| `medium` | 4 | from 16 GB, less than 32 GB | `db.m7g.xlarge` (16 GiB) |
+| `large` | 8 | from 32 GB, less than 64 GB | `db.m7g.2xlarge` (32 GiB) |
+
+A class has exactly this many vCPU and memory in this range (compared in bytes: GiB on AWS, GB at the EU provider). No size uses a class with CPU credits, so the whole cost of the database follows from the specification. The EU provider has no classes yet.
+
+## Resource names
+
+The section `naming` gives the rules of resource names of the platform ([spec.md](formats/spec.md#resource-names)). The key is required, without a default: a platform without rules has an explicit `naming: null`, and its stages get the error `SPEC-NAME-002` at `spec.cloud`, not a default name.
+
+| Field of a kind (`kinds.<kind>`) | Meaning |
+| --- | --- |
+| `maxLength` | the longest final name, with the suffix of the bucket namespace |
+| `within` | where the name is unique: `account`, `account-region` or `platform` |
+| `reservedPrefixes`, `reservedSuffixes` | starts and ends of names the platform does not accept |
+| `sources`, `note` | sources with a date, and a note |
+
+The kinds are neutral: `base` is the base name of a component, `bucket` the name of a bucket, `database` the identifier of a database instance, and `role` the only role of a component. `components` says which kinds each type has. When the catalogue loads:
+- every type with `status: module` must have an entry (a `planned` type can have none; its component gets only `SPEC-CATALOG-001`), and only a type of `spec.yaml` can have one;
+- every kind of an entry must have rules and leave at least 14 characters for the logical part, for `bucket` in the longest region of `bucketNamespace` or with the suffix of the project;
+- `bucketNamespace` and `bucketSuffix` exclude each other, and a bucket with the scope `platform` must have one of them: otherwise the bucket names of two clients could collide.
+
+**AWS.**
+- `base` has 63 characters and is unique in the whole account, because a CloudWatch dashboard is global in the account. Modules add a fixed suffix of at most 37 characters, so the name of an auxiliary resource has at most 100, the limit of a budget. Every auxiliary resource has a suffix, never the bare `base` name, and the suffixes of one type of resource have the same number of parts.
+- `bucket` has 63 characters with the suffix `-<account>-<region>-an`: 32 characters for the logical part in a region of 14 characters and 34 in `eu-central-1`. The reserved bucket suffixes matter only for `global` names, which exist only as frozen names ([names-lock.md](formats/names-lock.md)).
+- `database` has 63 characters in the account and region, `role` 64 characters in the account, without a suffix.
+
+**Bucket namespace.** A bucket gets a name in every region of the partition `aws` except `me-south-1` (Bahrain) and `me-central-1` (UAE), which have no regional namespace. The exact list is `naming.bucketNamespace.regions` in `src/infra/catalog/aws.yaml`. A region on neither list, also of another partition, has unknown support and gets no bucket name. Modules with a bucket need the provider aws 6.37.0 or later (`bucket_namespace`).
+
+**The EU provider.** Only `bucket` has rules, the only type with a module. Its scope is `platform` (bucket names are unique on the whole platform), without reserved prefixes and suffixes, because the documentation gives none. The name ends with the suffix of the project (`bucketSuffix: "project-id-8"`): `-` and the first 8 characters of the environment's `project_id` from `project.yaml`, e.g. `acme-shop-dev-assets-0b000000`. That leaves 54 characters for the logical part. Two assumptions are not confirmed:
+- **the limit of 63 characters**: the documentation of Scaleway gives no length, and the provider does not check it;
+- **random project identifiers (UUID v4)**: two projects whose identifiers start the same are one place for names. Signs that this failed: a `project_id` with a version digit other than `4` (the first character of the third group), or `BucketAlreadyExists` at apply for a name the tool did not give.
+
+**Refreshing the regions.** After a new botocore in `uv.lock` the test `tests/catalog/test_naming.py` compares `regions` and `unsupported` together with the partition `aws` of that version. Add a new region to `regions` only with a source that says it has the regional namespace. A change of the rules of names after the first apply changes the names of existing resources, so it works only together with `generated/names.lock.yaml`, which freezes the names already given ([names-lock.md](formats/names-lock.md)).
+
+## Tags
+
+Every resource of a stage is to get six tags in a fixed order: `infra:client`, `infra:project`, `infra:env`, `infra:stage`, `infra:owner` and `infra:stack`, the first four values joined with `/` (e.g. `acme/shop/project/bootstrap`). One function gives them (`stack_tags` in `infra.domain.naming.tags`). The stage `bootstrap` belongs only to the environment `project`, and `bootstrap-<environment>` only to its environment.
+
+The section `tags` gives the rules of tags of the platform. The key is required, without a default.
+
+| Field | Meaning |
+| --- | --- |
+| `keyMaxLength`, `valueMinLength`, `valueMaxLength` | lengths of a key and a value in characters |
+| `punctuation` | characters allowed besides letters, digits and the space (printable ASCII, no duplicates) |
+| `reservedPrefixes` | starts that neither a key nor a value can have; can be `[]` |
+| `sources`, `note` | sources with a date, and a note |
+
+When the catalogue loads, every key `infra:*` and the shortest and longest value of every key (2–20 characters for the client, project and environment, 2–30 for the stage, 2–63 for the owner, 11–93 for `infra:stack`) must fit the rules, use only letters, digits and `punctuation`, and not start with a reserved prefix. Otherwise the catalogue does not load. Prefixes are compared without letter case. The sources do not say whether AWS does the same (e.g. `AWS:`), so this is the stricter choice of the tool.
+
+**AWS** (read on 2026-11-27) takes the strictest values of the sources:
+
+| Value | Source |
+| --- | --- |
+| a key of up to 127 characters (other sources give 128) | `ec2-api-tag` |
+| a value of 1–256 characters, prefixes `aws:` and `rds:` in keys and values | `rds-tagging`, `tag-editor` (256) |
+| characters `_ . : / = + - @`, prefix `aws:` | `tag-editor`, `iam-tags` |
+
+The RDS page is not consistent about `@` and `:`. The colon in keys on RDS rests on the expression on that page, not on its description, and is not confirmed by an apply yet. The tags `infra:*` use only letters, digits, `:`, `/` and `-`.
+
+**The EU provider** has `tags: null`: the rules are not known yet. What is known is in the entry `bucket-tags-map` of [Platform differences](#platform-differences). Rendering a stage of a platform with `tags: null` is to be an error, not a silent lack of tags.
+
+## Validation
+
+The rule chooses the catalogue by `spec.cloud`. [`infra validate`](commands/validate.md) uses the packaged catalogues and the day of validation (the UTC date). It does not read the cost.
+
+| Code | When | What to do |
+| --- | --- | --- |
+| `SPEC-CATALOG-001` | a platform without a catalogue (at `spec.cloud`); a type without an entry or planned for a later milestone (at `spec.components[i].type`, one finding without findings of fields) | use another platform for this stage, or wait for the milestone in the message |
+| `SPEC-CATALOG-002` | a field assessed `unsupported` with a value other than `null`; a field without an assessment (its own message) | remove the value or use another platform; a field without an assessment is a gap in the catalogue: report it as an error of the tool |
+| `SPEC-CATALOG-003` | a value outside `range`, `values`, `sizes` or `versions` | the message gives the limits with a unit or the allowed values of the platform |
+| `SPEC-REGION-002` | the region of the stage is outside `regions.dataClasses[<dataClass>]`; a class without an entry allows no region | choose a region from the list in the message, or correct `dataClass` |
+| `SPEC-VERSION-001`, `SPEC-VERSION-002` | the day of validation is after the `standardSupportEnd` of the version (error), or 180 days or less before it (warning) | move to one of the versions in the message |
+
+`null` means "not used" and passes every assessment. Messages hold only fixed text and data of the catalogue, never a value from the file. Severity `error`, exit code 1, except the warning. All codes: [SPEC codes](codes.md#spec-codes). A broken catalogue file in the package is an error of the tool when it loads, not a finding in the client's specification.
+
+## Platforms
+
+**AWS** (`aws.yaml`). The types have the modules `aws/vpc-baseline`, `aws/rds-postgres` and `aws/s3-bucket` with `minToolVersion: "0.1.0"`; the modules themselves come later. Infracost gives the cost. It prices parts that depend on use (e.g. GB through a NAT gateway) only with a usage file, and counts them as zero without one. The region can be any region of a known partition, and for `dataClass: personal` one of six regions in EU states: `eu-central-1`, `eu-north-1`, `eu-south-1`, `eu-south-2`, `eu-west-1`, `eu-west-3`. Zurich, London and the partition `aws-eusc` are not on that list.
+
+| Field of `postgres` | Values on AWS |
+| --- | --- |
+| `version` | `"15"` (until 2028-02-29), `"16"` (until 2029-02-28), `"17"` (until 2030-02-28) |
+| `storageGb` | from 20 to 65536 GiB (gp3) |
+| `backup.retentionDays` | from 0 to 35 days |
+
+**The EU provider** (`scaleway.yaml`). `bucket` has the module `scaleway/bucket` with `minToolVersion: "0.1.0"` (the module itself comes later) and the assessment `any` for every field. `network` and `postgres` are planned for a later version and give `SPEC-CATALOG-001`. The regions are `fr-par`, `it-mil`, `nl-ams` and `pl-waw`, all in the EU; any other gives `SPEC-REGION-002`. The cost is unknown. A stage `spec.cloud: "scaleway"` with a bucket passes validation, and the bucket gets a name with the suffix of the project ([Resource names](#resource-names)).
+
+| Field of `bucket` | The EU provider |
+| --- | --- |
+| `versioning` | turned on once, it never returns to the state without versions (`tf-scw-bucket`) |
+| `lifecycle.expireAfterDays` | with versioning on it deletes only the current version (`scw-lifecycle`) |
+| `lifecycle.noncurrentExpireAfterDays` | the block `noncurrent_version_expiration` is in the schema of the provider 2.92.1 (`tf-scw-bucket`); it is not confirmed yet that the API takes a rule with this field alone |
+
+## Platform differences
+
+The section `differences` says what a platform does differently from the others, beyond the assessment of a field. The key is required, without a default. AWS has `differences: {}`, because the other platforms describe their differences from it. The identifier of an entry is fixed (lower-case letters, digits and `-`, 2–40 characters), because messages point at it (e.g. `TENANCY-ORGANIZATION-002`). Keys in the file are sorted.
+
+| Field of an entry | Meaning |
+| --- | --- |
+| `kind` | `fact`: a fact of the platform with dated sources; `boundary`: a limit of the tool in this version, without sources |
+| `scope` | `platform` or a type of component (`network`, `postgres`, `bucket`); any other scope is an error when the catalogue loads |
+| `text` | printable ASCII, at most 300 characters; a `boundary` ends with the number of the internal decision it rests on and gives no numbers or behaviour of the API (that would be a `fact` with a source) |
+| `sources` | only in a `fact`: at least one source from `sources` of the catalogue |
+
+A test compares the identifiers, kinds and scopes of the catalogue with the table below, so a new entry changes the file, the test and this page in one pull request.
+
+**The EU provider** (13 entries):
+
+| Identifier | Kind | Scope | Text | Sources |
+| --- | --- | --- | --- | --- |
+| `bucket-always-private` | boundary | `bucket` | a bucket is always private on every platform (`spec.yaml` has no field `public`); the bucket policy of the tool never names the principal `*` | – |
+| `bucket-tags-map` | fact | `bucket` | the tags of a bucket are a map; the documentation gives no limits of their count, length or characters, and they are not tested yet | `scw-bucket-ops`, `tf-scw-bucket` |
+| `dedicated-organization` | boundary | `platform` | the organization is dedicated to the tool: no other IAM applications or API keys, not even of the owner, the client's CI or tools outside `infra` | – |
+| `default-project-unchecked` | boundary | `platform` | the guard does not check the contents of the organization's default project; stages never use it, and validation of the client's files rejects it (`TENANCY-ORGANIZATION-002`) | – |
+| `no-access-for-other-identities` | boundary | `bucket` | access to a bucket for other identities, such as the client's applications, is not supported in this version | – |
+| `no-monitoring-routes` | boundary | `platform` | an environment with only a `scaleway` section has no notification topic and no routes of its own in this version (`environments.<env>.monitoring` in `project.yaml`, `TENANCY-ROUTES-001`); the project's routes still feed the topic of the backend's region in AWS | – |
+| `no-policy-change-alarm` | fact | `bucket` | no alarm on a change of the bucket policy (Object Storage is not in Audit Trail); the next `infra guard` is to find the change, and `verify` to read the confirmation from the log (both in a later version) | `scw-audit-trail` |
+| `no-secret-ref` | boundary | `platform` | `secretRef` in a stage of the EU provider is not supported in this version | – |
+| `no-sse-kms` | boundary | `bucket` | encryption with the client's key (SSE-KMS) is not supported in this version; a bucket of the tool has SSE-ONE | – |
+| `no-stolen-key-read-detection` | fact | `bucket` | a read of data with a stolen key cannot be detected: Object Storage is not in Audit Trail and has no access logs | `scw-audit-trail`, `scw-s3-api` |
+| `object-acl-checked-by-policy` | boundary | `bucket` | a public ACL on an object in a private bucket is caught only by the Rego policy on the plan and by the bucket policy | – |
+| `public-access-by-policy` | fact | `bucket` | the platform has no API to block public access; the bucket stays private by a bucket policy without `*`, which a person applies from the package | `scw-s3-api` |
+| `totp-only` | boundary | `platform` | a second factor of login is recognised only as TOTP; any other gives a block | – |
+
+## Refreshing the data
+
+Every number, version, date, class and region has a source with the date it was read. A change of a value changes its source or adds a new one, in the same pull request:
+
+1. read the source (dated documentation, the code of the provider at a tag, an API only on a sandbox after checking the identity) and write it in `sources` with today's date in `read`; a change of a list of types also goes through [Review of a new type](#review-of-a-new-type);
+2. change the value; add a new version also to `versions` of every class, if the source confirms it;
+3. run `uv run pytest tests/catalog tests/spec`.
+
+**A change of `sizes` or `versions` changes resources of clients.** After a new render of a stage the resource changes its class or version without a change of `spec_hash`. Adding a version or a value is a compatible change. Removing one, or narrowing a limit, rejects existing specifications, so it is an incompatible change and needs an entry in the [register](formats/README.md#register-of-contract-changes).
+
+**End of support of a version.** The date in the catalogue is the last day of standard support. From the next day the version gives the error `SPEC-VERSION-001`, and from 180 days before that date the warning `SPEC-VERSION-002`. The test in pull requests checks only, without a clock, that the date is later than the day the source was read. The weekly run (`weekly.yml`, job `catalogue support dates`, `INFRA_CATALOG_DATES=1`) compares the dates with today and fails 180 days before the end. A version past its standard support is removed from the catalogue with the next release.

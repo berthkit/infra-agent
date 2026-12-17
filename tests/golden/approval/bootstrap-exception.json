@@ -1,0 +1,1 @@
+{"account":"123456789012","client":"acme","environment":"prod","kind":"bootstrap-exception","op_id":"0000000000000007","plan_hash":null,"project":"shop","schema":"infra.approval/v0","spec_hash":"3333333333333333333333333333333333333333333333333333333333333333","stage":"bootstrap-prod"}

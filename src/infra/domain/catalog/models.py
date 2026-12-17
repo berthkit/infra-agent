@@ -1,0 +1,625 @@
+"""The catalogue of one platform: what it supports for each type of component (plan Z1.3.4).
+
+One file per platform (``src/infra/catalog/<platform>.yaml``, D1), read by the adapter
+``infra.adapters.catalog`` and parsed here (``parse.py``). An entry of a type is an object
+whose keys are the axes of ADR-038. Today it has only ``supported``: a module with the
+lowest version of infra that carries it, or the milestone that plans it (D2, D5). The axis
+``equivalent`` joins as a key next to it with Z2.7b.1; until then ``extra="forbid"``
+rejects it. The assessment of each field lies **within** ``supported``, because the rule
+of validation reads that axis only (ADR-038).
+
+Every number, version, date, class and region has sources, and every source has the date
+it was read (invariant 4). The models know nothing of the spec: whether the assessed
+fields are the fields of the models of components is ``catalog_problems`` in
+``infra.domain.spec.platform`` (D3). No field has a default: "none" is an explicit
+``null``.
+
+The models are strict (``"16"`` and ``16`` differ, a date is a YAML date without quotes)
+and their mappings are read-only, so a catalogue loaded once stays the same (review r1 of
+the plan, condition 6).
+
+From Z1.3.3b the section ``modules``: for each module, the types of OpenTofu it may use in
+each mode (ADR-002, ADR-045). Every module of the axis ``supported`` has an entry, a module
+outside the components (bootstrap) may have one, and no entry holds a forbidden type
+(``allowed_types.py``). A module without a list is an error of the catalogue, not a gap.
+
+From Z1.3.6 the section ``naming``: the rules of each neutral kind of name, the kinds of
+each type of component and the namespace of buckets (``infra.domain.naming``), or an
+explicit ``null`` for a platform without them.
+
+From Z1.3.6d the section ``tags``: the limits, characters and reserved prefixes of tags on
+the platform, or an explicit ``null``; whether the tags ``infra:*`` fit them is
+``catalog_problems`` (plan Z1.3.6d, D4).
+
+From Z1.3.4b the section ``differences``: what the platform does differently from the others
+beyond the assessment of a field (invariant 6), each entry under a fixed identifier. A
+``fact`` of the platform has public sources; a ``boundary`` of infra in this phase comes from
+an accepted ADR and has none. The scope is ``platform`` or a type of component, which
+``catalog_problems`` checks (plan Z1.3.4b, D4).
+"""
+
+import datetime as dt
+from collections.abc import Iterator, Mapping
+from types import MappingProxyType
+from typing import Annotated, Literal, Self, get_args
+
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    Strict,
+    StrictBool,
+    model_validator,
+)
+
+from infra.domain.catalog.allowed_types import TYPE_MODES, TypeMode, TypeName, forbidden_reason
+
+# The platforms with a catalogue: the key of a catalogue is the value of spec.cloud of
+# its platform (assumption 1 of the plan; a test holds it to the tags of spec's variants).
+Platform = Literal["aws", "scaleway"]
+PLATFORMS: tuple[Platform, ...] = get_args(Platform)
+
+SOURCE_ID_PATTERN = r"^[a-z0-9][a-z0-9-]{1,39}$"
+MILESTONE_PATTERN = r"^(M[0-9]+\.[0-9]+[a-z]?|MD\.[0-9]+)$"
+MODULE_PATTERN = r"^[a-z0-9]+/[a-z0-9][a-z0-9-]{1,62}$"
+TOOL_VERSION_PATTERN = r"^[0-9]+\.[0-9]+\.[0-9]+$"
+# Printable ASCII for every text of the catalogue; reasons and the values of an assessment
+# go into messages (review r1, condition 12).
+NOTE_PATTERN = r"^[\x20-\x7e]{1,300}$"
+# A page (https://…) or a file of a repository at a tag or commit
+# (<owner>/<repo>@<tag>:<path>), without spaces.
+SOURCE_REF_PATTERN = (
+    r"^(?:https://[\x21-\x7e]+|[A-Za-z0-9._-]+/[A-Za-z0-9._-]+@[A-Za-z0-9._-]+:[\x21-\x7e]+)$"
+)
+CLASS_PATTERN = r"^[a-z0-9][a-z0-9.-]{1,63}$"
+REGION_PATTERN = r"^[a-z]{2}(?:-[a-z0-9]+)+$"
+# A major version as spec.yaml writes it; catalog_problems ties it to the spec's form.
+MAJOR_PATTERN = r"^[1-9][0-9]$"
+
+
+def _unique[T](values: tuple[T, ...]) -> tuple[T, ...]:
+    if not values:
+        msg = "must have at least one item"
+        raise ValueError(msg)
+    if len(set(values)) != len(values):
+        msg = "must not repeat an item"
+        raise ValueError(msg)
+    return values
+
+
+def _sorted_unique[T: str](values: tuple[T, ...]) -> tuple[T, ...]:
+    # Empty is allowed (plan Z1.3.3b, review r1, condition 4): one mode of a module may
+    # have no type; the entry as a whole may not.
+    if list(values) != sorted(set(values)):
+        msg = "must be sorted and must not repeat an item"
+        raise ValueError(msg)
+    return values
+
+
+def _distinct[T](values: tuple[T, ...]) -> tuple[T, ...]:
+    # Empty is allowed, unlike _unique (plan Z1.3.6d, review r1, condition 15).
+    if len(set(values)) != len(values):
+        msg = "must not repeat an item"
+        raise ValueError(msg)
+    return values
+
+
+def _not_empty[K, V](value: Mapping[K, V]) -> Mapping[K, V]:
+    if not value:
+        msg = "must have at least one entry"
+        raise ValueError(msg)
+    return value
+
+
+def _frozen[K, V](value: Mapping[K, V]) -> Mapping[K, V]:
+    return MappingProxyType(dict(value))
+
+
+def _date_only(value: dt.date) -> dt.date:
+    # A YAML timestamp with a time is a datetime, a subclass of date: one form only.
+    if isinstance(value, dt.datetime):
+        msg = "must be a date without a time, e.g. 2026-11-25"
+        raise ValueError(msg)
+    return value
+
+
+SourceId = Annotated[str, Field(pattern=SOURCE_ID_PATTERN)]
+Milestone = Annotated[str, Field(pattern=MILESTONE_PATTERN)]
+ModuleRef = Annotated[str, Field(pattern=MODULE_PATTERN)]
+ToolVersion = Annotated[str, Field(pattern=TOOL_VERSION_PATTERN)]
+Note = Annotated[str, Field(pattern=NOTE_PATTERN)]
+Region = Annotated[str, Field(pattern=REGION_PATTERN)]
+Major = Annotated[str, Field(pattern=MAJOR_PATTERN)]
+Day = Annotated[dt.date, AfterValidator(_date_only)]
+SourceIds = Annotated[tuple[SourceId, ...], Strict(False), AfterValidator(_unique)]
+TypeNames = Annotated[tuple[TypeName, ...], Strict(False), AfterValidator(_sorted_unique)]
+
+
+class _CatalogModel(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
+
+
+class Source(_CatalogModel):
+    """Where a value comes from and the day it was read (invariant 4)."""
+
+    title: Note
+    ref: Annotated[str, Field(pattern=SOURCE_REF_PATTERN)]
+    read: Day
+
+
+class _Assessed(_CatalogModel):
+    sources: SourceIds
+    note: Note | None
+
+
+class FieldAny(_Assessed):
+    """Any value the format takes is supported."""
+
+    kind: Literal["any"]
+
+
+class FieldRange(_Assessed):
+    """A whole number from ``min`` to ``max``, both included."""
+
+    kind: Literal["range"]
+    min: int
+    max: int
+    unit: Literal["GB", "GiB", "days"]
+
+    @model_validator(mode="after")
+    def _ordered(self) -> Self:
+        if self.min > self.max:
+            msg = "min must not be greater than max"
+            raise ValueError(msg)
+        return self
+
+
+class FieldValues(_Assessed):
+    """Only these texts, in this order: a subset of what the format takes."""
+
+    kind: Literal["values"]
+    values: Annotated[tuple[Note, ...], Strict(False), AfterValidator(_unique)]
+
+
+class NodeClass(_CatalogModel):
+    """The node class of a neutral size, with what its sources say of it."""
+
+    name: Annotated[str, Field(pattern=CLASS_PATTERN)]
+    vcpu: Annotated[int, Field(ge=1)]
+    memory: Annotated[int, Field(ge=1)]
+    memory_unit: Literal["GB", "GiB"] = Field(alias="memoryUnit")
+    burstable: StrictBool
+    # The major versions the class supports by the sources of the field (review r1,
+    # condition 2): each version the component offers must be among them.
+    versions: Annotated[tuple[Major, ...], Strict(False), AfterValidator(_unique)]
+
+    def memory_bytes(self) -> int:
+        return self.memory * (2**30 if self.memory_unit == "GiB" else 10**9)
+
+
+class FieldSizes(_Assessed):
+    """A neutral size (``small``, ``medium``, ``large``) to a node class of the platform."""
+
+    kind: Literal["sizes"]
+    sizes: Annotated[Mapping[str, NodeClass], AfterValidator(_not_empty), AfterValidator(_frozen)]
+
+
+class VersionEntry(_CatalogModel):
+    standard_support_end: Day = Field(alias="standardSupportEnd")
+
+
+class FieldVersions(_Assessed):
+    """The major versions offered, each with the end of its standard support."""
+
+    kind: Literal["versions"]
+    versions: Annotated[
+        Mapping[Major, VersionEntry], AfterValidator(_not_empty), AfterValidator(_frozen)
+    ]
+
+
+class FieldUnsupported(_CatalogModel):
+    """Not supported on the platform: any value but ``null`` is an error of validation."""
+
+    kind: Literal["unsupported"]
+    reason: Note
+    milestone: Milestone | None
+
+
+FieldSupport = Annotated[
+    FieldAny | FieldRange | FieldValues | FieldSizes | FieldVersions | FieldUnsupported,
+    Field(discriminator="kind"),
+]
+
+
+class ModuleSupport(_CatalogModel):
+    """A module carries the type from ``minToolVersion`` on (D5)."""
+
+    status: Literal["module"]
+    module: ModuleRef
+    min_tool_version: ToolVersion = Field(alias="minToolVersion")
+    fields: Annotated[Mapping[str, FieldSupport], AfterValidator(_frozen)]
+
+    @model_validator(mode="after")
+    def _classes_take_every_version(self) -> Self:
+        """Review r1, condition 2: a version no source gives for a class is an error."""
+        offered = {
+            version
+            for field in self.fields.values()
+            if isinstance(field, FieldVersions)
+            for version in field.versions
+        }
+        for field in self.fields.values():
+            if isinstance(field, FieldSizes):
+                for node in field.sizes.values():
+                    if not offered <= set(node.versions):
+                        msg = "every node class must support every version offered"
+                        raise ValueError(msg)
+        return self
+
+
+class PlannedSupport(_CatalogModel):
+    """Planned for a milestone: for validation, not supported (ADR-038)."""
+
+    status: Literal["planned"]
+    milestone: Milestone
+
+
+class ComponentEntry(_CatalogModel):
+    # The axis equivalent joins with Z2.7b.1 (D2).
+    supported: Annotated[ModuleSupport | PlannedSupport, Field(discriminator="status")]
+
+
+class RegionsAny(_CatalogModel):
+    kind: Literal["any"]
+
+
+class RegionList(_CatalogModel):
+    kind: Literal["list"]
+    regions: Annotated[tuple[Region, ...], Strict(False), AfterValidator(_unique)]
+
+
+RegionSet = Annotated[RegionsAny | RegionList, Field(discriminator="kind")]
+
+
+class Regions(_CatalogModel):
+    """The regions of the platform and those allowed for each class of data (D11)."""
+
+    known: RegionSet
+    data_classes: Annotated[Mapping[str, RegionSet], AfterValidator(_frozen)] = Field(
+        alias="dataClasses"
+    )
+    sources: SourceIds
+
+    def allows(self, data_class: str, region: str) -> bool:
+        """Whether data of ``data_class`` may be kept in ``region`` (plan Z1.3.5, D4): any
+        region for ``any``, the listed ones for a list, and none for a class without an
+        entry (fail-closed). One decision for the rule of spec.yaml (SPEC-REGION-002) on every
+        platform and for migration (ADR-053)."""
+        regions = self.data_classes.get(data_class)
+        if regions is None:
+            return False
+        return isinstance(regions, RegionsAny) or region in regions.regions
+
+    @model_validator(mode="after")
+    def _within_known(self) -> Self:
+        if isinstance(self.known, RegionList):
+            known = set(self.known.regions)
+            for regions in self.data_classes.values():
+                if not isinstance(regions, RegionList) or not set(regions.regions) <= known:
+                    msg = "the regions of a class of data must be listed and known"
+                    raise ValueError(msg)
+        return self
+
+
+class Cost(_CatalogModel):
+    """Where the cost of the platform comes from (D12, ADR-037)."""
+
+    source: Literal["infracost", "unknown"]
+    note: Note | None
+    sources: SourceIds
+
+
+class AllowedTypes(_CatalogModel):
+    """The types of OpenTofu a module may use, by mode (plan Z1.3.3b, D1, D2).
+
+    ``managed`` is the block ``resource``; the names of the modes are those of the JSON of
+    OpenTofu. Each list is sorted and without repeats and may be empty, but the entry
+    allows at least one type, and none of them is forbidden (D3, D5).
+    """
+
+    managed: TypeNames
+    data: TypeNames
+    ephemeral: TypeNames
+    sources: SourceIds
+    note: Note | None
+
+    def of(self, mode: TypeMode) -> tuple[str, ...]:
+        """The list of ``mode``."""
+        lists: dict[TypeMode, tuple[str, ...]] = {
+            "managed": self.managed,
+            "data": self.data,
+            "ephemeral": self.ephemeral,
+        }
+        return lists[mode]
+
+    def types(self) -> Iterator[tuple[TypeMode, str]]:
+        """Every allowed pair (mode, type), mode by mode."""
+        for mode in TYPE_MODES:
+            for name in self.of(mode):
+                yield mode, name
+
+    @model_validator(mode="after")
+    def _allowed(self) -> Self:
+        if not any(self.of(mode) for mode in TYPE_MODES):
+            msg = "a module must allow at least one type: a module without a list is an error"
+            raise ValueError(msg)
+        forbidden = [
+            f"{mode} {name}: {reason}"
+            for mode, name in self.types()
+            if (reason := forbidden_reason(mode, name)) is not None
+        ]
+        if forbidden:
+            msg = "forbidden types: " + "; ".join(forbidden)
+            raise ValueError(msg)
+        return self
+
+
+# --- names of resources (plan Z1.3.6, D2, D4, D10) ------------------------------------------
+
+# The neutral kinds of names: the base name of a component (its modules add fixed suffixes),
+# a bucket, the identifier of a database instance and the role of the component. Each
+# platform's catalogue gives the rules of every kind; infra.domain.naming builds the names.
+NameKind = Literal["base", "bucket", "database", "role"]
+NAME_KINDS: tuple[NameKind, ...] = get_args(NameKind)
+# Where a name must be unique: in the account, in the account and region, or on the whole
+# platform (a bucket's name in the account-regional namespace holds account and region).
+NameScope = Literal["account", "account-region", "platform"]
+
+Affix = Annotated[str, Field(pattern=r"^[a-z0-9.-]{1,20}$")]
+Affixes = Annotated[tuple[Affix, ...], Strict(False)]
+
+
+class NameKindRules(_CatalogModel):
+    """The rules of one kind of name on the platform."""
+
+    max_length: Annotated[int, Field(ge=1)] = Field(alias="maxLength")
+    within: NameScope
+    reserved_prefixes: Affixes = Field(alias="reservedPrefixes")
+    reserved_suffixes: Affixes = Field(alias="reservedSuffixes")
+    sources: SourceIds
+    note: Note | None
+
+
+class BucketNamespace(_CatalogModel):
+    """The account-regional namespace of buckets (S3): new buckets take it in ``regions``;
+    a region of ``unsupported`` has none, and a region on neither list has an unknown
+    support (fail-closed, plan Z1.3.6, D4)."""
+
+    default: Literal["account-regional"]
+    regions: Annotated[tuple[Region, ...], Strict(False), AfterValidator(_unique)]
+    unsupported: Annotated[tuple[Region, ...], Strict(False)]
+    sources: SourceIds
+    note: Note | None
+
+    @model_validator(mode="after")
+    def _disjoint(self) -> Self:
+        if len(set(self.unsupported)) != len(self.unsupported) or set(self.regions) & set(
+            self.unsupported
+        ):
+            msg = "a region must be on one list only, once"
+            raise ValueError(msg)
+        return self
+
+
+# --- tags (plan Z1.3.6b, D10; plan Z1.3.6d, D3) ---------------------------------------------
+
+# Printable ASCII without a space; a tag's prefix may have ':' (aws:), a name's affix not.
+TagPrefix = Annotated[str, Field(pattern=r"^[\x21-\x7e]{1,20}$")]
+# Printable ASCII other than letters, digits and the space.
+_PUNCTUATION_PATTERN = r"^[\x21-\x2f\x3a-\x40\x5b-\x60\x7b-\x7e]{1,32}$"
+
+
+class TagRules(_CatalogModel):
+    """The rules of tags on the platform, the strictest of its sources: lengths in
+    characters, the characters allowed beside letters, digits and spaces, and the prefixes
+    that neither a key nor a value may take."""
+
+    key_max_length: Annotated[int, Field(ge=1)] = Field(alias="keyMaxLength")
+    value_min_length: Annotated[int, Field(ge=0)] = Field(alias="valueMinLength")
+    value_max_length: Annotated[int, Field(ge=1)] = Field(alias="valueMaxLength")
+    punctuation: Annotated[str, Field(pattern=_PUNCTUATION_PATTERN)]
+    reserved_prefixes: Annotated[
+        tuple[TagPrefix, ...], Strict(False), AfterValidator(_distinct)
+    ] = Field(alias="reservedPrefixes")
+    sources: SourceIds
+    note: Note | None
+
+    @model_validator(mode="after")
+    def _valid(self) -> Self:
+        if self.value_min_length > self.value_max_length:
+            msg = "valueMinLength must not be greater than valueMaxLength"
+            raise ValueError(msg)
+        if len(set(self.punctuation)) != len(self.punctuation):
+            msg = "punctuation must not repeat a character"
+            raise ValueError(msg)
+        return self
+
+
+# The suffix of the project in the name of a bucket (plan Z1.3.4c, D1, D2): ``-`` and the
+# first 8 characters of the platform's project identifier (``Placement.account``), counted
+# within ``maxLength``. One form only: another form is a new value with its golden names.
+BucketSuffix = Literal["project-id-8"]
+
+
+class Naming(_CatalogModel):
+    """The rules of names: every kind, the kinds of each type of component and, where the
+    platform has one, the namespace of buckets or the suffix of the project in the name of a
+    bucket (``null`` where it has none; ``catalog_problems`` forbids both at once)."""
+
+    kinds: Annotated[Mapping[NameKind, NameKindRules], AfterValidator(_frozen)]
+    components: Annotated[
+        Mapping[str, Annotated[tuple[NameKind, ...], Strict(False), AfterValidator(_unique)]],
+        AfterValidator(_frozen),
+    ]
+    bucket_namespace: BucketNamespace | None = Field(alias="bucketNamespace")
+    bucket_suffix: BucketSuffix | None = Field(alias="bucketSuffix")
+
+    def used_sources(self) -> Iterator[str]:
+        for rules in self.kinds.values():
+            yield from rules.sources
+        if self.bucket_namespace is not None:
+            yield from self.bucket_namespace.sources
+
+
+# --- differences of the platform (plan Z1.3.4b, D4, D5) -------------------------------------
+
+DifferenceId = Annotated[str, Field(pattern=SOURCE_ID_PATTERN)]
+# "platform" or a type of component; catalog_problems ties it to the types of spec.yaml.
+DIFFERENCE_PLATFORM = "platform"
+Scope = Annotated[str, Field(pattern=r"^[a-z][a-z0-9-]{0,39}$")]
+
+
+class DifferenceFact(_CatalogModel):
+    """A fact of the platform, with public sources (invariant 4)."""
+
+    kind: Literal["fact"]
+    scope: Scope
+    text: Note
+    sources: SourceIds
+
+
+class DifferenceBoundary(_CatalogModel):
+    """What infra does not support, or does otherwise, in this phase by an accepted ADR,
+    named in the text; no sources (``extra="forbid"`` keeps the two kinds apart)."""
+
+    kind: Literal["boundary"]
+    scope: Scope
+    text: Note
+
+
+Difference = Annotated[DifferenceFact | DifferenceBoundary, Field(discriminator="kind")]
+
+
+class Catalog(_CatalogModel):
+    """``src/infra/catalog/<platform>.yaml``."""
+
+    api_version: Literal["infra/v0"] = Field(alias="apiVersion")
+    kind: Literal["Catalog"]
+    platform: Platform
+    sources: Annotated[
+        Mapping[SourceId, Source], AfterValidator(_not_empty), AfterValidator(_frozen)
+    ]
+    cost: Cost
+    regions: Regions
+    components: Annotated[
+        Mapping[str, ComponentEntry], AfterValidator(_not_empty), AfterValidator(_frozen)
+    ]
+    # No default (review r1, condition 5): a file without the section does not load.
+    modules: Annotated[Mapping[ModuleRef, AllowedTypes], AfterValidator(_frozen)]
+    # No default either (plan Z1.3.6, D10): a platform without rules of names is an
+    # explicit null, and its stages get SPEC-NAME-002, never a default name.
+    naming: Naming | None
+    # No default (plan Z1.3.6d): null is a platform whose rules of tags are unknown.
+    tags: TagRules | None
+    # No default (plan Z1.3.4b, D4): a platform without differences has an explicit {}.
+    differences: Annotated[Mapping[DifferenceId, Difference], AfterValidator(_frozen)]
+
+    def used_sources(self) -> Iterator[str]:
+        """Every source an assessment, the cost, the regions, a list of types, the rules
+        of names or of tags, or a difference of the kind fact name."""
+        yield from self.cost.sources
+        yield from self.regions.sources
+        for difference in self.differences.values():
+            if isinstance(difference, DifferenceFact):
+                yield from difference.sources
+        if self.naming is not None:
+            yield from self.naming.used_sources()
+        if self.tags is not None:
+            yield from self.tags.sources
+        for allowed in self.modules.values():
+            yield from allowed.sources
+        for entry in self.components.values():
+            if isinstance(entry.supported, ModuleSupport):
+                for field in entry.supported.fields.values():
+                    if not isinstance(field, FieldUnsupported):
+                        yield from field.sources
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Self:
+        used = set(self.used_sources())
+        if not used <= set(self.sources):
+            msg = "every source an assessment names must be in sources"
+            raise ValueError(msg)
+        if not set(self.sources) <= used:
+            msg = "every entry of sources must be used"
+            raise ValueError(msg)
+        for entry in self.components.values():
+            supported = entry.supported
+            if (
+                isinstance(supported, ModuleSupport)
+                and supported.module.partition("/")[0] != self.platform
+            ):
+                msg = "the prefix of a module must be the platform"
+                raise ValueError(msg)
+        for module in self.modules:
+            if module.partition("/")[0] != self.platform:
+                msg = f"the prefix of the module {module} in modules must be the platform"
+                raise ValueError(msg)
+        # Plan Z1.3.3b, D1: "a module without a list of allowed types is an error".
+        missing = sorted(
+            {
+                entry.supported.module
+                for entry in self.components.values()
+                if isinstance(entry.supported, ModuleSupport)
+            }
+            - set(self.modules)
+        )
+        if missing:
+            msg = "a module without a list of allowed types in modules: " + ", ".join(missing)
+            raise ValueError(msg)
+        return self
+
+
+# The catalogues by platform; each key is its catalogue's platform (review r1, condition 3).
+type Catalogs = Mapping[str, Catalog]
+
+__all__ = [
+    "DIFFERENCE_PLATFORM",
+    "MAJOR_PATTERN",
+    "NAME_KINDS",
+    "PLATFORMS",
+    "AllowedTypes",
+    "BucketNamespace",
+    "BucketSuffix",
+    "Catalog",
+    "Catalogs",
+    "ComponentEntry",
+    "Cost",
+    "Difference",
+    "DifferenceBoundary",
+    "DifferenceFact",
+    "FieldAny",
+    "FieldRange",
+    "FieldSizes",
+    "FieldSupport",
+    "FieldUnsupported",
+    "FieldValues",
+    "FieldVersions",
+    "ModuleSupport",
+    "NameKind",
+    "NameKindRules",
+    "NameScope",
+    "Naming",
+    "NodeClass",
+    "PlannedSupport",
+    "Platform",
+    "RegionList",
+    "RegionSet",
+    "Regions",
+    "RegionsAny",
+    "Source",
+    "TagPrefix",
+    "TagRules",
+    "VersionEntry",
+]

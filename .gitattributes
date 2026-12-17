@@ -1,0 +1,7 @@
+* text=auto eol=lf
+
+*.png binary
+*.zip binary
+
+# Recorded signatures and keys for the lockgen tests: bytes, never normalized.
+tests/tools/lockgen/fixtures/** -text

@@ -1,0 +1,5 @@
+# The lint job's proof that pip-audit catches a known vulnerability (plan Z1.1.9, P9):
+# asteval 1.0.6 as Checkov pins it, before the override. Never installed.
+asteval==1.0.6 \
+    --hash=sha256:1aa8e7304b2e171a90d64dd269b648cacac4e46fe5de54ac0db24776c0c4a19f \
+    --hash=sha256:5e119ed306e39199fd99c881cea0e306b3f3807f050c9be79829fe274c6378dc

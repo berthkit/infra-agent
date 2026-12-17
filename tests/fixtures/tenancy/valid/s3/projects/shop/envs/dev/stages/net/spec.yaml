@@ -1,0 +1,19 @@
+# The network stage of shop in dev (plan Z1.3.1). The region is allowed in client.yaml.
+apiVersion: "infra/v0"
+kind: "Stack"
+metadata:
+  client: "acme"
+  project: "shop"
+  environment: "dev"
+  stage: "net"
+  owner: "platform-team"
+spec:
+  cloud: "aws"
+  region: "eu-west-1"
+  dataClass: "internal"
+  # Added at the end (plan Z1.3.2, condition 16): the lines above keep their numbers.
+  components:
+    - type: "network"
+      name: "main"
+      cidr: "10.0.0.0/20"
+      egress: "nat"

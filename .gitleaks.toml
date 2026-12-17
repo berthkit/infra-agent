@@ -1,0 +1,14 @@
+# gitleaks configuration (plan Z1.2.8d, D9): the default rules and a rule for Scaleway
+# access keys, which the default rules of gitleaks 8.30.1 do not have.
+# The pattern is SCALEWAY_ACCESS_KEY of infra-agent (src/infra/domain/tenancy/secrets.py);
+# tests/ci/test_gitleaks_config.py of infra-agent checks the whole file against it.
+# A finding is silenced only by an entry in .gitleaksignore, with its commit and reason.
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "scaleway-access-key"
+description = "Scaleway access key (SCW and 17 characters)"
+regex = '''\b(SCW[A-Z0-9]{17})\b'''
+keywords = ["scw"]

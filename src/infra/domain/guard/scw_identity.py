@@ -1,0 +1,526 @@
+"""The identity of the plan key in the Scaleway profile, checked online (plan Z1.2.5h, D5,
+D9, D13, D14, D17; ADR-029 P1, P13, A1, A2a, A6).
+
+Two reads with the profile's key, both GET requests of a closed list (D17):
+``GetAPIKey`` of the profile's ``access_key`` (``/iam/v1alpha1/api-keys/{access_key}``) and
+``GetProject`` of the environment's project (``/account/v3/projects/{project_id}``). The
+parameters follow the alphabets of the profile's fields before they enter a path;
+``ScwRequest`` refuses any other path, so the port never sends a free text. The other
+operations are pages of lists: ``ListProjects`` (plan Z1.2.5b, D11, W-B1), ``ListGroups``,
+``ListPolicies`` and ``ListRules`` (plan Z1.2.5n) and ``ListCustomAlertRules`` of one fixed
+region (plan Z1.2.5q): every parameter in a fixed order, the page at most
+``MAX_ORGANIZATION_READS``; their rules are in ``scw_lists``, ``scw_organization``,
+``scw_policies`` and ``scw_alerts``, their status here, with a text of its own per operation
+(W-B4).
+
+Rules on the answers, every finding at once:
+
+- the status decides first (D13, W-V6): 401 ``GUARD-API-004``, 403 ``GUARD-API-002``, 404
+  ``GUARD-IDENTITY-008`` (the key) or ``GUARD-PROJECT-001`` (the project), any other status
+  but 200 ``GUARD-API-003``, whatever the ``Date`` headers; a 404 of an operation without its
+  own meaning is ``GUARD-API-003`` too;
+- an answer 200 needs exactly one ``Date`` in IMF-fixdate with ``GMT`` and a body of the
+  model, else ``GUARD-API-003`` (W-R8, W-V4);
+- the key (D9): another ``access_key`` than the profile's is ``GUARD-IDENTITY-008`` (W-R6);
+  its bearer must be the plan application of one of ``operators`` (``application_id``
+  filled, ``user_id`` empty), else ``GUARD-IDENTITY-001``, and ``GUARD-IDENTITY-007`` alone
+  when no operator has an ``application_id`` yet (A6); ``created_at`` or ``expires_at``
+  missing is ``GUARD-SESSION-004``; a date outside RFC 3339 with an offset, or
+  ``expires_at <= created_at``, is ``GUARD-SESSION-005``; ``expires_at - created_at`` over
+  3600 s is ``GUARD-SESSION-001`` (P1, no tolerance: ADR-048's 5 s measure an AWS session
+  against ``Date``, not two fields of one record); ``expires_at <= Date + 1 s`` is
+  ``GUARD-SESSION-006``; ``default_project_id`` other than the environment's project, or
+  none, is ``GUARD-PROJECT-001``;
+- the project (D14): another ``id`` is ``GUARD-PROJECT-001``, another ``organization_id``
+  ``GUARD-ACCOUNT-001``.
+
+Dates are compared as integer nanoseconds since the epoch, so up to nine fraction digits are
+read exactly and none is cut (assumption 8); a tenth digit is ``GUARD-SESSION-005``. Both
+parsers are regular expressions with fixed tables (W-X5): no locale, no clock (W8).
+
+The response models are the one exception to ``extra="forbid"`` (U5 of the review r1 of
+Z1.2.5a): they describe another party's API, whose new fields must not stop every Scaleway
+stage, so they read only the fields that decide and ignore the rest (D5). ``secret_key`` has
+no place in them. A ``ValidationError`` never leaves this module: it becomes a fixed finding
+(W-R7). Messages are fixed texts without any value of the profile or of an answer (W1).
+"""
+
+import re
+from collections.abc import Iterator, Mapping
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta, timezone
+from typing import Final, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+from infra.domain.guard.aws_env import SOURCE
+from infra.domain.guard.scw_profile import ACCOUNT, FIELDS, PROJECT, IsolatedScwProfile
+from infra.domain.results import Finding, Location, Severity
+from infra.domain.tenancy.check import Tenancy
+from infra.domain.tenancy.ids import UUID_PATTERN
+
+NOT_PLAN_KEY: Final = "GUARD-IDENTITY-001"
+NO_APPLICATION: Final = "GUARD-IDENTITY-007"
+KEY_UNKNOWN: Final = "GUARD-IDENTITY-008"
+KEY_TOO_LONG: Final = "GUARD-SESSION-001"
+KEY_UNDATED: Final = "GUARD-SESSION-004"
+KEY_DATE: Final = "GUARD-SESSION-005"
+KEY_EXPIRED: Final = "GUARD-SESSION-006"
+API_TRANSPORT: Final = "GUARD-API-001"
+API_DENIED: Final = "GUARD-API-002"
+API_RESPONSE: Final = "GUARD-API-003"
+API_REJECTED: Final = "GUARD-API-004"
+
+MAX_KEY_SECONDS: Final = 3600  # ADR-029 P1
+EXPIRY_MARGIN_SECONDS: Final = 1  # D9: only against the key, never for it
+_NS: Final = 1_000_000_000
+
+# Plan Z1.2.5n, D6: the most requests of all the reads of the organization in one run together
+# (``ReadCounter``), 30 s each, so at most 30 minutes of a key that lives at most one hour. It
+# counts the projects (part b), the groups, policies and rules (n), the alert rules (q; one
+# request for up to 100 of them) and the keys, applications and users (p); 60 is enough for the
+# 50 policies of the default quota. Parts c and d decide in their own plans whether
+# ``ListEvents`` counts here.
+MAX_ORGANIZATION_READS: Final = 60
+PAGE_SIZE: Final = 100
+
+Operation = Literal[
+    "GetAPIKey",
+    "GetProject",
+    "ListProjects",
+    "ListGroups",
+    "ListPolicies",
+    "ListRules",
+    "ListCustomAlertRules",
+]
+# D7, W-B14: the largest body the adapter reads, with an entry for every operation.
+BODY_LIMITS: Final[Mapping[Operation, int]] = {
+    "GetAPIKey": 64 * 1024,
+    "GetProject": 64 * 1024,
+    "ListProjects": 1024 * 1024,
+    "ListGroups": 1024 * 1024,
+    "ListPolicies": 1024 * 1024,
+    "ListRules": 1024 * 1024,
+    "ListCustomAlertRules": 1024 * 1024,
+}
+_PAGES: Final = "|".join(str(page) for page in range(1, MAX_ORGANIZATION_READS + 1))  # W-B18
+
+
+def _pages_of(path: str, parameter: str, order: str = "") -> tuple[str, re.Pattern[str]]:
+    query = rf"{UUID_PATTERN.pattern}{order}&page=(?:{_PAGES})&page_size={PAGE_SIZE}"
+    return f"{path}?{parameter}=", re.compile(query)
+
+
+ALERT_REGION: Final = "fr-par"  # the region of the IAM events; a constant, not a parameter
+_BY_AGE: Final = "&order_by=created_at_asc"
+_PATHS: Final[Mapping[Operation, tuple[str, re.Pattern[str]]]] = {
+    "GetAPIKey": ("/iam/v1alpha1/api-keys/", FIELDS["access_key"]),
+    "GetProject": ("/account/v3/projects/", FIELDS["default_project_id"]),
+    "ListProjects": _pages_of("/account/v3/projects", "organization_id", _BY_AGE),
+    "ListGroups": _pages_of("/iam/v1alpha1/groups", "organization_id", _BY_AGE),
+    "ListPolicies": _pages_of("/iam/v1alpha1/policies", "organization_id", _BY_AGE),
+    "ListRules": _pages_of("/iam/v1alpha1/rules", "policy_id"),
+    "ListCustomAlertRules": _pages_of(
+        f"/audit-trail/v1alpha1/regions/{ALERT_REGION}/custom-alert-rules", "organization_id"
+    ),
+}
+_LIST_DENIED: Final[Mapping[Operation, str]] = {
+    "ListProjects": "the projects of the organization: the plan application needs ProjectReadOnly",
+    "ListGroups": "the IAM groups of the organization: the plan application needs IAMReadOnly",
+    "ListPolicies": "the IAM policies of the organization: the plan application needs"
+    " IAMPolicyReadOnly",
+    "ListRules": "the rules of an IAM policy: the plan application needs IAMPolicyReadOnly",
+    "ListCustomAlertRules": "the custom alerts of Audit Trail: the plan application needs"
+    " AuditTrailReadOnly",
+}
+_RFC3339: Final = re.compile(
+    r"([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})(?:\.([0-9]{1,9}))?"
+    r"(?:(Z)|([+-])([0-9]{2}):([0-9]{2}))"
+)
+_DAYS: Final = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+_MONTHS: Final = (
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "May",
+    "Jun",
+    "Jul",
+    "Aug",
+    "Sep",
+    "Oct",
+    "Nov",
+    "Dec",
+)
+_IMF_FIXDATE: Final = re.compile(
+    rf"({'|'.join(_DAYS)}), ([0-9]{{2}}) ({'|'.join(_MONTHS)}) ([0-9]{{4}})"
+    r" ([0-9]{2}):([0-9]{2}):([0-9]{2}) GMT"
+)
+_EPOCH: Final = datetime(1970, 1, 1, tzinfo=UTC)
+
+
+@dataclass(frozen=True)
+class ScwRequest:
+    """A read of the closed list; any other operation or path is refused (D17)."""
+
+    operation: Operation
+    path: str
+
+    def __post_init__(self) -> None:
+        prefix, alphabet = _PATHS.get(self.operation, ("", None))
+        if alphabet is None or not (
+            self.path.startswith(prefix) and alphabet.fullmatch(self.path.removeprefix(prefix))
+        ):
+            raise ValueError("not a request of the closed list of the Scaleway guard")
+
+
+def api_key_request(access_key: str) -> ScwRequest:
+    return ScwRequest("GetAPIKey", _PATHS["GetAPIKey"][0] + access_key)
+
+
+def project_request(project_id: str) -> ScwRequest:
+    return ScwRequest("GetProject", _PATHS["GetProject"][0] + project_id)
+
+
+def list_request(
+    operation: Literal["ListProjects", "ListGroups", "ListPolicies"],
+    organization_id: str,
+    page: int,
+) -> ScwRequest:
+    """A page of a list of the organization, the oldest object first."""
+    query = f"{organization_id}{_BY_AGE}&page={page}&page_size={PAGE_SIZE}"
+    return ScwRequest(operation, _PATHS[operation][0] + query)
+
+
+def rules_request(policy_id: str, page: int) -> ScwRequest:
+    """A page of the rules of a policy; the API has no order for them. ``policy_id`` comes from
+    an answer, so its caller has checked the form of it (plan Z1.2.5n, W-N2)."""
+    query = f"{policy_id}&page={page}&page_size={PAGE_SIZE}"
+    return ScwRequest("ListRules", _PATHS["ListRules"][0] + query)
+
+
+def alerts_request(organization_id: str, page: int) -> ScwRequest:
+    """A page of the custom alert rules of Audit Trail; the API has no order for them."""
+    query = f"{organization_id}&page={page}&page_size={PAGE_SIZE}"
+    return ScwRequest("ListCustomAlertRules", _PATHS["ListCustomAlertRules"][0] + query)
+
+
+@dataclass(frozen=True)
+class ScwResponse:
+    """An HTTP answer: its status, the values of every ``Date`` header (W-R8) and the body
+    (at most the adapter's limit), never in ``repr``."""
+
+    status: int
+    dates: tuple[str, ...]
+    body: bytes = field(repr=False)
+
+
+class ScwAnswer(BaseModel):
+    # D5: another party's API; strict types, unknown fields ignored (U5 of Z1.2.5a).
+    model_config = ConfigDict(extra="ignore", strict=True, frozen=True)
+
+
+class HiddenAnswer(ScwAnswer):
+    """An object of a list of the organization: no value of it in ``repr`` (plan Z1.2.5n,
+    W-N6)."""
+
+    def __repr_args__(self) -> Iterator[tuple[str | None, object]]:
+        return iter(())
+
+
+class ApiKeyAnswer(ScwAnswer):
+    access_key: str
+    application_id: str | None = None
+    user_id: str | None = None
+    created_at: str | None = None
+    expires_at: str | None = None
+    default_project_id: str | None = None
+
+
+class ProjectAnswer(ScwAnswer):
+    id: str = Field(repr=False)  # a project of the list may be foreign (Z1.2.5b, W-B9)
+    organization_id: str = Field(repr=False)
+
+
+@dataclass(frozen=True)
+class ScwIdentityCheck:
+    """Every finding of the online phase at once; the data only without one."""
+
+    findings: tuple[Finding, ...]
+    application_id: str | None = None
+    key_lifetime_s: int | None = None
+    expires_in_s: int | None = None
+
+
+def _finding(code: str, message: str, operation: str, severity: Severity = "blocked") -> Finding:
+    location = Location(field=f"scaleway-api {operation}")
+    return Finding(source=SOURCE, severity=severity, code=code, message=message, location=location)
+
+
+def transport_finding(operation: Operation) -> Finding:
+    """``GUARD-API-001`` of the adapter: no answer (network, DNS, TLS, time, request)."""
+    message = (
+        "The Scaleway API could not be reached over a verified TLS connection (network, DNS,"
+        " TLS or timeout). Check the network; a proxy or a corporate CA needs an approval"
+        " (ADR-029 A2b)."
+    )
+    return _finding(API_TRANSPORT, message, operation, "error")
+
+
+def response_finding(operation: Operation) -> Finding:
+    """``GUARD-API-003``: an answer the guard does not read (status, size, form, Date)."""
+    message = (
+        "The Scaleway API gave an answer the guard does not accept (an unexpected status, a"
+        " form outside the model, a page that does not fit its list, too large, or not exactly"
+        " one Date header in IMF-fixdate)."
+        " Run the command again; if it repeats, report it."
+    )
+    return _finding(API_RESPONSE, message, operation, "error")
+
+
+def stops_reads(answer: ScwResponse | Finding) -> bool:
+    """After ``GUARD-API-001`` or 401 the second read does not start (D13)."""
+    if isinstance(answer, Finding):
+        return answer.code == API_TRANSPORT
+    return answer.status == 401
+
+
+def status_finding(answer: ScwResponse, operation: Operation) -> Finding | None:
+    """The finding of a status other than 200 (D13); it decides before ``Date`` and the body."""
+    if answer.status == 401:
+        message = (
+            "The Scaleway API rejected the key of the profile: it expired, was deleted or the"
+            " secret does not match. Issue a new plan key as the issuer's instructions say."
+        )
+        return _finding(API_REJECTED, message, operation)
+    if answer.status == 403 and operation in _LIST_DENIED:
+        message = (
+            f"The Scaleway API refused to list {_LIST_DENIED[operation]} in the scope of the"
+            " organization, in the second rule of its policy (ADR-029 A2a). Fix the policy with"
+            " the bootstrap."
+        )
+        return _finding(API_DENIED, message, operation)
+    if answer.status == 403:
+        message = (
+            "The Scaleway API refused to read the key's or the project's metadata: the plan"
+            " application needs the permission sets of the second rule (IAMReadOnly,"
+            " ProjectReadOnly; ADR-029 A2a). Fix its policy with the bootstrap."
+        )
+        return _finding(API_DENIED, message, operation)
+    if answer.status == 404 and operation == "GetAPIKey":
+        return _unknown_key()
+    if answer.status == 404 and operation == "GetProject":
+        return _wrong_project(operation)
+    if answer.status != 200:
+        return response_finding(operation)
+    return None
+
+
+def _unknown_key() -> Finding:
+    message = (
+        "The access key of the Scaleway profile does not exist or the answer is about another"
+        " key. Issue a new plan key as the issuer's instructions say and put it in the profile."
+    )
+    return _finding(KEY_UNKNOWN, message, "GetAPIKey")
+
+
+def _wrong_project(operation: Operation) -> Finding:
+    message = (
+        "The Scaleway project of this environment in project.yaml does not exist for the key"
+        " of the profile, or it is another project. Check environments.<env>.scaleway."
+        "project_id and choose the plan profile of this project."
+    )
+    return _finding(PROJECT, message, operation)
+
+
+def http_date_ns(value: str) -> int | None:
+    """A ``Date`` header in IMF-fixdate with ``GMT`` (RFC 9110), in nanoseconds since the
+    epoch; ``None`` for any other form (``-0000``, offsets, the obsolete forms, a weekday that
+    does not fit the date)."""
+    match = _IMF_FIXDATE.fullmatch(value)
+    if match is None:
+        return None
+    weekday, day, month, year, hour, minute, second = match.groups()
+    try:
+        moment = datetime(
+            int(year),
+            _MONTHS.index(month) + 1,
+            int(day),
+            int(hour),
+            int(minute),
+            int(second),
+            tzinfo=UTC,
+        )
+    except ValueError:
+        return None
+    if _DAYS[moment.weekday()] != weekday:
+        return None
+    return (moment - _EPOCH) // timedelta(seconds=1) * _NS
+
+
+def rfc3339_ns(value: str) -> int | None:
+    """A date of the API in RFC 3339 with ``T``, seconds and ``Z`` or an offset, in
+    nanoseconds since the epoch, exact to nine fraction digits; ``None`` otherwise (W-V4)."""
+    match = _RFC3339.fullmatch(value)
+    if match is None:
+        return None
+    year, month, day, hour, minute, second, fraction, zulu, sign, off_h, off_m = match.groups()
+    try:
+        offset = timedelta(0)
+        if zulu is None:
+            offset = timedelta(hours=int(off_h), minutes=int(off_m))
+            if offset >= timedelta(days=1) or int(off_m) > 59:
+                return None
+            offset = -offset if sign == "-" else offset
+        moment = datetime(
+            int(year),
+            int(month),
+            int(day),
+            int(hour),
+            int(minute),
+            int(second),
+            tzinfo=timezone(offset),
+        )
+    except ValueError:
+        return None
+    nanoseconds = int((fraction or "").ljust(9, "0"))
+    return (moment - _EPOCH) // timedelta(seconds=1) * _NS + nanoseconds
+
+
+def answer_date(answer: ScwResponse, operation: Operation) -> int | Finding:
+    """The one ``Date`` of an answer 200 in nanoseconds, or ``GUARD-API-003`` (W-R8)."""
+    if len(answer.dates) != 1:
+        return response_finding(operation)
+    moment = http_date_ns(answer.dates[0])
+    return response_finding(operation) if moment is None else moment
+
+
+def _bearer(key: ApiKeyAnswer, tenancy: Tenancy) -> Finding | None:
+    identities = tenancy.project.identities.scaleway
+    operators = () if identities is None else identities.operators
+    allowed = {operator.application_id for operator in operators if operator.application_id}
+    if not allowed:
+        message = (
+            "No operator in project.yaml has the application_id of a plan key yet. Finish the"
+            " steps after the apply of the bootstrap: write the application_id of each"
+            " operator's plan application (ADR-029 A6)."
+        )
+        return _finding(NO_APPLICATION, message, "GetAPIKey")
+    if key.application_id and not key.user_id and key.application_id in allowed:
+        return None
+    message = (
+        "The key of the Scaleway profile does not belong to the plan application of an"
+        " operator in project.yaml (it is a user's key or another application's). Use the"
+        " plan key the issuer gave you."
+    )
+    return _finding(NOT_PLAN_KEY, message, "GetAPIKey")
+
+
+def _ceil_seconds(nanoseconds: int) -> int:
+    return -(-nanoseconds // _NS)
+
+
+def _lifetime(key: ApiKeyAnswer, date: int) -> tuple[list[Finding], int | None, int | None]:
+    """The rules of D9 on the key's dates and the answer's ``Date``; the lifetime and the
+    seconds to the expiry, rounded up (as ``_expires_in`` of AWS), only without a finding."""
+    if key.created_at is None or key.expires_at is None:
+        message = (
+            "The key of the Scaleway profile has no creation or expiry date. Issue a plan key"
+            " with an expiry of at most one hour, as the issuer's instructions say."
+        )
+        return [_finding(KEY_UNDATED, message, "GetAPIKey")], None, None
+    created, expires = rfc3339_ns(key.created_at), rfc3339_ns(key.expires_at)
+    if created is None or expires is None or expires <= created:
+        message = (
+            "The creation or expiry date of the key of the Scaleway profile is unreadable"
+            " (not RFC 3339 with a time zone) or the key expires before it was created. Issue"
+            " a new plan key; if it repeats, report it."
+        )
+        return [_finding(KEY_DATE, message, "GetAPIKey")], None, None
+    found: list[Finding] = []
+    if expires - created > MAX_KEY_SECONDS * _NS:
+        message = (
+            "The key of the Scaleway profile lives longer than one hour (ADR-029 P1). Issue a"
+            " plan key with some margin below one hour, as the issuer's instructions say:"
+            " its expiry is counted on the issuer's clock and its creation on Scaleway's."
+        )
+        found.append(_finding(KEY_TOO_LONG, message, "GetAPIKey"))
+    if expires <= date + EXPIRY_MARGIN_SECONDS * _NS:
+        message = "The key of the Scaleway profile has expired. Issue a new plan key."
+        found.append(_finding(KEY_EXPIRED, message, "GetAPIKey"))
+    if found:
+        return found, None, None
+    return [], _ceil_seconds(expires - created), _ceil_seconds(expires - date)
+
+
+def _check_key(
+    answer: ScwResponse | Finding, profile: IsolatedScwProfile, tenancy: Tenancy
+) -> tuple[list[Finding], ApiKeyAnswer | None, int | None, int | None]:
+    if isinstance(answer, Finding):
+        return [answer], None, None, None
+    stopped = status_finding(answer, "GetAPIKey")
+    if stopped is not None:
+        return [stopped], None, None, None
+    date = answer_date(answer, "GetAPIKey")
+    if isinstance(date, Finding):
+        return [date], None, None, None
+    try:
+        key = ApiKeyAnswer.model_validate_json(answer.body)
+    except ValidationError:
+        return [response_finding("GetAPIKey")], None, None, None  # W-R7: no value
+    if key.access_key != profile.access_key:
+        return [_unknown_key()], None, None, None
+    found = [bearer] if (bearer := _bearer(key, tenancy)) is not None else []
+    dated, lifetime, expires_in = _lifetime(key, date)
+    found.extend(dated)
+    if key.default_project_id != profile.project_id:
+        message = (
+            "The default project of the key of the Scaleway profile is not the project of"
+            " this environment in project.yaml. Use the plan key issued for this project."
+        )
+        found.append(_finding(PROJECT, message, "GetAPIKey"))
+    return found, key, lifetime, expires_in
+
+
+def _check_project(answer: ScwResponse | Finding, profile: IsolatedScwProfile) -> list[Finding]:
+    if isinstance(answer, Finding):
+        return [answer]
+    stopped = status_finding(answer, "GetProject")
+    if stopped is not None:
+        return [stopped]
+    date = answer_date(answer, "GetProject")
+    if isinstance(date, Finding):
+        return [date]
+    try:
+        project = ProjectAnswer.model_validate_json(answer.body)
+    except ValidationError:
+        return [response_finding("GetProject")]  # W-R7: no value
+    found: list[Finding] = []
+    if project.id != profile.project_id:
+        found.append(_wrong_project("GetProject"))
+    if project.organization_id != profile.organization_id:
+        message = (
+            "The Scaleway project of this environment belongs to another organization than"
+            " identities.scaleway.organization_id of project.yaml. Fix project.yaml or the"
+            " project of the environment."
+        )
+        found.append(_finding(ACCOUNT, message, "GetProject"))
+    return found
+
+
+def check_key_identity(
+    profile: IsolatedScwProfile,
+    tenancy: Tenancy,
+    key: ScwResponse | Finding,
+    project: ScwResponse | Finding | None,
+) -> ScwIdentityCheck:
+    """The rules of D9, D13 and D14 on both answers; ``project`` is ``None`` when the second
+    read did not start (``stops_reads``). The organization and the project come from
+    ``project.yaml`` through ``profile`` (checked against it offline), never from an answer."""
+    found, answer, lifetime, expires_in = _check_key(key, profile, tenancy)
+    if project is not None:
+        found.extend(_check_project(project, profile))
+    unique = tuple(sorted(dict.fromkeys(found), key=Finding.sort_key))
+    if unique or answer is None:
+        return ScwIdentityCheck(unique)
+    return ScwIdentityCheck((), answer.application_id, lifetime, expires_in)

@@ -1,0 +1,40 @@
+# File formats
+
+The files in the client repository and their contracts. Every YAML file has `apiVersion` (`infra/v0`) and `kind`. `infra` only reads the files of a human and never rewrites them (later only `infra migrate` will); only `infra` writes its own files.
+
+## Files of the client repository
+
+| File | Written by | Format | Content |
+| --- | --- | --- | --- |
+| `client.yaml` | human | YAML, `kind: Client` | what the client may use: accounts, regions, login ([client.md](client.md)) |
+| `projects/<project>/project.yaml` | human | YAML, `kind: Project` | what the project uses: state backend, environments, roles of people ([project.md](project.md)) |
+| `projects/<project>/bootstrap/`, `…/stages/bootstrap-<environment>/` | `infra` (no specification file in this version) | `kind: Bootstrap`, canonical form | specification of the bootstrap stages, computed from `project.yaml` ([bootstrap.md](bootstrap.md)) |
+| `projects/<project>/envs/<environment>/stages/<stage>/spec.yaml` | human; `infra blueprint expand` creates it for a new stage | YAML, `kind: Stack` | specification of the stage ([spec.md](spec.md)) |
+| `…/stages/<stage>/approvals.yaml` | human | YAML | approvals of decisions that need a separate approval (a later version) |
+| `…/stages/<stage>/stage.yaml` | `infra` | YAML, `kind: Stage` | status of the stage, history of transitions, copy of `dependsOn` from `spec.yaml` (a later version) |
+| `…/stages/<stage>/generated/` | `infra` | HCL, `names.lock.yaml` ([names-lock.md](names-lock.md)), `modules.yaml` | result of the renderer; all of it is in `render_hash` (a later version) |
+| `…/stages/<stage>/package/<hash>/` | `infra` | directory of the package | execution package without `plan.bin` (a later version) |
+| `.infra/log/<environment>/<stage>.jsonl` | `infra` | JSON Lines | mirror of the decision log from the backend of the project (a later version) |
+| `.infra/state-registry.yaml` | `infra` | YAML | cache of states; the source is the log in the backend (a later version) |
+| `.infra/pending-log/<project>/_bootstrap/<NNNNNNNN>.json` | `infra` | one file per entry `infra.log/v0` | queue of the entries of the stage `bootstrap`, only before bootstrap ([log.md](log.md#the-queue-before-bootstrap)) |
+| `.gitignore`, `.gitattributes`, `README.md` | `infra init`, then human | text | layout of the repository ([init.md](../commands/init.md)) |
+
+Outside the client repository: the entries of the decision log in the backend of the project, one object `<client>/<project>/…/<NNNNNNNN>.json` per entry, format `infra.log/v0` ([log.md](log.md)), protected by Object Lock ([log-protection.md](log-protection.md)). The mirror and the queue carry the same bytes. An `approval` entry carries an approval document `infra.approval/v0` ([approval.md](approval.md)).
+
+The directories of the bootstrap stages have the layout of a stage but **no `spec.yaml`**. `blueprint.yaml` is a file of `infra`, not of the client repository; a specification records only its origin in `metadata.blueprint`.
+
+**YAML files written by `infra`** all have one style: the canonical form of the model in the order of its fields, every text in double quotes, `null` written out, numbers and booleans without quotes, keys of maps from data in quotes and sorted, block style, no anchors, tags or directives, UTF-8 and LF, and at the start a fixed header of ASCII comments. So `no`, `on` and `12:30` stay text in YAML 1.1 readers too. `infra` checks that the result reads back as the same data in YAML 1.2 and 1.1. Limits (past them an error of `infra`, never a silent result): text up to 256 characters, a key of a map up to 100 characters and without a line break, every value on one line, no fractional numbers (`float`).
+
+**Reading them back:** in the client repository these files are untrusted data. `infra` reads them with the strict reader of human files (no anchors, aliases, `<<`, tags or directives), a model without defaults and a canonical check: the bytes must be exactly what `infra` writes for the model it read. A file changed by hand in another style, with a comment, a BOM or CRLF, is a block; restore it from the history of the repository. The style and the fixed header are therefore part of the contract of every such file. The first one is [names-lock.md](names-lock.md). A `spec.yaml` made by `infra blueprint expand` is a human's file from then on, without this check.
+
+## Register of contract changes
+
+One place for changes of contracts: the formats of the client's files, the JSON schemas in `tests/golden/` and the [`--json`](../commands/README.md#--json) envelope of the CLI. Until the first release an incompatible change does not raise `v0`, but every change has a row here. From the release on, an incompatible change raises the version and needs `infra migrate`.
+
+- **Incompatible**, among others: a field removed or renamed, a value removed from an allow-list, a changed meaning of a field or a value, and **a changed default of an existing field** ([`spec_hash`](spec.md#canonical-form-and-spec_hash) leaves out fields equal to their default).
+- **Compatible**, among others: a new optional field, a new value on a list, a new platform variant, a pattern in a JSON schema that describes an existing validation. A consumer that validates with a schema with `additionalProperties: false` has to update the schema after a new field.
+
+The baseline is the first published commit; changes after it get a row here.
+
+| Contract | Change | Kind | What to do |
+| --- | --- | --- | --- |

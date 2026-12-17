@@ -1,0 +1,32 @@
+# Backend in its own account, environments in another (ADR-001, ADR-016).
+apiVersion: "infra/v0"
+kind: "Project"
+metadata:
+  id: "shop"
+  owner: "platform-team"
+backend:
+  type: "s3"
+  account: "012345678901"
+  region: "eu-central-1"
+  budget: {amount: 50, currency: "USD"}
+environments:
+  dev:
+    production: false
+    aws: {account: "123456789012", region: "eu-west-1"}
+    budget: {amount: 300, currency: "USD"}
+  prod:
+    production: true
+    aws: {account: "111122223333", region: "eu-central-1"}
+    budget: {amount: 1000, currency: "USD"}
+identities:
+  aws:
+    plan_assumers:
+      - {account: "123456789012", permission_set: "InfraOperator"}
+      - {account: "012345678901", permission_set: "AdministratorAccess"}
+      - {account: "123456789012", role: "ci/infra-reader"}
+    apply:
+      - {account: "123456789012", permission_set: "InfraOperator"}
+    bootstrap_admins:
+      - {account: "012345678901", permission_set: "AdministratorAccess"}
+    break_glass:
+      - {account: "012345678901", permission_set: "InfraBreakGlass"}

@@ -1,0 +1,10 @@
+# Overrides for the Checkov lock (plan Z1.1.9, P1). python -m infra.adapters.tools._lockgen passes
+# this file to uv pip compile --overrides, and the lock header records it.
+#
+# asteval: checkov 3.4.3 pins asteval==1.0.6, which has two sandbox escapes fixed in 1.0.9:
+# GHSA-9w56-46f6-3qhx (CVE-2026-102734) and GHSA-89v8-rhwq-hf77 (CVE-2026-55244). Checkov
+# evaluates HCL expressions with asteval. The image installs with --no-deps, so the newer
+# version installs despite checkov's own pin; tests/fixtures/checkov shows the same results.
+# Remove this line when a Checkov release pins asteval>=1.0.9 (bridgecrewio/checkov#7504).
+# Added 2026-11-10.
+asteval>=1.0.9

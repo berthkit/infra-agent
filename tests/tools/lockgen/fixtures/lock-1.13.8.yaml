@@ -1,0 +1,179 @@
+# Pinned external tools: versions and sha256 per platform (plan Z1.1.5, ADR-019).
+# archive.sha256 comes from the publisher's checksum file; binary.sha256 was computed
+# from that verified archive without running the binary. Values are quoted on purpose:
+# unquoted 1.10 would be read as the number 1.1.
+apiVersion: "infra/v0"
+kind: "ToolsLock"
+tools:
+  checkov:
+    install: "pypi"
+    version: "3.4.3"
+    release: "https://pypi.org/project/checkov/3.4.3/"
+    wheel:
+      name: "checkov-3.4.3-py3-none-any.whl"
+      sha256: "666f376019f6a9fdbeb5c9d2a57be3fb83a4acd2d924d447942450a926ba0f55"
+  conftest:
+    install: "archive"
+    version: "0.71.1"
+    release: "https://github.com/open-policy-agent/conftest/releases/tag/v0.71.1"
+    platforms:
+      darwin_arm64:
+        archive:
+          name: "conftest_0.71.1_Darwin_arm64.tar.gz"
+          sha256: "e1cc50d2590b6c5e3da6912666a71264bae82d60bdd62d7ae2b99971ccc8eedd"
+        binary:
+          member: "conftest"
+          sha256: "927afb80fdd63cb281ee686c7a859bffdeaf75d5ff661e5d51f816902b9ae050"
+      linux_amd64:
+        archive:
+          name: "conftest_0.71.1_Linux_x86_64.tar.gz"
+          sha256: "c3f6b2a753bd56e377a1e51a95ae3e057f926f2e9139f7d5b5dfbbaf810f7985"
+        binary:
+          member: "conftest"
+          sha256: "3a86abbf1564b4d15c228792d469dafac70abd5c7c7fb7c36fdba299832b1ef1"
+      linux_arm64:
+        archive:
+          name: "conftest_0.71.1_Linux_arm64.tar.gz"
+          sha256: "218c682e110ae7e826dc14a746a6f9b43eb782643dbe730b771fd305634e3f47"
+        binary:
+          member: "conftest"
+          sha256: "c0de4f72445c98e4cbffa7a6f87f94ce649636c40581169a9188359a8baff87e"
+      windows_amd64:
+        archive:
+          name: "conftest_0.71.1_Windows_x86_64.zip"
+          sha256: "34d623334b5e7ed4465bf62a4cb3b092684859cd3d224bbd390925a0852b922a"
+        binary:
+          member: "conftest.exe"
+          sha256: "bc81aaf9c5d0b40b824ba1ec83f3b216c4c717c28109061bcd1c57fc395c0a1f"
+  infracost:
+    install: "archive"
+    version: "0.10.47"
+    release: "https://github.com/infracost/infracost/releases/tag/v0.10.47"
+    platforms:
+      darwin_arm64:
+        archive:
+          name: "infracost-darwin-arm64.tar.gz"
+          sha256: "2bbfc4fda9f6d17449aab41ed2fc13855e7ddab451a869b2aa06a504fe3a3b65"
+        binary:
+          member: "infracost-darwin-arm64"
+          sha256: "b0fbb61f3a481fa9979b734922903454a3041ec784c6dbe9410e2430a5deeec5"
+      linux_amd64:
+        archive:
+          name: "infracost-linux-amd64.tar.gz"
+          sha256: "df098d5565b78cc23de57e1dac9f2a02491691322cbd690dca9b197e3e02fe93"
+        binary:
+          member: "infracost-linux-amd64"
+          sha256: "bdc147c30c92cae64c323ec09a7a1510ae06529c42446033f818cc727b95fe0a"
+      linux_arm64:
+        archive:
+          name: "infracost-linux-arm64.tar.gz"
+          sha256: "1db33dddcac989f39687fa9bf00ed9d8cce4268450578848e5bf6287ad8a7b44"
+        binary:
+          member: "infracost-linux-arm64"
+          sha256: "10f4bda15d5586c6bd21c957c27de31ce10155b0d8b06592aa27b9c8820e2489"
+      windows_amd64:
+        archive:
+          name: "infracost-windows-amd64.zip"
+          sha256: "045c283fd97d7f5ab001cbc7036967c5b54eb9a811f79f8feae9cade99470d3e"
+        binary:
+          member: "infracost.exe"
+          sha256: "9b2f7141c1517d982950b35d42a64d6e3f5a03727eb668ba5e1af5311f74660c"
+  tflint:
+    install: "archive"
+    version: "0.65.0"
+    release: "https://github.com/terraform-linters/tflint/releases/tag/v0.65.0"
+    platforms:
+      darwin_arm64:
+        archive:
+          name: "tflint_darwin_arm64.zip"
+          sha256: "5a71c63481ba56760864298011fdb7317a9ae80a0bbaeceefa35883c7f62ac71"
+        binary:
+          member: "tflint"
+          sha256: "64e13360557c3235ba27bd816196d2b108f25cab76917dd3917d8613ff8e16db"
+      linux_amd64:
+        archive:
+          name: "tflint_linux_amd64.zip"
+          sha256: "d4c545ed2e29d6338604b586f34f544f380f70f243aa72f7b484713835eaec61"
+        binary:
+          member: "tflint"
+          sha256: "2b481cac4ffb8de9a2eb076c508060df0be1ac516864dbc939d5406b663edd7d"
+      linux_arm64:
+        archive:
+          name: "tflint_linux_arm64.zip"
+          sha256: "843017c47a98be1de4d88fa038daa293770fe25cd01656c4f08b2e30d1d3b3a0"
+        binary:
+          member: "tflint"
+          sha256: "d6cf983371d8a04e791ffb3a3c34e24c9b1c030dd35370b4c13370468af966c0"
+      windows_amd64:
+        archive:
+          name: "tflint_windows_amd64.zip"
+          sha256: "292e760adf0e9c7e0f10ddeb0f6add67fd6d2c68b5449fdf766ff6ffddce465c"
+        binary:
+          member: "tflint.exe"
+          sha256: "e3fac0d1c3c1690fbdfb42224c949fa8aeb9aa861e3508ed3eca1045e97791bb"
+  tflint-ruleset-aws:
+    install: "tflint-plugin"
+    version: "0.50.0"
+    release: "https://github.com/terraform-linters/tflint-ruleset-aws/releases/tag/v0.50.0"
+    platforms:
+      darwin_arm64:
+        archive:
+          name: "tflint-ruleset-aws_darwin_arm64.zip"
+          sha256: "0117f75027cbc1bc452db1defd59d40b4a579ef3e7bb3a8b3079eaf6d372a9a6"
+        binary:
+          member: "tflint-ruleset-aws"
+          sha256: "f27fa56a65915beb50f52a9b92777640beecc4576e43aecceec26c85df69d8f6"
+      linux_amd64:
+        archive:
+          name: "tflint-ruleset-aws_linux_amd64.zip"
+          sha256: "cdd433fdbc0929e7b9f9709dd9e72237fdfe1fc235674445c284b1e4b94a5c26"
+        binary:
+          member: "tflint-ruleset-aws"
+          sha256: "74827e78596c9bc9a74cefef85479f39f7b40fb3fdee4c93572e95217406c8b5"
+      linux_arm64:
+        archive:
+          name: "tflint-ruleset-aws_linux_arm64.zip"
+          sha256: "9be425f8a8e32b118b03a6f368d381aa8b9bebece5e4f9bb7d028e96ca9e0ee2"
+        binary:
+          member: "tflint-ruleset-aws"
+          sha256: "bf4a4de995ca4ae22845e3f3e87d255f7c3f30afb573a3e9783bfc964dda749b"
+      windows_amd64:
+        archive:
+          name: "tflint-ruleset-aws_windows_amd64.zip"
+          sha256: "42cb38eeef91b13b2df1fd3432685fbbff7d0f8850248beab08b0b42567ae933"
+        binary:
+          member: "tflint-ruleset-aws.exe"
+          sha256: "1a59756c60bac26dd36b61b666c71ea2d39d162186f22dfdf3ef3c29c1a6aa85"
+  tofu:
+    install: "archive"
+    version: "1.13.8"
+    release: "https://github.com/opentofu/opentofu/releases/tag/v1.13.8"
+    platforms:
+      darwin_arm64:
+        archive:
+          name: "tofu_1.13.8_darwin_arm64.tar.gz"
+          sha256: "dc53f79995cb235a3f68e87d3856f37179a091a9c75ff4eaf1d5ebf0006e4cf4"
+        binary:
+          member: "tofu"
+          sha256: "fe07334268a81e64b5eb4388838d0d2be0bd51136f2f84e22d101747c403c7ff"
+      linux_amd64:
+        archive:
+          name: "tofu_1.13.8_linux_amd64.tar.gz"
+          sha256: "dab8135df87343ce143e1bef1a6174d7b82035950818bde17950658ff9a72697"
+        binary:
+          member: "tofu"
+          sha256: "7a921b9dcf75111e5e943b99a52f46fc1086af932f8c4454a62eb198bb23f506"
+      linux_arm64:
+        archive:
+          name: "tofu_1.13.8_linux_arm64.tar.gz"
+          sha256: "fb4a3cbae5eba5a07f16e53bdf61493d2da81b4a559f645b39761409a7abc2ea"
+        binary:
+          member: "tofu"
+          sha256: "a3ac179c9574eb0ba96dfbbd16cb5a55a2518289c0b7189ab72545b468a23f6e"
+      windows_amd64:
+        archive:
+          name: "tofu_1.13.8_windows_amd64.zip"
+          sha256: "8f01d1b523e770e0363207ec463b2fdb70f437405b261321533c8961f65297ba"
+        binary:
+          member: "tofu.exe"
+          sha256: "42da9f74244fa45fb13838bf1b657dc4d6bc94430f14440ee7d8e09c35ffca79"

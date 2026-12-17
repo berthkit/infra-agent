@@ -1,0 +1,5 @@
+# False positives of gitleaks, one per line as the tool prints its fingerprint:
+# <commit>:<file>:<rule>:<line>. Each entry has its reason in a comment above it.
+# A public OpenPGP fingerprint from a publisher's key in a test, not a secret; the line is gone
+# from the test, the entry covers the commit in the history.
+75d5073d21ca5e0b522a39aef903b7bf941f7758:tests/tools/lockgen/test_images.py:generic-api-key:87

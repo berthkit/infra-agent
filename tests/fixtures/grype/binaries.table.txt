@@ -1,0 +1,16 @@
+NAME                            INSTALLED  FIXED IN                              TYPE       VULNERABILITY        SEVERITY  EPSS          RISK
+github.com/andybalholm/brotli   v1.1.1     1.2.7                                 go-module  GO-2026-6888         Critical  82.6% (99th)  98.7   (kev)
+golang.org/x/net                v0.57.0    0.60.0                                go-module  GO-2026-6612         Critical  0.9% (58th)   0.8
+golang.org/x/net                v0.58.0    0.60.0                                go-module  GO-2026-6612         Critical  0.9% (58th)   0.8
+stdlib                          go1.27.1   1.27.2                                go-module  GO-2026-6612         Critical  0.9% (58th)   0.8
+golang.org/x/net                v0.57.0    0.60.0                                go-module  GO-2026-6603         High      0.9% (59th)   0.6
+golang.org/x/net                v0.58.0    0.60.0                                go-module  GO-2026-6603         High      0.9% (59th)   0.6
+google.golang.org/grpc          v1.83.1    1.83.2                                go-module  GHSA-2v4p-qf9q-27wj  High      0.6% (51st)   0.5
+github.com/go-jose/go-jose/v4   v4.1.4     4.1.6                                 go-module  GHSA-mgcc-cww5-fp2q  High      0.5% (42nd)   0.4
+github.com/klauspost/compress   v1.18.7    1.20.2                                go-module  GO-2026-6865         High      0.3% (26th)   0.3
+github.com/klauspost/compress   v1.19.2    1.20.2                                go-module  GO-2026-6865         High      0.3% (26th)   0.3
+github.com/klauspost/compress   v1.20.0    1.20.2                                go-module  GO-2026-6865         High      0.3% (26th)   0.3
+stdlib                          go1.27.1   1.26.10, *1.27.3                      go-module  GO-2026-6809         Medium    0.4% (34th)   0.2
+github.com/go-jose/go-jose/v4   v4.1.4     4.1.5                                 go-module  GHSA-vvm8-gf78-28g4  Medium    0.3% (21st)   0.2
+stdlib                          go1.26.10  *1.26.11, 1.27.4                      go-module  GO-2026-6859         Unknown   0.2% (6th)    < 0.1
+stdlib                          go1.27.1   1.26.11, *1.27.4                      go-module  GO-2026-6859         Unknown   0.2% (6th)    < 0.1

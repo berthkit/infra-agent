@@ -1,0 +1,1 @@
+{"client":"acme","environment":"prod","identity_source":"identity-center","kind":"mfa-setting","op_id":"0000000000000007","plan_hash":null,"project":"shop","schema":"infra.approval/v0","spec_hash":null,"stage":"bootstrap-prod"}

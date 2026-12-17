@@ -1,0 +1,3424 @@
+{
+ "descriptor": {
+  "configuration": {},
+  "db": {
+   "providers": {
+    "alma": {
+     "captured": "2026-11-12T00:23:24Z",
+     "input": "xxh64:62fbff7a468c7a52"
+    },
+    "alpine": {
+     "captured": "2026-11-12T00:22:52Z",
+     "input": "xxh64:d0f0357e17a52469"
+    },
+    "amazon": {
+     "captured": "2026-11-12T00:22:41Z",
+     "input": "xxh64:ed7a4557f7751e6a"
+    },
+    "arch": {
+     "captured": "2026-11-12T00:22:40Z",
+     "input": "xxh64:b1c5d210c8c6396d"
+    },
+    "bitnami": {
+     "captured": "2026-11-12T00:24:46Z",
+     "input": "xxh64:f2e42e7e88f3fb34"
+    },
+    "chainguard": {
+     "captured": "2026-11-12T00:23:00Z",
+     "input": "xxh64:8aecdd22752cb048"
+    },
+    "chainguard-libraries": {
+     "captured": "2026-11-12T00:22:53Z",
+     "input": "xxh64:906731660848ae37"
+    },
+    "debian": {
+     "captured": "2026-11-12T00:23:04Z",
+     "input": "xxh64:d8d9e470735eced0"
+    },
+    "echo": {
+     "captured": "2026-11-12T00:22:11Z",
+     "input": "xxh64:9306336304881253"
+    },
+    "eol": {
+     "captured": "2026-11-12T00:22:26Z",
+     "input": "xxh64:461cb3b5c85b9229"
+    },
+    "epss": {
+     "captured": "2026-11-12T00:25:03Z",
+     "input": "xxh64:0555f8aa7f8256c6"
+    },
+    "fedora": {
+     "captured": "2026-11-12T00:22:47Z",
+     "input": "xxh64:3b2505e884d215ea"
+    },
+    "github": {
+     "captured": "2026-11-12T00:22:46Z",
+     "input": "xxh64:999ef63e15810485"
+    },
+    "govulndb": {
+     "captured": "2026-11-12T00:22:27Z",
+     "input": "xxh64:306164c083c142c8"
+    },
+    "hummingbird": {
+     "captured": "2026-11-12T00:24:38Z",
+     "input": "xxh64:4780b8266619841f"
+    },
+    "kev": {
+     "captured": "2026-11-12T00:24:24Z",
+     "input": "xxh64:783f3e247b968528"
+    },
+    "mariner": {
+     "captured": "2026-11-12T00:22:10Z",
+     "input": "xxh64:2accf5c0cd3c1b3f"
+    },
+    "minimos": {
+     "captured": "2026-11-12T00:24:43Z",
+     "input": "xxh64:576a5288433c7934"
+    },
+    "nvd": {
+     "captured": "2026-11-12T00:23:17Z",
+     "input": "xxh64:85d0add556aef373"
+    },
+    "oracle": {
+     "captured": "2026-11-12T00:22:49Z",
+     "input": "xxh64:ac1d520a96aa4883"
+    },
+    "photon": {
+     "captured": "2026-11-12T00:22:37Z",
+     "input": "xxh64:ac1fea6445eafbce"
+    },
+    "rhel": {
+     "captured": "2026-11-12T00:23:43Z",
+     "input": "xxh64:2e01e3d4cee3227c"
+    },
+    "secureos": {
+     "captured": "2026-11-12T00:22:30Z",
+     "input": "xxh64:9f153e0e3992a8b7"
+    },
+    "sles": {
+     "captured": "2026-11-12T00:24:09Z",
+     "input": "xxh64:46a86770490ec7cb"
+    },
+    "ubuntu": {
+     "captured": "2026-11-12T00:23:00Z",
+     "input": "xxh64:f1be7d1c4bf8defc"
+    },
+    "wolfi": {
+     "captured": "2026-11-12T00:23:15Z",
+     "input": "xxh64:44c34697a08fdf9f"
+    }
+   },
+   "status": {
+    "built": "2026-11-12T06:20:58Z",
+    "from": "https://grype.anchore.io/databases/v6/vulnerability-db_v6.1.10_2026-11-12T00:22:10Z_1794464458.tar.zst?checksum=sha256%3Ac98bd6bd207590fa04c8e2fea3db1859f7f952b57400fc62e19f517f1b562f5e",
+    "path": "<grype cache>/vulnerability.db",
+    "schemaVersion": "v6.1.10",
+    "valid": true
+   }
+  },
+  "name": "grype",
+  "timestamp": "2026-11-12T00:00:00Z",
+  "version": "0.121.3"
+ },
+ "distro": {
+  "idLike": null,
+  "name": "",
+  "version": ""
+ },
+ "matches": [
+  {
+   "artifact": {
+    "cpes": [
+     "cpe:2.3:a:andybalholm:brotli:v1.1.1:*:*:*:*:*:*:*"
+    ],
+    "id": "d8e0b645db0979ba",
+    "language": "go",
+    "licenses": [],
+    "locations": [
+     {
+      "accessPath": "/infracost-linux-amd64",
+      "annotations": {
+       "evidence": "primary"
+      },
+      "path": "/infracost-linux-amd64"
+     }
+    ],
+    "metadata": {
+     "architecture": "amd64",
+     "goCompiledVersion": "go1.26.10",
+     "h1Digest": "h1:PR2pgnyFznKEugtsUo0xLdDop5SKXd5Qf5ysW+7XdTA=",
+     "mainModule": "github.com/infracost/infracost"
+    },
+    "metadataType": "GolangBinMetadata",
+    "name": "github.com/andybalholm/brotli",
+    "purl": "pkg:golang/github.com/andybalholm/brotli@v1.1.1",
+    "type": "go-module",
+    "upstreams": [],
+    "version": "v1.1.1"
+   },
+   "matchDetails": [
+    {
+     "fix": {
+      "suggestedVersion": "1.2.7"
+     },
+     "found": {
+      "matchedSymbols": [
+       "github.com/andybalholm/brotli.Reader.Read",
+       "github.com/andybalholm/brotli.decodeBlockTypeAndLength",
+       "github.com/andybalholm/brotli.decodeCommandBlockSwitch",
+       "github.com/andybalholm/brotli.decodeCommandBlockSwitchInternal",
+       "github.com/andybalholm/brotli.decodeDistanceBlockSwitch",
+       "github.com/andybalholm/brotli.decodeDistanceBlockSwitchInternal",
+       "github.com/andybalholm/brotli.decodeError.Error",
+       "github.com/andybalholm/brotli.decodeLiteralBlockSwitch",
+       "github.com/andybalholm/brotli.decodeLiteralBlockSwitchInternal",
+       "github.com/andybalholm/brotli.decoderErrorString",
+       "github.com/andybalholm/brotli.processCommandsInternal",
+       "github.com/andybalholm/brotli.safeDecodeCommandBlockSwitch",
+       "github.com/andybalholm/brotli.safeDecodeDistanceBlockSwitch",
+       "github.com/andybalholm/brotli.safeDecodeLiteralBlockSwitch"
+      ],
+      "versionConstraint": "<1.2.7 (go)",
+      "vulnerabilityID": "GO-2026-6888"
+     },
+     "matcher": "go-module-matcher",
+     "searchedBy": {
+      "language": "go",
+      "namespace": "govulndb:language:go",
+      "package": {
+       "name": "github.com/andybalholm/brotli",
+       "version": "v1.1.1"
+      }
+     },
+     "type": "exact-direct-match"
+    }
+   ],
+   "relatedVulnerabilities": [
+    {
+     "cvss": [
+      {
+       "metrics": {
+        "baseScore": 9.8,
+        "exploitabilityScore": 3.9,
+        "impactScore": 5.9
+       },
+       "source": "nvd@nist.gov",
+       "type": "Primary",
+       "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+       "vendorMetadata": {},
+       "version": "3.1"
+      },
+      {
+       "metrics": {
+        "baseScore": 9.2
+       },
+       "source": "cve-coordination@google.com",
+       "type": "Secondary",
+       "vector": "CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N/E:X/CR:X/IR:X/AR:X/MAV:X/MAC:X/MAT:X/MPR:X/MUI:X/MVC:X/MVI:X/MVA:X/MSC:X/MSI:X/MSA:X/S:X/AU:X/R:X/V:X/RE:X/U:X",
+       "vendorMetadata": {},
+       "version": "4.0"
+      }
+     ],
+     "cwes": [
+      {
+       "cve": "CVE-2026-111497",
+       "cwe": "CWE-252",
+       "source": "cve-coordination@google.com",
+       "type": "Secondary"
+      },
+      {
+       "cve": "CVE-2026-111497",
+       "cwe": "CWE-787",
+       "source": "cve-coordination@google.com",
+       "type": "Secondary"
+      }
+     ],
+     "dataSource": "https://nvd.nist.gov/vuln/detail/CVE-2026-111497",
+     "description": "A buffer overflow vulnerability in the Brotli decoder (c/dec/decode.c) in Google Brotli versions 1.0.3 through 1.2.0 on all platforms allows a remote unauthenticated attacker to corrupt adjacent decoder state memory, disclose sensitive memory contents, cause a denial of service, or potentially execute arbitrary code using a crafted Brotli-compressed stream.\n\n\n\n\n\nUsers need to update any Brotli libraries or binaries between 1.0.3 through 1.2.0 to the latest available version: 1.0.10 or 1.1.1 or 1.2.1.",
+     "epss": [
+      {
+       "cve": "CVE-2026-111497",
+       "date": "2026-11-11",
+       "epss": 0.82641,
+       "percentile": 0.99672
+      }
+     ],
+     "id": "CVE-2026-111497",
+     "knownExploited": [
+      {
+       "cve": "CVE-2026-111497",
+       "cwes": [
+        "CWE-252",
+        "CWE-787"
+       ],
+       "dateAdded": "2026-10-27",
+       "dueDate": "2026-11-10",
+       "knownRansomwareCampaignUse": "unknown",
+       "notes": "This vulnerability affects an open-source component, third-party library, protocol, or proprietary implementation that could be used by different products. For more information, please see: https://github.com/google/brotli/releases/tag/v1.2.1; BOD 26-04: https://www.cisa.gov/news-events/directives/bod-26-04-prioritizing-security-updates-based-risk; Forensics Triage Requirements: https://www.cisa.gov/news-events/directives/bod-26-04-implementation-guidance-prioritizing-security-updates-based-risk",
+       "product": "Brotli",
+       "requiredAction": "Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04 Prioritizing Security Updates Based on Risk (see URL in Notes) guidance and CISA’s “Forensics Triage Requirements” (see URL in Notes). Follow applicable BOD 26-04 guidance for cloud services or discontinue use of the product if mitigations are unavailable. Stakeholders are responsible for evaluating each asset's internet exposure and ensuring adherence to BOD 26-04 patching guidelines.",
+       "urls": [
+        "https://nvd.nist.gov/vuln/detail/CVE-2026-111497"
+       ],
+       "vendorProject": "Google"
+      }
+     ],
+     "namespace": "nvd:cpe",
+     "severity": "Critical",
+     "urls": [
+      "https://github.com/andybalholm/brotli/releases/tag/v1.2.7",
+      "https://nodejs.org/en/blog/vulnerability/october-2026-security-releases#nodejs-brotli-decoder-out-of-bounds-write-permits-remote-code-execution-cve-2026-111497---high",
+      "http://www.openwall.com/lists/oss-security/2026/10/23/25",
+      "http://www.openwall.com/lists/oss-security/2026/10/24/6",
+      "http://www.openwall.com/lists/oss-security/2026/10/26/12",
+      "http://www.openwall.com/lists/oss-security/2026/10/26/13",
+      "http://www.openwall.com/lists/oss-security/2026/10/26/16",
+      "http://www.openwall.com/lists/oss-security/2026/11/03/2",
+      "https://broccoli2shell.com",
+      "https://github.com/advisories/GHSA-9v8h-qqgm-4m35",
+      "https://github.com/dotnet/announcements/issues/494",
+      "https://github.com/google/brotli/releases/tag/v1.0.10",
+      "https://github.com/google/brotli/releases/tag/v1.1.1",
+      "https://github.com/google/brotli/releases/tag/v1.2.1",
+      "https://lists.debian.org/debian-lts-announce/2026/10/msg00049.html",
+      "https://patchtheplanet.org/brotli",
+      "https://www.aikido.dev/blog/node2shell-nodejs-brotli-rce-cve-2026-111497",
+      "https://cert-portal.siemens.com/productcert/html/ssa-045512.html",
+      "https://cert-portal.siemens.com/productcert/html/ssa-242944.html",
+      "https://cert-portal.siemens.com/productcert/html/ssa-443410.html",
+      "https://cert-portal.siemens.com/productcert/html/ssa-678870.html",
+      "https://cert-portal.siemens.com/productcert/html/ssa-898633.html",
+      "https://ellio.tech/en/blog/node2shell-cve-2026-111497-rce-on-stock-nodejs-builds/",
+      "https://www.cisa.gov/known-exploited-vulnerabilities-catalog?field_cve=CVE-2026-111497"
+     ]
+    },
+    {
+     "cvss": [],
+     "dataSource": "github",
+     "id": "GHSA-c9gr-gmg4-2vqv",
+     "namespace": "github:language:go",
+     "severity": "Unknown",
+     "urls": []
+    }
+   ],
+   "vulnerability": {
+    "advisories": [],
+    "cvss": [
+     {
+      "metrics": {
+       "baseScore": 9.8,
+       "exploitabilityScore": 3.9,
+       "impactScore": 5.9
+      },
+      "source": "nvd@nist.gov",
+      "type": "Primary",
+      "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "vendorMetadata": {},
+      "version": "3.1"
+     }
+    ],
+    "cwes": [
+     {
+      "cve": "CVE-2026-111497",
+      "cwe": "CWE-252",
+      "source": "cve-coordination@google.com",
+      "type": "Secondary"
+     },
+     {
+      "cve": "CVE-2026-111497",
+      "cwe": "CWE-787",
+      "source": "cve-coordination@google.com",
+      "type": "Secondary"
+     }
+    ],
+    "dataSource": "https://github.com/andybalholm/brotli/security/advisories/GHSA-c9gr-gmg4-2vqv",
+    "description": "In github.com/andybalholm/brotli before v1.2.7, the decompressor allocates memory for Huffman tables and block-type trees on every meta-block header without bounding the cumulative allocations relative to the input size. A small crafted brotli stream containing many empty meta-blocks with new Huffman trees can trigger hundreds of megabytes of allocations per kilobyte of input, leading to denial of service.",
+    "epss": [
+     {
+      "cve": "CVE-2026-111497",
+      "date": "2026-11-11",
+      "epss": 0.82641,
+      "percentile": 0.99672
+     }
+    ],
+    "fix": {
+     "available": [
+      {
+       "date": "2026-10-23",
+       "kind": "release",
+       "version": "1.2.7"
+      }
+     ],
+     "state": "fixed",
+     "versions": [
+      "1.2.7"
+     ]
+    },
+    "id": "GO-2026-6888",
+    "knownExploited": [
+     {
+      "cve": "CVE-2026-111497",
+      "cwes": [
+       "CWE-252",
+       "CWE-787"
+      ],
+      "dateAdded": "2026-10-27",
+      "dueDate": "2026-11-10",
+      "knownRansomwareCampaignUse": "unknown",
+      "notes": "This vulnerability affects an open-source component, third-party library, protocol, or proprietary implementation that could be used by different products. For more information, please see: https://github.com/google/brotli/releases/tag/v1.2.1; BOD 26-04: https://www.cisa.gov/news-events/directives/bod-26-04-prioritizing-security-updates-based-risk; Forensics Triage Requirements: https://www.cisa.gov/news-events/directives/bod-26-04-implementation-guidance-prioritizing-security-updates-based-risk",
+      "product": "Brotli",
+      "requiredAction": "Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04 Prioritizing Security Updates Based on Risk (see URL in Notes) guidance and CISA’s “Forensics Triage Requirements” (see URL in Notes). Follow applicable BOD 26-04 guidance for cloud services or discontinue use of the product if mitigations are unavailable. Stakeholders are responsible for evaluating each asset's internet exposure and ensuring adherence to BOD 26-04 patching guidelines.",
+      "urls": [
+       "https://nvd.nist.gov/vuln/detail/CVE-2026-111497"
+      ],
+      "vendorProject": "Google"
+     }
+    ],
+    "namespace": "govulndb:language:go",
+    "risk": 98.70000000000002,
+    "severity": "Critical",
+    "urls": [
+     "https://github.com/andybalholm/brotli/commit/33c2a9884269798192b5ecf171288f98939dbe42",
+     "https://github.com/andybalholm/brotli/releases/tag/v1.2.7",
+     "https://github.com/google/brotli/commit/0ed4268a4401abcb4472096340477cf4af7d1a2b"
+    ]
+   }
+  },
+  {
+   "artifact": {
+    "cpes": [
+     "cpe:2.3:a:golang:networking:v0.57.0:*:*:*:*:go:*:*",
+     "cpe:2.3:a:golang:net:v0.57.0:*:*:*:*:go:*:*"
+    ],
+    "id": "c4e0f81f624668ad",
+    "language": "go",
+    "licenses": [],
+    "locations": [
+     {
+      "accessPath": "/tofu",
+      "annotations": {
+       "evidence": "primary"
+      },
+      "path": "/tofu"
+     }
+    ],
+    "metadata": {
+     "architecture": "amd64",
+     "goCompiledVersion": "go1.27.3",
+     "h1Digest": "h1:K5+3DljvIuDG9/Jv9rvyMywYNFCQ9RSUY6OOTTkT+tE=",
+     "mainModule": "github.com/opentofu/opentofu"
+    },
+    "metadataType": "GolangBinMetadata",
+    "name": "golang.org/x/net",
+    "purl": "pkg:golang/golang.org/x/net@v0.57.0",
+    "type": "go-module",
+    "upstreams": [],
+    "version": "v0.57.0"
+   },
+   "matchDetails": [
+    {
+     "fix": {
+      "suggestedVersion": "0.60.0"
+     },
+     "found": {
+      "matchedSymbols": [
+       "golang.org/x/net/http2.ClientConn.Close",
+       "golang.org/x/net/http2.ClientConn.Ping",
+       "golang.org/x/net/http2.ClientConn.RoundTrip",
+       "golang.org/x/net/http2.ClientConn.Shutdown",
+       "golang.org/x/net/http2.ConfigureTransport",
+       "golang.org/x/net/http2.ConfigureTransports",
+       "golang.org/x/net/http2.ConnectionError.Error",
+       "golang.org/x/net/http2.ErrCode.String",
+       "golang.org/x/net/http2.FrameHeader.String",
+       "golang.org/x/net/http2.FrameType.String",
+       "golang.org/x/net/http2.Framer.ReadFrame",
+       "golang.org/x/net/http2.Framer.ReadFrameForHeader",
+       "golang.org/x/net/http2.Framer.ReadFrameHeader",
+       "golang.org/x/net/http2.Framer.WriteContinuation",
+       "golang.org/x/net/http2.Framer.WriteData",
+       "golang.org/x/net/http2.Framer.WriteDataPadded",
+       "golang.org/x/net/http2.Framer.WriteGoAway",
+       "golang.org/x/net/http2.Framer.WriteHeaders",
+       "golang.org/x/net/http2.Framer.WritePing",
+       "golang.org/x/net/http2.Framer.WritePriority",
+       "golang.org/x/net/http2.Framer.WritePriorityUpdate",
+       "golang.org/x/net/http2.Framer.WritePushPromise",
+       "golang.org/x/net/http2.Framer.WriteRSTStream",
+       "golang.org/x/net/http2.Framer.WriteRawFrame",
+       "golang.org/x/net/http2.Framer.WriteSettings",
+       "golang.org/x/net/http2.Framer.WriteSettingsAck",
+       "golang.org/x/net/http2.Framer.WriteWindowUpdate",
+       "golang.org/x/net/http2.Setting.String",
+       "golang.org/x/net/http2.SettingID.String",
+       "golang.org/x/net/http2.SettingsFrame.ForeachSetting",
+       "golang.org/x/net/http2.StreamError.Error",
+       "golang.org/x/net/http2.Transport.CloseIdleConnections",
+       "golang.org/x/net/http2.Transport.NewClientConn",
+       "golang.org/x/net/http2.Transport.RoundTrip",
+       "golang.org/x/net/http2.Transport.RoundTripOpt",
+       "golang.org/x/net/http2.connError.Error",
+       "golang.org/x/net/http2.duplicatePseudoHeaderError.Error",
+       "golang.org/x/net/http2.headerFieldNameError.Error",
+       "golang.org/x/net/http2.headerFieldValueError.Error",
+       "golang.org/x/net/http2.pseudoHeaderError.Error"
+      ],
+      "versionConstraint": "<0.60.0 (go)",
+      "vulnerabilityID": "GO-2026-6612"
+     },
+     "matcher": "go-module-matcher",
+     "searchedBy": {
+      "language": "go",
+      "namespace": "govulndb:language:go",
+      "package": {
+       "name": "golang.org/x/net",
+       "version": "v0.57.0"
+      }
+     },
+     "type": "exact-direct-match"
+    }
+   ],
+   "relatedVulnerabilities": [
+    {
+     "cvss": [
+      {
+       "metrics": {
+        "baseScore": 9.1,
+        "exploitabilityScore": 3.9,
+        "impactScore": 5.2
+       },
+       "source": "134c704f-9b21-4f2e-91b3-4a467353bcc0",
+       "type": "Secondary",
+       "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:H/A:H",
+       "vendorMetadata": {},
+       "version": "3.1"
+      }
+     ],
+     "cwes": [
+      {
+       "cve": "CVE-2026-78663",
+       "cwe": "CWE-675",
+       "source": "134c704f-9b21-4f2e-91b3-4a467353bcc0",
+       "type": "Secondary"
+      }
+     ],
+     "dataSource": "https://nvd.nist.gov/vuln/detail/CVE-2026-78663",
+     "description": "The HTTP/2 server can refund connection-level flow control twice for the same data: Once when a client resets a stream (refunding data for any sent-but-unread portion of the stream), and again when a request handler reads the buffered data. A malicious client can exploit this to bypass the configured connection-level flow control limit (MaxReceiveBufferPerConnection). Total buffered data is still limited by the concurrent stream limit and stream-level flow control.",
+     "epss": [
+      {
+       "cve": "CVE-2026-78663",
+       "date": "2026-11-11",
+       "epss": 0.00858,
+       "percentile": 0.58883
+      }
+     ],
+     "id": "CVE-2026-78663",
+     "namespace": "nvd:cpe",
+     "severity": "Critical",
+     "urls": [
+      "https://go.dev/cl/847187",
+      "https://go.dev/cl/847310",
+      "https://go.dev/issue/81743",
+      "https://groups.google.com/g/golang-announce/c/U2fTuyDJznI",
+      "https://groups.google.com/g/golang-announce/c/ZPwCyRUuGBs",
+      "https://pkg.go.dev/vuln/GO-2026-6612"
+     ]
+    }
+   ],
+   "vulnerability": {
+    "advisories": [],
+    "cvss": [
+     {
+      "metrics": {
+       "baseScore": 9.1,
+       "exploitabilityScore": 3.9,
+       "impactScore": 5.2
+      },
+      "source": "134c704f-9b21-4f2e-91b3-4a467353bcc0",
+      "type": "Secondary",
+      "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:H/A:H",
+      "vendorMetadata": {},
+      "version": "3.1"
+     }
+    ],
+    "cwes": [
+     {
+      "cve": "CVE-2026-78663",
+      "cwe": "CWE-675",
+      "source": "134c704f-9b21-4f2e-91b3-4a467353bcc0",
+      "type": "Secondary"
+     }
+    ],
+    "dataSource": "https://go.dev/cl/847187",
+    "description": "The HTTP/2 server can refund connection-level flow control twice for the same data: Once when a client resets a stream (refunding data for any sent-but-unread portion of the stream), and again when a request handler reads the buffered data. A malicious client can exploit this to bypass the configured connection-level flow control limit (MaxReceiveBufferPerConnection). Total buffered data is still limited by the concurrent stream limit and stream-level flow control.",
+    "epss": [
+     {
+      "cve": "CVE-2026-78663",
+      "date": "2026-11-11",
+      "epss": 0.00858,
+      "percentile": 0.58883
+     }
+    ],
+    "fix": {
+     "available": [
+      {
+       "date": "2026-10-08",
+       "kind": "release",
+       "version": "0.60.0"
+      }
+     ],
+     "state": "fixed",
+     "versions": [
+      "0.60.0"
+     ]
+    },
+    "id": "GO-2026-6612",
+    "namespace": "govulndb:language:go",
+    "risk": 0.7764900000000001,
+    "severity": "Critical",
+    "urls": [
+     "https://go.dev/cl/847310",
+     "https://go.dev/issue/81743",
+     "https://groups.google.com/g/golang-announce/c/U2fTuyDJznI",
+     "https://groups.google.com/g/golang-announce/c/ZPwCyRUuGBs"
+    ]
+   }
+  },
+  {
+   "artifact": {
+    "cpes": [
+     "cpe:2.3:a:golang:networking:v0.58.0:*:*:*:*:go:*:*",
+     "cpe:2.3:a:golang:net:v0.58.0:*:*:*:*:go:*:*"
+    ],
+    "id": "15505fa27154b17e",
+    "language": "go",
+    "licenses": [],
+    "locations": [
+     {
+      "accessPath": "/conftest",
+      "annotations": {
+       "evidence": "primary"
+      },
+      "path": "/conftest"
+     }
+    ],
+    "metadata": {
+     "architecture": "amd64",
+     "goCompiledVersion": "go1.27.1",
+     "h1Digest": "h1:ynWG7rqYi4ccpTEuPZ2QGWHktVEM9DMCj9yzDE0Q7To=",
+     "mainModule": "github.com/open-policy-agent/conftest"
+    },
+    "metadataType": "GolangBinMetadata",
+    "name": "golang.org/x/net",
+    "purl": "pkg:golang/golang.org/x/net@v0.58.0",
+    "type": "go-module",
+    "upstreams": [],
+    "version": "v0.58.0"
+   },
+   "matchDetails": [
+    {
+     "fix": {
+      "suggestedVersion": "0.60.0"
+     },
+     "found": {
+      "matchedSymbols": [
+       "golang.org/x/net/http2.ClientConn.Close",
+       "golang.org/x/net/http2.ClientConn.Ping",
+       "golang.org/x/net/http2.ClientConn.RoundTrip",
+       "golang.org/x/net/http2.ClientConn.Shutdown",
+       "golang.org/x/net/http2.ConfigureTransports",
+       "golang.org/x/net/http2.ConnectionError.Error",
+       "golang.org/x/net/http2.ErrCode.String",
+       "golang.org/x/net/http2.FrameHeader.String",
+       "golang.org/x/net/http2.FrameType.String",
+       "golang.org/x/net/http2.Framer.ReadFrame",
+       "golang.org/x/net/http2.Framer.ReadFrameForHeader",
+       "golang.org/x/net/http2.Framer.ReadFrameHeader",
+       "golang.org/x/net/http2.Framer.WriteContinuation",
+       "golang.org/x/net/http2.Framer.WriteData",
+       "golang.org/x/net/http2.Framer.WriteDataPadded",
+       "golang.org/x/net/http2.Framer.WriteGoAway",
+       "golang.org/x/net/http2.Framer.WriteHeaders",
+       "golang.org/x/net/http2.Framer.WritePing",
+       "golang.org/x/net/http2.Framer.WritePriority",
+       "golang.org/x/net/http2.Framer.WritePriorityUpdate",
+       "golang.org/x/net/http2.Framer.WritePushPromise",
+       "golang.org/x/net/http2.Framer.WriteRSTStream",
+       "golang.org/x/net/http2.Framer.WriteRawFrame",
+       "golang.org/x/net/http2.Framer.WriteSettings",
+       "golang.org/x/net/http2.Framer.WriteSettingsAck",
+       "golang.org/x/net/http2.Framer.WriteWindowUpdate",
+       "golang.org/x/net/http2.Setting.String",
+       "golang.org/x/net/http2.SettingID.String",
+       "golang.org/x/net/http2.SettingsFrame.ForeachSetting",
+       "golang.org/x/net/http2.StreamError.Error",
+       "golang.org/x/net/http2.Transport.CloseIdleConnections",
+       "golang.org/x/net/http2.Transport.NewClientConn",
+       "golang.org/x/net/http2.Transport.RoundTrip",
+       "golang.org/x/net/http2.Transport.RoundTripOpt",
+       "golang.org/x/net/http2.connError.Error",
+       "golang.org/x/net/http2.duplicatePseudoHeaderError.Error",
+       "golang.org/x/net/http2.headerFieldNameError.Error",
+       "golang.org/x/net/http2.headerFieldValueError.Error",
+       "golang.org/x/net/http2.pseudoHeaderError.Error"
+      ],
+      "versionConstraint": "<0.60.0 (go)",
+      "vulnerabilityID": "GO-2026-6612"
+     },
+     "matcher": "go-module-matcher",
+     "searchedBy": {
+      "language": "go",
+      "namespace": "govulndb:language:go",
+      "package": {
+       "name": "golang.org/x/net",
+       "version": "v0.58.0"
+      }
+     },
+     "type": "exact-direct-match"
+    }
+   ],
+   "relatedVulnerabilities": [
+    {
+     "cvss": [
+      {
+       "metrics": {
+        "baseScore": 9.1,
+        "exploitabilityScore": 3.9,
+        "impactScore": 5.2
+       },
+       "source": "134c704f-9b21-4f2e-91b3-4a467353bcc0",
+       "type": "Secondary",
+       "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:H/A:H",
+       "vendorMetadata": {},
+       "version": "3.1"
+      }
+     ],
+     "cwes": [
+      {
+       "cve": "CVE-2026-78663",
+       "cwe": "CWE-675",
+       "source": "134c704f-9b21-4f2e-91b3-4a467353bcc0",
+       "type": "Secondary"
+      }
+     ],
+     "dataSource": "https://nvd.nist.gov/vuln/detail/CVE-2026-78663",
+     "description": "The HTTP/2 server can refund connection-level flow control twice for the same data: Once when a client resets a stream (refunding data for any sent-but-unread portion of the stream), and again when a request handler reads the buffered data. A malicious client can exploit this to bypass the configured connection-level flow control limit (MaxReceiveBufferPerConnection). Total buffered data is still limited by the concurrent stream limit and stream-level flow control.",
+     "epss": [
+      {
+       "cve": "CVE-2026-78663",
+       "date": "2026-11-11",
+       "epss": 0.00858,
+       "percentile": 0.58883
+      }
+     ],
+     "id": "CVE-2026-78663",
+     "namespace": "nvd:cpe",
+     "severity": "Critical",
+     "urls": [
+      "https://go.dev/cl/847187",
+      "https://go.dev/cl/847310",
+      "https://go.dev/issue/81743",
+      "https://groups.google.com/g/golang-announce/c/U2fTuyDJznI",
+      "https://groups.google.com/g/golang-announce/c/ZPwCyRUuGBs",
+      "https://pkg.go.dev/vuln/GO-2026-6612"
+     ]
+    }
+   ],
+   "vulnerability": {
+    "advisories": [],
+    "cvss": [
+     {
+      "metrics": {
+       "baseScore": 9.1,
+       "exploitabilityScore": 3.9,
+       "impactScore": 5.2
+      },
+      "source": "134c704f-9b21-4f2e-91b3-4a467353bcc0",
+      "type": "Secondary",
+      "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:H/A:H",
+      "vendorMetadata": {},
+      "version": "3.1"
+     }
+    ],
+    "cwes": [
+     {
+      "cve": "CVE-2026-78663",
+      "cwe": "CWE-675",
+      "source": "134c704f-9b21-4f2e-91b3-4a467353bcc0",
+      "type": "Secondary"
+     }
+    ],
+    "dataSource": "https://go.dev/cl/847187",
+    "description": "The HTTP/2 server can refund connection-level flow control twice for the same data: Once when a client resets a stream (refunding data for any sent-but-unread portion of the stream), and again when a request handler reads the buffered data. A malicious client can exploit this to bypass the configured connection-level flow control limit (MaxReceiveBufferPerConnection). Total buffered data is still limited by the concurrent stream limit and stream-level flow control.",
+    "epss": [
+     {
+      "cve": "CVE-2026-78663",
+      "date": "2026-11-11",
+      "epss": 0.00858,
+      "percentile": 0.58883
+     }
+    ],
+    "fix": {
+     "available": [
+      {
+       "date": "2026-10-08",
+       "kind": "release",
+       "version": "0.60.0"
+      }
+     ],
+     "state": "fixed",
+     "versions": [
+      "0.60.0"
+     ]
+    },
+    "id": "GO-2026-6612",
+    "namespace": "govulndb:language:go",
+    "risk": 0.7764900000000001,
+    "severity": "Critical",
+    "urls": [
+     "https://go.dev/cl/847310",
+     "https://go.dev/issue/81743",
+     "https://groups.google.com/g/golang-announce/c/U2fTuyDJznI",
+     "https://groups.google.com/g/golang-announce/c/ZPwCyRUuGBs"
+    ]
+   }
+  },
+  {
+   "artifact": {
+    "cpes": [
+     "cpe:2.3:a:golang:go:1.27.1:-:*:*:*:*:*:*"
+    ],
+    "id": "fc48e47eda2dda35",
+    "language": "go",
+    "licenses": [
+     "BSD-3-Clause"
+    ],
+    "locations": [
+     {
+      "accessPath": "/conftest",
+      "annotations": {
+       "evidence": "primary"
+      },
+      "path": "/conftest"
+     }
+    ],
+    "metadata": {
+     "architecture": "",
+     "goCompiledVersion": "go1.27.1"
+    },
+    "metadataType": "GolangBinMetadata",
+    "name": "stdlib",
+    "purl": "pkg:golang/stdlib@1.27.1",
+    "type": "go-module",
+    "upstreams": [],
+    "version": "go1.27.1"
+   },
+   "matchDetails": [
+    {
+     "fix": {
+      "suggestedVersion": "1.27.2"
+     },
+     "found": {
+      "matchedSymbols": [
+       "net/http/internal/http2.Server.ServeConn",
+       "net/http/internal/http2.requestBody.Close",
+       "net/http/internal/http2.requestBody.Read",
+       "net/http/internal/http2.serverConn.closeStream",
+       "net/http/internal/http2.serverConn.handlerDone",
+       "net/http/internal/http2.serverConn.newWriterAndRequest",
+       "net/http/internal/http2.serverConn.newWriterAndRequestNoBody",
+       "net/http/internal/http2.serverConn.noteBodyRead",
+       "net/http/internal/http2.serverConn.processHeaders",
+       "net/http/internal/http2.serverConn.runHandler",
+       "net/http/internal/http2.serverConn.scheduleHandler"
+      ],
+      "versionConstraint": ">=1.27.0-0,<1.27.2 (go)",
+      "vulnerabilityID": "GO-2026-6612"
+     },
+     "matcher": "go-module-matcher",
+     "searchedBy": {
+      "language": "go",
+      "namespace": "govulndb:language:go",
+      "package": {
+       "name": "stdlib",
+       "version": "go1.27.1"
+      }
+     },
+     "type": "exact-direct-match"
+    }
+   ],
+   "relatedVulnerabilities": [
+    {
+     "cvss": [
+      {
+       "metrics": {
+        "baseScore": 9.1,
+        "exploitabilityScore": 3.9,
+        "impactScore": 5.2
+       },
+       "source": "134c704f-9b21-4f2e-91b3-4a467353bcc0",
+       "type": "Secondary",
+       "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:H/A:H",
+       "vendorMetadata": {},
+       "version": "3.1"
+      }
+     ],
+     "cwes": [
+      {
+       "cve": "CVE-2026-78663",
+       "cwe": "CWE-675",
+       "source": "134c704f-9b21-4f2e-91b3-4a467353bcc0",
+       "type": "Secondary"
+      }
+     ],
+     "dataSource": "https://nvd.nist.gov/vuln/detail/CVE-2026-78663",
+     "description": "The HTTP/2 server can refund connection-level flow control twice for the same data: Once when a client resets a stream (refunding data for any sent-but-unread portion of the stream), and again when a request handler reads the buffered data. A malicious client can exploit this to bypass the configured connection-level flow control limit (MaxReceiveBufferPerConnection). Total buffered data is still limited by the concurrent stream limit and stream-level flow control.",
+     "epss": [
+      {
+       "cve": "CVE-2026-78663",
+       "date": "2026-11-11",
+       "epss": 0.00858,
+       "percentile": 0.58883
+      }
+     ],
+     "id": "CVE-2026-78663",
+     "namespace": "nvd:cpe",
+     "severity": "Critical",
+     "urls": [
+      "https://go.dev/cl/847187",
+      "https://go.dev/cl/847310",
+      "https://go.dev/issue/81743",
+      "https://groups.google.com/g/golang-announce/c/U2fTuyDJznI",
+      "https://groups.google.com/g/golang-announce/c/ZPwCyRUuGBs",
+      "https://pkg.go.dev/vuln/GO-2026-6612"
+     ]
+    }
+   ],
+   "vulnerability": {
+    "advisories": [],
+    "cvss": [
+     {
+      "metrics": {
+       "baseScore": 9.1,
+       "exploitabilityScore": 3.9,
+       "impactScore": 5.2
+      },
+      "source": "134c704f-9b21-4f2e-91b3-4a467353bcc0",
+      "type": "Secondary",
+      "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:H/A:H",
+      "vendorMetadata": {},
+      "version": "3.1"
+     }
+    ],
+    "cwes": [
+     {
+      "cve": "CVE-2026-78663",
+      "cwe": "CWE-675",
+      "source": "134c704f-9b21-4f2e-91b3-4a467353bcc0",
+      "type": "Secondary"
+     }
+    ],
+    "dataSource": "https://go.dev/cl/847187",
+    "description": "The HTTP/2 server can refund connection-level flow control twice for the same data: Once when a client resets a stream (refunding data for any sent-but-unread portion of the stream), and again when a request handler reads the buffered data. A malicious client can exploit this to bypass the configured connection-level flow control limit (MaxReceiveBufferPerConnection). Total buffered data is still limited by the concurrent stream limit and stream-level flow control.",
+    "epss": [
+     {
+      "cve": "CVE-2026-78663",
+      "date": "2026-11-11",
+      "epss": 0.00858,
+      "percentile": 0.58883
+     }
+    ],
+    "fix": {
+     "available": [
+      {
+       "date": "2026-10-08",
+       "kind": "release",
+       "version": "1.27.2"
+      }
+     ],
+     "state": "fixed",
+     "versions": [
+      "1.27.2"
+     ]
+    },
+    "id": "GO-2026-6612",
+    "namespace": "govulndb:language:go",
+    "risk": 0.7764900000000001,
+    "severity": "Critical",
+    "urls": [
+     "https://go.dev/cl/847310",
+     "https://go.dev/issue/81743",
+     "https://groups.google.com/g/golang-announce/c/U2fTuyDJznI",
+     "https://groups.google.com/g/golang-announce/c/ZPwCyRUuGBs"
+    ]
+   }
+  },
+  {
+   "artifact": {
+    "cpes": [
+     "cpe:2.3:a:golang:networking:v0.57.0:*:*:*:*:go:*:*",
+     "cpe:2.3:a:golang:net:v0.57.0:*:*:*:*:go:*:*"
+    ],
+    "id": "c4e0f81f624668ad",
+    "language": "go",
+    "licenses": [],
+    "locations": [
+     {
+      "accessPath": "/tofu",
+      "annotations": {
+       "evidence": "primary"
+      },
+      "path": "/tofu"
+     }
+    ],
+    "metadata": {
+     "architecture": "amd64",
+     "goCompiledVersion": "go1.27.3",
+     "h1Digest": "h1:K5+3DljvIuDG9/Jv9rvyMywYNFCQ9RSUY6OOTTkT+tE=",
+     "mainModule": "github.com/opentofu/opentofu"
+    },
+    "metadataType": "GolangBinMetadata",
+    "name": "golang.org/x/net",
+    "purl": "pkg:golang/golang.org/x/net@v0.57.0",
+    "type": "go-module",
+    "upstreams": [],
+    "version": "v0.57.0"
+   },
+   "matchDetails": [
+    {
+     "fix": {
+      "suggestedVersion": "0.60.0"
+     },
+     "found": {
+      "matchedSymbols": [
+       "golang.org/x/net/http2.ClientConn.Close",
+       "golang.org/x/net/http2.ClientConn.Ping",
+       "golang.org/x/net/http2.ClientConn.RoundTrip",
+       "golang.org/x/net/http2.ClientConn.Shutdown",
+       "golang.org/x/net/http2.ConfigureTransport",
+       "golang.org/x/net/http2.ConfigureTransports",
+       "golang.org/x/net/http2.ConnectionError.Error",
+       "golang.org/x/net/http2.ErrCode.String",
+       "golang.org/x/net/http2.FrameHeader.String",
+       "golang.org/x/net/http2.FrameType.String",
+       "golang.org/x/net/http2.Framer.ReadFrame",
+       "golang.org/x/net/http2.Framer.ReadFrameForHeader",
+       "golang.org/x/net/http2.Framer.ReadFrameHeader",
+       "golang.org/x/net/http2.Framer.WriteContinuation",
+       "golang.org/x/net/http2.Framer.WriteData",
+       "golang.org/x/net/http2.Framer.WriteDataPadded",
+       "golang.org/x/net/http2.Framer.WriteGoAway",
+       "golang.org/x/net/http2.Framer.WriteHeaders",
+       "golang.org/x/net/http2.Framer.WritePing",
+       "golang.org/x/net/http2.Framer.WritePriority",
+       "golang.org/x/net/http2.Framer.WritePriorityUpdate",
+       "golang.org/x/net/http2.Framer.WritePushPromise",
+       "golang.org/x/net/http2.Framer.WriteRSTStream",
+       "golang.org/x/net/http2.Framer.WriteRawFrame",
+       "golang.org/x/net/http2.Framer.WriteSettings",
+       "golang.org/x/net/http2.Framer.WriteSettingsAck",
+       "golang.org/x/net/http2.Framer.WriteWindowUpdate",
+       "golang.org/x/net/http2.Framer.readMetaFrame",
+       "golang.org/x/net/http2.Setting.String",
+       "golang.org/x/net/http2.SettingID.String",
+       "golang.org/x/net/http2.SettingsFrame.ForeachSetting",
+       "golang.org/x/net/http2.StreamError.Error",
+       "golang.org/x/net/http2.Transport.CloseIdleConnections",
+       "golang.org/x/net/http2.Transport.NewClientConn",
+       "golang.org/x/net/http2.Transport.RoundTrip",
+       "golang.org/x/net/http2.Transport.RoundTripOpt",
+       "golang.org/x/net/http2.connError.Error",
+       "golang.org/x/net/http2.duplicatePseudoHeaderError.Error",
+       "golang.org/x/net/http2.headerFieldNameError.Error",
+       "golang.org/x/net/http2.headerFieldValueError.Error",
+       "golang.org/x/net/http2.pseudoHeaderError.Error"
+      ],
+      "versionConstraint": "<0.60.0 (go)",
+      "vulnerabilityID": "GO-2026-6603"
+     },
+     "matcher": "go-module-matcher",
+     "searchedBy": {
+      "language": "go",
+      "namespace": "govulndb:language:go",
+      "package": {
+       "name": "golang.org/x/net",
+       "version": "v0.57.0"
+      }
+     },
+     "type": "exact-direct-match"
+    }
+   ],
+   "relatedVulnerabilities": [
+    {
+     "cvss": [
+      {
+       "metrics": {
+        "baseScore": 7.5,
+        "exploitabilityScore": 3.9,
+        "impactScore": 3.6
+       },
+       "source": "134c704f-9b21-4f2e-91b3-4a467353bcc0",
+       "type": "Secondary",
+       "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+       "vendorMetadata": {},
+       "version": "3.1"
+      }
+     ],
+     "cwes": [
+      {
+       "cve": "CVE-2026-78659",
+       "cwe": "CWE-405",
+       "source": "134c704f-9b21-4f2e-91b3-4a467353bcc0",
+       "type": "Secondary"
+      }
+     ],
+     "dataSource": "https://nvd.nist.gov/vuln/detail/CVE-2026-78659",
+     "description": "When \"Trailer\" headers are sent by a client, the HTTP server internally uses the header values to populate the Request.Trailer map passed to the server handler. Because Request.Trailer is a map, each entry incurs memory overhead. For HTTP/2 servers, a malicious client can exploit this by sending a \"Trailer\" header that declares a large number of fields, causing the server to allocate a disproportionate amount of memory while bypassing Server.MaxHeaderValueCount and Server.MaxHeaderBytes limits. This exploit is not applicable for HTTP/1 servers, which do not support multiplexing a large number of requests over one TCP connection, and whose Server.MaxHeaderBytes are calculated differently.",
+     "epss": [
+      {
+       "cve": "CVE-2026-78659",
+       "date": "2026-11-11",
+       "epss": 0.00866,
+       "percentile": 0.59115
+      }
+     ],
+     "id": "CVE-2026-78659",
+     "namespace": "nvd:cpe",
+     "severity": "High",
+     "urls": [
+      "https://go.dev/cl/847185",
+      "https://go.dev/cl/847314",
+      "https://go.dev/issue/81857",
+      "https://groups.google.com/g/golang-announce/c/U2fTuyDJznI",
+      "https://groups.google.com/g/golang-announce/c/ZPwCyRUuGBs",
+      "https://pkg.go.dev/vuln/GO-2026-6603"
+     ]
+    }
+   ],
+   "vulnerability": {
+    "advisories": [],
+    "cvss": [
+     {
+      "metrics": {
+       "baseScore": 7.5,
+       "exploitabilityScore": 3.9,
+       "impactScore": 3.6
+      },
+      "source": "134c704f-9b21-4f2e-91b3-4a467353bcc0",
+      "type": "Secondary",
+      "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "vendorMetadata": {},
+      "version": "3.1"
+     }
+    ],
+    "cwes": [
+     {
+      "cve": "CVE-2026-78659",
+      "cwe": "CWE-405",
+      "source": "134c704f-9b21-4f2e-91b3-4a467353bcc0",
+      "type": "Secondary"
+     }
+    ],
+    "dataSource": "https://go.dev/cl/847185",
+    "description": "When \"Trailer\" headers are sent by a client, the HTTP server internally uses the header values to populate the Request.Trailer map passed to the server handler. Because Request.Trailer is a map, each entry incurs memory overhead. For HTTP/2 servers, a malicious client can exploit this by sending a \"Trailer\" header that declares a large number of fields, causing the server to allocate a disproportionate amount of memory while bypassing Server.MaxHeaderValueCount and Server.MaxHeaderBytes limits. This exploit is not applicable for HTTP/1 servers, which do not support multiplexing a large number of requests over one TCP connection, and whose Server.MaxHeaderBytes are calculated differently.",
+    "epss": [
+     {
+      "cve": "CVE-2026-78659",
+      "date": "2026-11-11",
+      "epss": 0.00866,
+      "percentile": 0.59115
+     }
+    ],
+    "fix": {
+     "available": [
+      {
+       "date": "2026-10-08",
+       "kind": "release",
+       "version": "0.60.0"
+      }
+     ],
+     "state": "fixed",
+     "versions": [
+      "0.60.0"
+     ]
+    },
+    "id": "GO-2026-6603",
+    "namespace": "govulndb:language:go",
+    "risk": 0.6494999999999999,
+    "severity": "High",
+    "urls": [
+     "https://go.dev/cl/847314",
+     "https://go.dev/issue/81857",
+     "https://groups.google.com/g/golang-announce/c/U2fTuyDJznI",
+     "https://groups.google.com/g/golang-announce/c/ZPwCyRUuGBs"
+    ]
+   }
+  },
+  {
+   "artifact": {
+    "cpes": [
+     "cpe:2.3:a:golang:networking:v0.58.0:*:*:*:*:go:*:*",
+     "cpe:2.3:a:golang:net:v0.58.0:*:*:*:*:go:*:*"
+    ],
+    "id": "15505fa27154b17e",
+    "language": "go",
+    "licenses": [],
+    "locations": [
+     {
+      "accessPath": "/conftest",
+      "annotations": {
+       "evidence": "primary"
+      },
+      "path": "/conftest"
+     }
+    ],
+    "metadata": {
+     "architecture": "amd64",
+     "goCompiledVersion": "go1.27.1",
+     "h1Digest": "h1:ynWG7rqYi4ccpTEuPZ2QGWHktVEM9DMCj9yzDE0Q7To=",
+     "mainModule": "github.com/open-policy-agent/conftest"
+    },
+    "metadataType": "GolangBinMetadata",
+    "name": "golang.org/x/net",
+    "purl": "pkg:golang/golang.org/x/net@v0.58.0",
+    "type": "go-module",
+    "upstreams": [],
+    "version": "v0.58.0"
+   },
+   "matchDetails": [
+    {
+     "fix": {
+      "suggestedVersion": "0.60.0"
+     },
+     "found": {
+      "matchedSymbols": [
+       "golang.org/x/net/http2.ClientConn.Close",
+       "golang.org/x/net/http2.ClientConn.Ping",
+       "golang.org/x/net/http2.ClientConn.RoundTrip",
+       "golang.org/x/net/http2.ClientConn.Shutdown",
+       "golang.org/x/net/http2.ConfigureTransports",
+       "golang.org/x/net/http2.ConnectionError.Error",
+       "golang.org/x/net/http2.ErrCode.String",
+       "golang.org/x/net/http2.FrameHeader.String",
+       "golang.org/x/net/http2.FrameType.String",
+       "golang.org/x/net/http2.Framer.ReadFrame",
+       "golang.org/x/net/http2.Framer.ReadFrameForHeader",
+       "golang.org/x/net/http2.Framer.ReadFrameHeader",
+       "golang.org/x/net/http2.Framer.WriteContinuation",
+       "golang.org/x/net/http2.Framer.WriteData",
+       "golang.org/x/net/http2.Framer.WriteDataPadded",
+       "golang.org/x/net/http2.Framer.WriteGoAway",
+       "golang.org/x/net/http2.Framer.WriteHeaders",
+       "golang.org/x/net/http2.Framer.WritePing",
+       "golang.org/x/net/http2.Framer.WritePriority",
+       "golang.org/x/net/http2.Framer.WritePriorityUpdate",
+       "golang.org/x/net/http2.Framer.WritePushPromise",
+       "golang.org/x/net/http2.Framer.WriteRSTStream",
+       "golang.org/x/net/http2.Framer.WriteRawFrame",
+       "golang.org/x/net/http2.Framer.WriteSettings",
+       "golang.org/x/net/http2.Framer.WriteSettingsAck",
+       "golang.org/x/net/http2.Framer.WriteWindowUpdate",
+       "golang.org/x/net/http2.Framer.readMetaFrame",
+       "golang.org/x/net/http2.Setting.String",
+       "golang.org/x/net/http2.SettingID.String",
+       "golang.org/x/net/http2.SettingsFrame.ForeachSetting",
+       "golang.org/x/net/http2.StreamError.Error",
+       "golang.org/x/net/http2.Transport.CloseIdleConnections",
+       "golang.org/x/net/http2.Transport.NewClientConn",
+       "golang.org/x/net/http2.Transport.RoundTrip",
+       "golang.org/x/net/http2.Transport.RoundTripOpt",
+       "golang.org/x/net/http2.connError.Error",
+       "golang.org/x/net/http2.duplicatePseudoHeaderError.Error",
+       "golang.org/x/net/http2.headerFieldNameError.Error",
+       "golang.org/x/net/http2.headerFieldValueError.Error",
+       "golang.org/x/net/http2.pseudoHeaderError.Error"
+      ],
+      "versionConstraint": "<0.60.0 (go)",
+      "vulnerabilityID": "GO-2026-6603"
+     },
+     "matcher": "go-module-matcher",
+     "searchedBy": {
+      "language": "go",
+      "namespace": "govulndb:language:go",
+      "package": {
+       "name": "golang.org/x/net",
+       "version": "v0.58.0"
+      }
+     },
+     "type": "exact-direct-match"
+    }
+   ],
+   "relatedVulnerabilities": [
+    {
+     "cvss": [
+      {
+       "metrics": {
+        "baseScore": 7.5,
+        "exploitabilityScore": 3.9,
+        "impactScore": 3.6
+       },
+       "source": "134c704f-9b21-4f2e-91b3-4a467353bcc0",
+       "type": "Secondary",
+       "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+       "vendorMetadata": {},
+       "version": "3.1"
+      }
+     ],
+     "cwes": [
+      {
+       "cve": "CVE-2026-78659",
+       "cwe": "CWE-405",
+       "source": "134c704f-9b21-4f2e-91b3-4a467353bcc0",
+       "type": "Secondary"
+      }
+     ],
+     "dataSource": "https://nvd.nist.gov/vuln/detail/CVE-2026-78659",
+     "description": "When \"Trailer\" headers are sent by a client, the HTTP server internally uses the header values to populate the Request.Trailer map passed to the server handler. Because Request.Trailer is a map, each entry incurs memory overhead. For HTTP/2 servers, a malicious client can exploit this by sending a \"Trailer\" header that declares a large number of fields, causing the server to allocate a disproportionate amount of memory while bypassing Server.MaxHeaderValueCount and Server.MaxHeaderBytes limits. This exploit is not applicable for HTTP/1 servers, which do not support multiplexing a large number of requests over one TCP connection, and whose Server.MaxHeaderBytes are calculated differently.",
+     "epss": [
+      {
+       "cve": "CVE-2026-78659",
+       "date": "2026-11-11",
+       "epss": 0.00866,
+       "percentile": 0.59115
+      }
+     ],
+     "id": "CVE-2026-78659",
+     "namespace": "nvd:cpe",
+     "severity": "High",
+     "urls": [
+      "https://go.dev/cl/847185",
+      "https://go.dev/cl/847314",
+      "https://go.dev/issue/81857",
+      "https://groups.google.com/g/golang-announce/c/U2fTuyDJznI",
+      "https://groups.google.com/g/golang-announce/c/ZPwCyRUuGBs",
+      "https://pkg.go.dev/vuln/GO-2026-6603"
+     ]
+    }
+   ],
+   "vulnerability": {
+    "advisories": [],
+    "cvss": [
+     {
+      "metrics": {
+       "baseScore": 7.5,
+       "exploitabilityScore": 3.9,
+       "impactScore": 3.6
+      },
+      "source": "134c704f-9b21-4f2e-91b3-4a467353bcc0",
+      "type": "Secondary",
+      "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "vendorMetadata": {},
+      "version": "3.1"
+     }
+    ],
+    "cwes": [
+     {
+      "cve": "CVE-2026-78659",
+      "cwe": "CWE-405",
+      "source": "134c704f-9b21-4f2e-91b3-4a467353bcc0",
+      "type": "Secondary"
+     }
+    ],
+    "dataSource": "https://go.dev/cl/847185",
+    "description": "When \"Trailer\" headers are sent by a client, the HTTP server internally uses the header values to populate the Request.Trailer map passed to the server handler. Because Request.Trailer is a map, each entry incurs memory overhead. For HTTP/2 servers, a malicious client can exploit this by sending a \"Trailer\" header that declares a large number of fields, causing the server to allocate a disproportionate amount of memory while bypassing Server.MaxHeaderValueCount and Server.MaxHeaderBytes limits. This exploit is not applicable for HTTP/1 servers, which do not support multiplexing a large number of requests over one TCP connection, and whose Server.MaxHeaderBytes are calculated differently.",
+    "epss": [
+     {
+      "cve": "CVE-2026-78659",
+      "date": "2026-11-11",
+      "epss": 0.00866,
+      "percentile": 0.59115
+     }
+    ],
+    "fix": {
+     "available": [
+      {
+       "date": "2026-10-08",
+       "kind": "release",
+       "version": "0.60.0"
+      }
+     ],
+     "state": "fixed",
+     "versions": [
+      "0.60.0"
+     ]
+    },
+    "id": "GO-2026-6603",
+    "namespace": "govulndb:language:go",
+    "risk": 0.6494999999999999,
+    "severity": "High",
+    "urls": [
+     "https://go.dev/cl/847314",
+     "https://go.dev/issue/81857",
+     "https://groups.google.com/g/golang-announce/c/U2fTuyDJznI",
+     "https://groups.google.com/g/golang-announce/c/ZPwCyRUuGBs"
+    ]
+   }
+  },
+  {
+   "artifact": {
+    "cpes": [
+     "cpe:2.3:a:google:grpc:v1.83.1:*:*:*:*:*:*:*"
+    ],
+    "id": "2a02b1ca36405c9f",
+    "language": "go",
+    "licenses": [],
+    "locations": [
+     {
+      "accessPath": "/tofu",
+      "annotations": {
+       "evidence": "primary"
+      },
+      "path": "/tofu"
+     }
+    ],
+    "metadata": {
+     "architecture": "amd64",
+     "goCompiledVersion": "go1.27.3",
+     "h1Digest": "h1:HIO0+BEtBP6soyqvqC8sNUjZ7bTs+0hFQuFF+RAy++Y=",
+     "mainModule": "github.com/opentofu/opentofu"
+    },
+    "metadataType": "GolangBinMetadata",
+    "name": "google.golang.org/grpc",
+    "purl": "pkg:golang/google.golang.org/grpc@v1.83.1",
+    "type": "go-module",
+    "upstreams": [],
+    "version": "v1.83.1"
+   },
+   "matchDetails": [
+    {
+     "fix": {
+      "suggestedVersion": "1.83.2"
+     },
+     "found": {
+      "matchedSymbols": [
+       "google.golang.org/grpc/internal/transport.http2Server.HandleStreams",
+       "google.golang.org/grpc/internal/transport.http2Server.operateHeaders"
+      ],
+      "versionConstraint": ">=1.83.0,<1.83.2 (go)",
+      "vulnerabilityID": "GHSA-2v4p-qf9q-27wj"
+     },
+     "matcher": "go-module-matcher",
+     "searchedBy": {
+      "language": "go",
+      "namespace": "github:language:go",
+      "package": {
+       "name": "google.golang.org/grpc",
+       "version": "v1.83.1"
+      }
+     },
+     "type": "exact-direct-match"
+    }
+   ],
+   "relatedVulnerabilities": [
+    {
+     "cvss": [
+      {
+       "metrics": {
+        "baseScore": 8.7
+       },
+       "source": "security-advisories@github.com",
+       "type": "Secondary",
+       "vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N/E:X/CR:X/IR:X/AR:X/MAV:X/MAC:X/MAT:X/MPR:X/MUI:X/MVC:X/MVI:X/MVA:X/MSC:X/MSI:X/MSA:X/S:X/AU:X/R:X/V:X/RE:X/U:X",
+       "vendorMetadata": {},
+       "version": "4.0"
+      }
+     ],
+     "cwes": [
+      {
+       "cve": "CVE-2026-84445",
+       "cwe": "CWE-129",
+       "source": "security-advisories@github.com",
+       "type": "Primary"
+      },
+      {
+       "cve": "CVE-2026-84445",
+       "cwe": "CWE-248",
+       "source": "security-advisories@github.com",
+       "type": "Primary"
+      }
+     ],
+     "dataSource": "https://nvd.nist.gov/vuln/detail/CVE-2026-84445",
+     "description": "gRPC-Go is the Go language implementation of gRPC. Prior to 1.82.2 and 1.83.2, servers created with xds.NewGRPCServer() allow internal/transport/http2_server.go to accept an RPC containing neither the :authority header nor the Host header, while RouteAndProcess in internal/xds/server/routing.go assumes that an authority value exists and indexes the empty slice. A remote client that can complete transport connection establishment can trigger an index-out-of-bounds panic that is not recovered by the per-RPC goroutine and terminates the entire server process. In insecure or ordinary TLS deployments the request can be unauthenticated, while strict mTLS or ALTS deployments require valid transport credentials before the malformed RPC can reach the interceptor. This issue is fixed in versions 1.82.2 and 1.83.2.",
+     "epss": [
+      {
+       "cve": "CVE-2026-84445",
+       "date": "2026-11-11",
+       "epss": 0.00641,
+       "percentile": 0.51177
+      }
+     ],
+     "id": "CVE-2026-84445",
+     "namespace": "nvd:cpe",
+     "severity": "High",
+     "urls": [
+      "https://github.com/grpc/grpc-go/commit/3822494d8ea03b992c089fd2a195f041762fffb7",
+      "https://github.com/grpc/grpc-go/commit/8668b69c167df908b6b3666dcbf40992b9e932a4",
+      "https://github.com/grpc/grpc-go/commit/93e31b48545e2a8aaeb6e06b47fb249f94e6297f",
+      "https://github.com/grpc/grpc-go/issues/9354",
+      "https://github.com/grpc/grpc-go/pull/9365",
+      "https://github.com/grpc/grpc-go/pull/9366",
+      "https://github.com/grpc/grpc-go/pull/9367",
+      "https://github.com/grpc/grpc-go/releases/tag/v1.82.2",
+      "https://github.com/grpc/grpc-go/releases/tag/v1.83.2",
+      "https://github.com/grpc/grpc-go/security/advisories/GHSA-2v4p-qf9q-27wj"
+     ]
+    }
+   ],
+   "vulnerability": {
+    "advisories": [],
+    "cvss": [
+     {
+      "metrics": {
+       "baseScore": 8.7
+      },
+      "type": "Secondary",
+      "vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N/E:X/CR:X/IR:X/AR:X/MAV:X/MAC:X/MAT:X/MPR:X/MUI:X/MVC:X/MVI:X/MVA:X/MSC:X/MSI:X/MSA:X/S:X/AU:X/R:X/V:X/RE:X/U:X",
+      "vendorMetadata": {},
+      "version": "4.0"
+     }
+    ],
+    "cwes": [
+     {
+      "cve": "CVE-2026-84445",
+      "cwe": "CWE-129",
+      "source": "security-advisories@github.com",
+      "type": "Primary"
+     },
+     {
+      "cve": "CVE-2026-84445",
+      "cwe": "CWE-248",
+      "source": "security-advisories@github.com",
+      "type": "Primary"
+     }
+    ],
+    "dataSource": "https://github.com/advisories/GHSA-2v4p-qf9q-27wj",
+    "description": "gRPC-Go xDS servers: Denial of Service (DoS) via crash due to missing `:authority` and `Host` headers",
+    "epss": [
+     {
+      "cve": "CVE-2026-84445",
+      "date": "2026-11-11",
+      "epss": 0.00641,
+      "percentile": 0.51177
+     }
+    ],
+    "fix": {
+     "available": [
+      {
+       "date": "2026-09-09",
+       "kind": "first-observed",
+       "version": "1.83.2"
+      }
+     ],
+     "state": "fixed",
+     "versions": [
+      "1.83.2"
+     ]
+    },
+    "id": "GHSA-2v4p-qf9q-27wj",
+    "namespace": "github:language:go",
+    "risk": 0.51921,
+    "severity": "High",
+    "urls": [
+     "https://github.com/grpc/grpc-go/security/advisories/GHSA-2v4p-qf9q-27wj",
+     "https://github.com/grpc/grpc-go/issues/9354",
+     "https://github.com/grpc/grpc-go/pull/9365",
+     "https://github.com/grpc/grpc-go/pull/9366",
+     "https://github.com/grpc/grpc-go/pull/9367",
+     "https://github.com/grpc/grpc-go/commit/3822494d8ea03b992c089fd2a195f041762fffb7",
+     "https://github.com/grpc/grpc-go/commit/8668b69c167df908b6b3666dcbf40992b9e932a4",
+     "https://github.com/grpc/grpc-go/commit/93e31b48545e2a8aaeb6e06b47fb249f94e6297f",
+     "https://github.com/grpc/grpc-go/releases/tag/v1.82.2",
+     "https://github.com/grpc/grpc-go/releases/tag/v1.83.2",
+     "https://nvd.nist.gov/vuln/detail/CVE-2026-84445"
+    ]
+   }
+  },
+  {
+   "artifact": {
+    "cpes": [
+     "cpe:2.3:a:go-jose:go-jose\\/v4:v4.1.4:*:*:*:*:*:*:*",
+     "cpe:2.3:a:go-jose:go_jose\\/v4:v4.1.4:*:*:*:*:*:*:*",
+     "cpe:2.3:a:go_jose:go-jose\\/v4:v4.1.4:*:*:*:*:*:*:*",
+     "cpe:2.3:a:go_jose:go_jose\\/v4:v4.1.4:*:*:*:*:*:*:*",
+     "cpe:2.3:a:go:go-jose\\/v4:v4.1.4:*:*:*:*:*:*:*",
+     "cpe:2.3:a:go:go_jose\\/v4:v4.1.4:*:*:*:*:*:*:*"
+    ],
+    "id": "cb8f0a900b4c1a2b",
+    "language": "go",
+    "licenses": [],
+    "locations": [
+     {
+      "accessPath": "/tofu",
+      "annotations": {
+       "evidence": "primary"
+      },
+      "path": "/tofu"
+     }
+    ],
+    "metadata": {
+     "architecture": "amd64",
+     "goCompiledVersion": "go1.27.3",
+     "h1Digest": "h1:moDMcTHmvE6Groj34emNPLs/qtYXRVcd6S7NHbHz3kA=",
+     "mainModule": "github.com/opentofu/opentofu"
+    },
+    "metadataType": "GolangBinMetadata",
+    "name": "github.com/go-jose/go-jose/v4",
+    "purl": "pkg:golang/github.com/go-jose/go-jose/v4@v4.1.4",
+    "type": "go-module",
+    "upstreams": [],
+    "version": "v4.1.4"
+   },
+   "matchDetails": [
+    {
+     "fix": {
+      "suggestedVersion": "4.1.6"
+     },
+     "found": {
+      "versionConstraint": "<=4.1.5 (go)",
+      "vulnerabilityID": "GHSA-mgcc-cww5-fp2q"
+     },
+     "matcher": "go-module-matcher",
+     "searchedBy": {
+      "language": "go",
+      "namespace": "github:language:go",
+      "package": {
+       "name": "github.com/go-jose/go-jose/v4",
+       "version": "v4.1.4"
+      }
+     },
+     "type": "exact-direct-match"
+    }
+   ],
+   "relatedVulnerabilities": [
+    {
+     "cvss": [
+      {
+       "metrics": {
+        "baseScore": 7.5,
+        "exploitabilityScore": 3.9,
+        "impactScore": 3.6
+       },
+       "source": "security-advisories@github.com",
+       "type": "Secondary",
+       "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+       "vendorMetadata": {},
+       "version": "3.1"
+      }
+     ],
+     "cwes": [
+      {
+       "cve": "CVE-2026-116587",
+       "cwe": "CWE-407",
+       "source": "security-advisories@github.com",
+       "type": "Secondary"
+      },
+      {
+       "cve": "CVE-2026-116587",
+       "cwe": "CWE-770",
+       "source": "security-advisories@github.com",
+       "type": "Secondary"
+      }
+     ],
+     "dataSource": "https://nvd.nist.gov/vuln/detail/CVE-2026-116587",
+     "description": "Go JOSE provides an implementation of the Javascript Object Signing and Encryption set of standards in Go, including support for JSON Web Encryption (JWE), JSON Web Signature (JWS), and JSON Web Token (JWT) standards. Prior to 4.1.6, go-jose parses attacker-controlled RSA modulus and prime values from JWKs without enforcing size and consistency bounds before passing them to crypto/rsa.PrivateKey.Validate. On Go 1.24 and later, crafted large or degenerate RSA parameters can make that validation consume cubic CPU time, allowing remote denial of service in applications that parse JWKs from untrusted sources. This issue is fixed in version 4.1.6.",
+     "epss": [
+      {
+       "cve": "CVE-2026-116587",
+       "date": "2026-11-11",
+       "epss": 0.00489,
+       "percentile": 0.42567
+      }
+     ],
+     "id": "CVE-2026-116587",
+     "namespace": "nvd:cpe",
+     "severity": "High",
+     "urls": [
+      "https://github.com/go-jose/go-jose/commit/a0111f82742fa92bceec9ede40845e73319e6230",
+      "https://github.com/go-jose/go-jose/releases/tag/v4.1.6",
+      "https://github.com/go-jose/go-jose/security/advisories/GHSA-mgcc-cww5-fp2q"
+     ]
+    }
+   ],
+   "vulnerability": {
+    "advisories": [],
+    "cvss": [
+     {
+      "metrics": {
+       "baseScore": 7.5,
+       "exploitabilityScore": 3.9,
+       "impactScore": 3.6
+      },
+      "type": "Secondary",
+      "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "vendorMetadata": {},
+      "version": "3.1"
+     }
+    ],
+    "cwes": [
+     {
+      "cve": "CVE-2026-116587",
+      "cwe": "CWE-407",
+      "source": "security-advisories@github.com",
+      "type": "Secondary"
+     },
+     {
+      "cve": "CVE-2026-116587",
+      "cwe": "CWE-770",
+      "source": "security-advisories@github.com",
+      "type": "Secondary"
+     }
+    ],
+    "dataSource": "https://github.com/advisories/GHSA-mgcc-cww5-fp2q",
+    "description": "Go JOSE: DoS when parsing JWKs that contain RSA keys",
+    "epss": [
+     {
+      "cve": "CVE-2026-116587",
+      "date": "2026-11-11",
+      "epss": 0.00489,
+      "percentile": 0.42567
+     }
+    ],
+    "fix": {
+     "available": [
+      {
+       "date": "2026-10-28",
+       "kind": "first-observed",
+       "version": "4.1.6"
+      }
+     ],
+     "state": "fixed",
+     "versions": [
+      "4.1.6"
+     ]
+    },
+    "id": "GHSA-mgcc-cww5-fp2q",
+    "namespace": "github:language:go",
+    "risk": 0.36675,
+    "severity": "High",
+    "urls": [
+     "https://github.com/go-jose/go-jose/security/advisories/GHSA-mgcc-cww5-fp2q",
+     "https://nvd.nist.gov/vuln/detail/CVE-2026-116587",
+     "https://github.com/go-jose/go-jose/commit/a0111f82742fa92bceec9ede40845e73319e6230",
+     "https://github.com/go-jose/go-jose/releases/tag/v4.1.6"
+    ]
+   }
+  },
+  {
+   "artifact": {
+    "cpes": [
+     "cpe:2.3:a:go-jose:go-jose\\/v4:v4.1.4:*:*:*:*:*:*:*",
+     "cpe:2.3:a:go-jose:go_jose\\/v4:v4.1.4:*:*:*:*:*:*:*",
+     "cpe:2.3:a:go_jose:go-jose\\/v4:v4.1.4:*:*:*:*:*:*:*",
+     "cpe:2.3:a:go_jose:go_jose\\/v4:v4.1.4:*:*:*:*:*:*:*",
+     "cpe:2.3:a:go:go-jose\\/v4:v4.1.4:*:*:*:*:*:*:*",
+     "cpe:2.3:a:go:go_jose\\/v4:v4.1.4:*:*:*:*:*:*:*"
+    ],
+    "id": "24303f6223ecc062",
+    "language": "go",
+    "licenses": [],
+    "locations": [
+     {
+      "accessPath": "/infracost-linux-amd64",
+      "annotations": {
+       "evidence": "primary"
+      },
+      "path": "/infracost-linux-amd64"
+     }
+    ],
+    "metadata": {
+     "architecture": "amd64",
+     "goCompiledVersion": "go1.26.10",
+     "h1Digest": "h1:moDMcTHmvE6Groj34emNPLs/qtYXRVcd6S7NHbHz3kA=",
+     "mainModule": "github.com/infracost/infracost"
+    },
+    "metadataType": "GolangBinMetadata",
+    "name": "github.com/go-jose/go-jose/v4",
+    "purl": "pkg:golang/github.com/go-jose/go-jose/v4@v4.1.4",
+    "type": "go-module",
+    "upstreams": [],
+    "version": "v4.1.4"
+   },
+   "matchDetails": [
+    {
+     "fix": {
+      "suggestedVersion": "4.1.6"
+     },
+     "found": {
+      "versionConstraint": "<=4.1.5 (go)",
+      "vulnerabilityID": "GHSA-mgcc-cww5-fp2q"
+     },
+     "matcher": "go-module-matcher",
+     "searchedBy": {
+      "language": "go",
+      "namespace": "github:language:go",
+      "package": {
+       "name": "github.com/go-jose/go-jose/v4",
+       "version": "v4.1.4"
+      }
+     },
+     "type": "exact-direct-match"
+    }
+   ],
+   "relatedVulnerabilities": [
+    {
+     "cvss": [
+      {
+       "metrics": {
+        "baseScore": 7.5,
+        "exploitabilityScore": 3.9,
+        "impactScore": 3.6
+       },
+       "source": "security-advisories@github.com",
+       "type": "Secondary",
+       "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+       "vendorMetadata": {},
+       "version": "3.1"
+      }
+     ],
+     "cwes": [
+      {
+       "cve": "CVE-2026-116587",
+       "cwe": "CWE-407",
+       "source": "security-advisories@github.com",
+       "type": "Secondary"
+      },
+      {
+       "cve": "CVE-2026-116587",
+       "cwe": "CWE-770",
+       "source": "security-advisories@github.com",
+       "type": "Secondary"
+      }
+     ],
+     "dataSource": "https://nvd.nist.gov/vuln/detail/CVE-2026-116587",
+     "description": "Go JOSE provides an implementation of the Javascript Object Signing and Encryption set of standards in Go, including support for JSON Web Encryption (JWE), JSON Web Signature (JWS), and JSON Web Token (JWT) standards. Prior to 4.1.6, go-jose parses attacker-controlled RSA modulus and prime values from JWKs without enforcing size and consistency bounds before passing them to crypto/rsa.PrivateKey.Validate. On Go 1.24 and later, crafted large or degenerate RSA parameters can make that validation consume cubic CPU time, allowing remote denial of service in applications that parse JWKs from untrusted sources. This issue is fixed in version 4.1.6.",
+     "epss": [
+      {
+       "cve": "CVE-2026-116587",
+       "date": "2026-11-11",
+       "epss": 0.00489,
+       "percentile": 0.42567
+      }
+     ],
+     "id": "CVE-2026-116587",
+     "namespace": "nvd:cpe",
+     "severity": "High",
+     "urls": [
+      "https://github.com/go-jose/go-jose/commit/a0111f82742fa92bceec9ede40845e73319e6230",
+      "https://github.com/go-jose/go-jose/releases/tag/v4.1.6",
+      "https://github.com/go-jose/go-jose/security/advisories/GHSA-mgcc-cww5-fp2q"
+     ]
+    }
+   ],
+   "vulnerability": {
+    "advisories": [],
+    "cvss": [
+     {
+      "metrics": {
+       "baseScore": 7.5,
+       "exploitabilityScore": 3.9,
+       "impactScore": 3.6
+      },
+      "type": "Secondary",
+      "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "vendorMetadata": {},
+      "version": "3.1"
+     }
+    ],
+    "cwes": [
+     {
+      "cve": "CVE-2026-116587",
+      "cwe": "CWE-407",
+      "source": "security-advisories@github.com",
+      "type": "Secondary"
+     },
+     {
+      "cve": "CVE-2026-116587",
+      "cwe": "CWE-770",
+      "source": "security-advisories@github.com",
+      "type": "Secondary"
+     }
+    ],
+    "dataSource": "https://github.com/advisories/GHSA-mgcc-cww5-fp2q",
+    "description": "Go JOSE: DoS when parsing JWKs that contain RSA keys",
+    "epss": [
+     {
+      "cve": "CVE-2026-116587",
+      "date": "2026-11-11",
+      "epss": 0.00489,
+      "percentile": 0.42567
+     }
+    ],
+    "fix": {
+     "available": [
+      {
+       "date": "2026-10-28",
+       "kind": "first-observed",
+       "version": "4.1.6"
+      }
+     ],
+     "state": "fixed",
+     "versions": [
+      "4.1.6"
+     ]
+    },
+    "id": "GHSA-mgcc-cww5-fp2q",
+    "namespace": "github:language:go",
+    "risk": 0.36675,
+    "severity": "High",
+    "urls": [
+     "https://github.com/go-jose/go-jose/security/advisories/GHSA-mgcc-cww5-fp2q",
+     "https://nvd.nist.gov/vuln/detail/CVE-2026-116587",
+     "https://github.com/go-jose/go-jose/commit/a0111f82742fa92bceec9ede40845e73319e6230",
+     "https://github.com/go-jose/go-jose/releases/tag/v4.1.6"
+    ]
+   }
+  },
+  {
+   "artifact": {
+    "cpes": [
+     "cpe:2.3:a:go-jose:go-jose\\/v4:v4.1.4:*:*:*:*:*:*:*",
+     "cpe:2.3:a:go-jose:go_jose\\/v4:v4.1.4:*:*:*:*:*:*:*",
+     "cpe:2.3:a:go_jose:go-jose\\/v4:v4.1.4:*:*:*:*:*:*:*",
+     "cpe:2.3:a:go_jose:go_jose\\/v4:v4.1.4:*:*:*:*:*:*:*",
+     "cpe:2.3:a:go:go-jose\\/v4:v4.1.4:*:*:*:*:*:*:*",
+     "cpe:2.3:a:go:go_jose\\/v4:v4.1.4:*:*:*:*:*:*:*"
+    ],
+    "id": "f52edb43c201195b",
+    "language": "go",
+    "licenses": [],
+    "locations": [
+     {
+      "accessPath": "/conftest",
+      "annotations": {
+       "evidence": "primary"
+      },
+      "path": "/conftest"
+     }
+    ],
+    "metadata": {
+     "architecture": "amd64",
+     "goCompiledVersion": "go1.27.1",
+     "h1Digest": "h1:moDMcTHmvE6Groj34emNPLs/qtYXRVcd6S7NHbHz3kA=",
+     "mainModule": "github.com/open-policy-agent/conftest"
+    },
+    "metadataType": "GolangBinMetadata",
+    "name": "github.com/go-jose/go-jose/v4",
+    "purl": "pkg:golang/github.com/go-jose/go-jose/v4@v4.1.4",
+    "type": "go-module",
+    "upstreams": [],
+    "version": "v4.1.4"
+   },
+   "matchDetails": [
+    {
+     "fix": {
+      "suggestedVersion": "4.1.6"
+     },
+     "found": {
+      "versionConstraint": "<=4.1.5 (go)",
+      "vulnerabilityID": "GHSA-mgcc-cww5-fp2q"
+     },
+     "matcher": "go-module-matcher",
+     "searchedBy": {
+      "language": "go",
+      "namespace": "github:language:go",
+      "package": {
+       "name": "github.com/go-jose/go-jose/v4",
+       "version": "v4.1.4"
+      }
+     },
+     "type": "exact-direct-match"
+    }
+   ],
+   "relatedVulnerabilities": [
+    {
+     "cvss": [
+      {
+       "metrics": {
+        "baseScore": 7.5,
+        "exploitabilityScore": 3.9,
+        "impactScore": 3.6
+       },
+       "source": "security-advisories@github.com",
+       "type": "Secondary",
+       "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+       "vendorMetadata": {},
+       "version": "3.1"
+      }
+     ],
+     "cwes": [
+      {
+       "cve": "CVE-2026-116587",
+       "cwe": "CWE-407",
+       "source": "security-advisories@github.com",
+       "type": "Secondary"
+      },
+      {
+       "cve": "CVE-2026-116587",
+       "cwe": "CWE-770",
+       "source": "security-advisories@github.com",
+       "type": "Secondary"
+      }
+     ],
+     "dataSource": "https://nvd.nist.gov/vuln/detail/CVE-2026-116587",
+     "description": "Go JOSE provides an implementation of the Javascript Object Signing and Encryption set of standards in Go, including support for JSON Web Encryption (JWE), JSON Web Signature (JWS), and JSON Web Token (JWT) standards. Prior to 4.1.6, go-jose parses attacker-controlled RSA modulus and prime values from JWKs without enforcing size and consistency bounds before passing them to crypto/rsa.PrivateKey.Validate. On Go 1.24 and later, crafted large or degenerate RSA parameters can make that validation consume cubic CPU time, allowing remote denial of service in applications that parse JWKs from untrusted sources. This issue is fixed in version 4.1.6.",
+     "epss": [
+      {
+       "cve": "CVE-2026-116587",
+       "date": "2026-11-11",
+       "epss": 0.00489,
+       "percentile": 0.42567
+      }
+     ],
+     "id": "CVE-2026-116587",
+     "namespace": "nvd:cpe",
+     "severity": "High",
+     "urls": [
+      "https://github.com/go-jose/go-jose/commit/a0111f82742fa92bceec9ede40845e73319e6230",
+      "https://github.com/go-jose/go-jose/releases/tag/v4.1.6",
+      "https://github.com/go-jose/go-jose/security/advisories/GHSA-mgcc-cww5-fp2q"
+     ]
+    }
+   ],
+   "vulnerability": {
+    "advisories": [],
+    "cvss": [
+     {
+      "metrics": {
+       "baseScore": 7.5,
+       "exploitabilityScore": 3.9,
+       "impactScore": 3.6
+      },
+      "type": "Secondary",
+      "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "vendorMetadata": {},
+      "version": "3.1"
+     }
+    ],
+    "cwes": [
+     {
+      "cve": "CVE-2026-116587",
+      "cwe": "CWE-407",
+      "source": "security-advisories@github.com",
+      "type": "Secondary"
+     },
+     {
+      "cve": "CVE-2026-116587",
+      "cwe": "CWE-770",
+      "source": "security-advisories@github.com",
+      "type": "Secondary"
+     }
+    ],
+    "dataSource": "https://github.com/advisories/GHSA-mgcc-cww5-fp2q",
+    "description": "Go JOSE: DoS when parsing JWKs that contain RSA keys",
+    "epss": [
+     {
+      "cve": "CVE-2026-116587",
+      "date": "2026-11-11",
+      "epss": 0.00489,
+      "percentile": 0.42567
+     }
+    ],
+    "fix": {
+     "available": [
+      {
+       "date": "2026-10-28",
+       "kind": "first-observed",
+       "version": "4.1.6"
+      }
+     ],
+     "state": "fixed",
+     "versions": [
+      "4.1.6"
+     ]
+    },
+    "id": "GHSA-mgcc-cww5-fp2q",
+    "namespace": "github:language:go",
+    "risk": 0.36675,
+    "severity": "High",
+    "urls": [
+     "https://github.com/go-jose/go-jose/security/advisories/GHSA-mgcc-cww5-fp2q",
+     "https://nvd.nist.gov/vuln/detail/CVE-2026-116587",
+     "https://github.com/go-jose/go-jose/commit/a0111f82742fa92bceec9ede40845e73319e6230",
+     "https://github.com/go-jose/go-jose/releases/tag/v4.1.6"
+    ]
+   }
+  },
+  {
+   "artifact": {
+    "cpes": [
+     "cpe:2.3:a:klauspost:compress:v1.18.7:*:*:*:*:*:*:*"
+    ],
+    "id": "aba1cd75d64c8fa2",
+    "language": "go",
+    "licenses": [],
+    "locations": [
+     {
+      "accessPath": "/infracost-linux-amd64",
+      "annotations": {
+       "evidence": "primary"
+      },
+      "path": "/infracost-linux-amd64"
+     }
+    ],
+    "metadata": {
+     "architecture": "amd64",
+     "goCompiledVersion": "go1.26.10",
+     "h1Digest": "h1:aUyZsS4kH3QTKurYhAOwAHxllVPnOthb3vPfnF1Ehjw=",
+     "mainModule": "github.com/infracost/infracost"
+    },
+    "metadataType": "GolangBinMetadata",
+    "name": "github.com/klauspost/compress",
+    "purl": "pkg:golang/github.com/klauspost/compress@v1.18.7",
+    "type": "go-module",
+    "upstreams": [],
+    "version": "v1.18.7"
+   },
+   "matchDetails": [
+    {
+     "fix": {
+      "suggestedVersion": "1.20.2"
+     },
+     "found": {
+      "matchedSymbols": [
+       "github.com/klauspost/compress/fse.Compress",
+       "github.com/klauspost/compress/fse.Decompress",
+       "github.com/klauspost/compress/fse.Scratch.readNCount",
+       "github.com/klauspost/compress/huff0.Compress1X",
+       "github.com/klauspost/compress/huff0.Compress4X",
+       "github.com/klauspost/compress/huff0.ReadTable"
+      ],
+      "versionConstraint": "<1.20.2 (go)",
+      "vulnerabilityID": "GO-2026-6865"
+     },
+     "matcher": "go-module-matcher",
+     "searchedBy": {
+      "language": "go",
+      "namespace": "govulndb:language:go",
+      "package": {
+       "name": "github.com/klauspost/compress",
+       "version": "v1.18.7"
+      }
+     },
+     "type": "exact-direct-match"
+    }
+   ],
+   "relatedVulnerabilities": [
+    {
+     "cvss": [
+      {
+       "metrics": {
+        "baseScore": 8.7
+       },
+       "source": "security-advisories@github.com",
+       "type": "Secondary",
+       "vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N/E:X/CR:X/IR:X/AR:X/MAV:X/MAC:X/MAT:X/MPR:X/MUI:X/MVC:X/MVI:X/MVA:X/MSC:X/MSI:X/MSA:X/S:X/AU:X/R:X/V:X/RE:X/U:X",
+       "vendorMetadata": {},
+       "version": "4.0"
+      }
+     ],
+     "cwes": [
+      {
+       "cve": "CVE-2026-116591",
+       "cwe": "CWE-190",
+       "source": "security-advisories@github.com",
+       "type": "Secondary"
+      }
+     ],
+     "dataSource": "https://nvd.nist.gov/vuln/detail/CVE-2026-116591",
+     "description": "compress provides various compression algorithms. Prior to 1.20.2, the zstd DecodeAll and streaming decoder paths can panic when a crafted two-block frame reaches huff0.ReadTable with an FSE normalized count of 32768 that readNCount stores in int16 as -32768. The wrapped count allows buildDtable to retain stale fse.Scratch decode-table state from the prior block, and nextFast then derives an out-of-range state and indexes beyond the table instead of returning a decode error. Both blocks are required to preserve and then reuse the stale state, allowing untrusted zstd input to crash an application. This issue is fixed in version 1.20.2.",
+     "epss": [
+      {
+       "cve": "CVE-2026-116591",
+       "date": "2026-11-11",
+       "epss": 0.00333,
+       "percentile": 0.26805
+      }
+     ],
+     "id": "CVE-2026-116591",
+     "namespace": "nvd:cpe",
+     "severity": "High",
+     "urls": [
+      "https://github.com/klauspost/compress/commit/7f5d8528720c895a6106f201719f87eb030a565d",
+      "https://github.com/klauspost/compress/releases/tag/v1.20.2",
+      "https://github.com/klauspost/compress/security/advisories/GHSA-fpmh-frq8-7rj8"
+     ]
+    },
+    {
+     "cvss": [
+      {
+       "metrics": {
+        "baseScore": 8.7
+       },
+       "type": "Secondary",
+       "vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N",
+       "vendorMetadata": {},
+       "version": "4.0"
+      }
+     ],
+     "cwes": [
+      {
+       "cve": "CVE-2026-116591",
+       "cwe": "CWE-190",
+       "source": "security-advisories@github.com",
+       "type": "Secondary"
+      }
+     ],
+     "dataSource": "https://github.com/advisories/GHSA-fpmh-frq8-7rj8",
+     "description": "compress zstd: Panic on two-block frames",
+     "epss": [
+      {
+       "cve": "CVE-2026-116591",
+       "date": "2026-11-11",
+       "epss": 0.00333,
+       "percentile": 0.26805
+      }
+     ],
+     "id": "GHSA-fpmh-frq8-7rj8",
+     "namespace": "github:language:go",
+     "severity": "High",
+     "urls": [
+      "https://github.com/klauspost/compress/security/advisories/GHSA-fpmh-frq8-7rj8",
+      "https://nvd.nist.gov/vuln/detail/CVE-2026-116591",
+      "https://github.com/klauspost/compress/commit/7f5d8528720c895a6106f201719f87eb030a565d",
+      "https://github.com/klauspost/compress/releases/tag/v1.20.2"
+     ]
+    }
+   ],
+   "vulnerability": {
+    "advisories": [],
+    "cvss": [
+     {
+      "metrics": {
+       "baseScore": 8.7
+      },
+      "source": "security-advisories@github.com",
+      "type": "Secondary",
+      "vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N/E:X/CR:X/IR:X/AR:X/MAV:X/MAC:X/MAT:X/MPR:X/MUI:X/MVC:X/MVI:X/MVA:X/MSC:X/MSI:X/MSA:X/S:X/AU:X/R:X/V:X/RE:X/U:X",
+      "vendorMetadata": {},
+      "version": "4.0"
+     }
+    ],
+    "cwes": [
+     {
+      "cve": "CVE-2026-116591",
+      "cwe": "CWE-190",
+      "source": "security-advisories@github.com",
+      "type": "Secondary"
+     }
+    ],
+    "dataSource": "https://github.com/klauspost/compress/security/advisories/GHSA-fpmh-frq8-7rj8",
+    "description": "Panic on two-block frames in github.com/klauspost/compress",
+    "epss": [
+     {
+      "cve": "CVE-2026-116591",
+      "date": "2026-11-11",
+      "epss": 0.00333,
+      "percentile": 0.26805
+     }
+    ],
+    "fix": {
+     "available": [
+      {
+       "date": "2026-10-12",
+       "kind": "release",
+       "version": "1.20.2"
+      }
+     ],
+     "state": "fixed",
+     "versions": [
+      "1.20.2"
+     ]
+    },
+    "id": "GO-2026-6865",
+    "namespace": "govulndb:language:go",
+    "risk": 0.26972999999999997,
+    "severity": "High",
+    "urls": [
+     "https://github.com/klauspost/compress/commit/7f5d8528720c895a6106f201719f87eb030a565d",
+     "https://github.com/klauspost/compress/releases/tag/v1.20.2"
+    ]
+   }
+  },
+  {
+   "artifact": {
+    "cpes": [
+     "cpe:2.3:a:klauspost:compress:v1.19.2:*:*:*:*:*:*:*"
+    ],
+    "id": "8ad067249fa406ed",
+    "language": "go",
+    "licenses": [],
+    "locations": [
+     {
+      "accessPath": "/tofu",
+      "annotations": {
+       "evidence": "primary"
+      },
+      "path": "/tofu"
+     }
+    ],
+    "metadata": {
+     "architecture": "amd64",
+     "goCompiledVersion": "go1.27.3",
+     "h1Digest": "h1:hMRETovs/pu/dVWN7zIT1PGG8t509MwT6bO7XSi26R8=",
+     "mainModule": "github.com/opentofu/opentofu"
+    },
+    "metadataType": "GolangBinMetadata",
+    "name": "github.com/klauspost/compress",
+    "purl": "pkg:golang/github.com/klauspost/compress@v1.19.2",
+    "type": "go-module",
+    "upstreams": [],
+    "version": "v1.19.2"
+   },
+   "matchDetails": [
+    {
+     "fix": {
+      "suggestedVersion": "1.20.2"
+     },
+     "found": {
+      "matchedSymbols": [
+       "github.com/klauspost/compress/fse.Compress",
+       "github.com/klauspost/compress/fse.Decompress",
+       "github.com/klauspost/compress/fse.Scratch.readNCount",
+       "github.com/klauspost/compress/huff0.ReadTable",
+       "github.com/klauspost/compress/huff0.Scratch.AppendTable"
+      ],
+      "versionConstraint": "<1.20.2 (go)",
+      "vulnerabilityID": "GO-2026-6865"
+     },
+     "matcher": "go-module-matcher",
+     "searchedBy": {
+      "language": "go",
+      "namespace": "govulndb:language:go",
+      "package": {
+       "name": "github.com/klauspost/compress",
+       "version": "v1.19.2"
+      }
+     },
+     "type": "exact-direct-match"
+    }
+   ],
+   "relatedVulnerabilities": [
+    {
+     "cvss": [
+      {
+       "metrics": {
+        "baseScore": 8.7
+       },
+       "source": "security-advisories@github.com",
+       "type": "Secondary",
+       "vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N/E:X/CR:X/IR:X/AR:X/MAV:X/MAC:X/MAT:X/MPR:X/MUI:X/MVC:X/MVI:X/MVA:X/MSC:X/MSI:X/MSA:X/S:X/AU:X/R:X/V:X/RE:X/U:X",
+       "vendorMetadata": {},
+       "version": "4.0"
+      }
+     ],
+     "cwes": [
+      {
+       "cve": "CVE-2026-116591",
+       "cwe": "CWE-190",
+       "source": "security-advisories@github.com",
+       "type": "Secondary"
+      }
+     ],
+     "dataSource": "https://nvd.nist.gov/vuln/detail/CVE-2026-116591",
+     "description": "compress provides various compression algorithms. Prior to 1.20.2, the zstd DecodeAll and streaming decoder paths can panic when a crafted two-block frame reaches huff0.ReadTable with an FSE normalized count of 32768 that readNCount stores in int16 as -32768. The wrapped count allows buildDtable to retain stale fse.Scratch decode-table state from the prior block, and nextFast then derives an out-of-range state and indexes beyond the table instead of returning a decode error. Both blocks are required to preserve and then reuse the stale state, allowing untrusted zstd input to crash an application. This issue is fixed in version 1.20.2.",
+     "epss": [
+      {
+       "cve": "CVE-2026-116591",
+       "date": "2026-11-11",
+       "epss": 0.00333,
+       "percentile": 0.26805
+      }
+     ],
+     "id": "CVE-2026-116591",
+     "namespace": "nvd:cpe",
+     "severity": "High",
+     "urls": [
+      "https://github.com/klauspost/compress/commit/7f5d8528720c895a6106f201719f87eb030a565d",
+      "https://github.com/klauspost/compress/releases/tag/v1.20.2",
+      "https://github.com/klauspost/compress/security/advisories/GHSA-fpmh-frq8-7rj8"
+     ]
+    },
+    {
+     "cvss": [
+      {
+       "metrics": {
+        "baseScore": 8.7
+       },
+       "type": "Secondary",
+       "vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N",
+       "vendorMetadata": {},
+       "version": "4.0"
+      }
+     ],
+     "cwes": [
+      {
+       "cve": "CVE-2026-116591",
+       "cwe": "CWE-190",
+       "source": "security-advisories@github.com",
+       "type": "Secondary"
+      }
+     ],
+     "dataSource": "https://github.com/advisories/GHSA-fpmh-frq8-7rj8",
+     "description": "compress zstd: Panic on two-block frames",
+     "epss": [
+      {
+       "cve": "CVE-2026-116591",
+       "date": "2026-11-11",
+       "epss": 0.00333,
+       "percentile": 0.26805
+      }
+     ],
+     "id": "GHSA-fpmh-frq8-7rj8",
+     "namespace": "github:language:go",
+     "severity": "High",
+     "urls": [
+      "https://github.com/klauspost/compress/security/advisories/GHSA-fpmh-frq8-7rj8",
+      "https://nvd.nist.gov/vuln/detail/CVE-2026-116591",
+      "https://github.com/klauspost/compress/commit/7f5d8528720c895a6106f201719f87eb030a565d",
+      "https://github.com/klauspost/compress/releases/tag/v1.20.2"
+     ]
+    }
+   ],
+   "vulnerability": {
+    "advisories": [],
+    "cvss": [
+     {
+      "metrics": {
+       "baseScore": 8.7
+      },
+      "source": "security-advisories@github.com",
+      "type": "Secondary",
+      "vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N/E:X/CR:X/IR:X/AR:X/MAV:X/MAC:X/MAT:X/MPR:X/MUI:X/MVC:X/MVI:X/MVA:X/MSC:X/MSI:X/MSA:X/S:X/AU:X/R:X/V:X/RE:X/U:X",
+      "vendorMetadata": {},
+      "version": "4.0"
+     }
+    ],
+    "cwes": [
+     {
+      "cve": "CVE-2026-116591",
+      "cwe": "CWE-190",
+      "source": "security-advisories@github.com",
+      "type": "Secondary"
+     }
+    ],
+    "dataSource": "https://github.com/klauspost/compress/security/advisories/GHSA-fpmh-frq8-7rj8",
+    "description": "Panic on two-block frames in github.com/klauspost/compress",
+    "epss": [
+     {
+      "cve": "CVE-2026-116591",
+      "date": "2026-11-11",
+      "epss": 0.00333,
+      "percentile": 0.26805
+     }
+    ],
+    "fix": {
+     "available": [
+      {
+       "date": "2026-10-12",
+       "kind": "release",
+       "version": "1.20.2"
+      }
+     ],
+     "state": "fixed",
+     "versions": [
+      "1.20.2"
+     ]
+    },
+    "id": "GO-2026-6865",
+    "namespace": "govulndb:language:go",
+    "risk": 0.26972999999999997,
+    "severity": "High",
+    "urls": [
+     "https://github.com/klauspost/compress/commit/7f5d8528720c895a6106f201719f87eb030a565d",
+     "https://github.com/klauspost/compress/releases/tag/v1.20.2"
+    ]
+   }
+  },
+  {
+   "artifact": {
+    "cpes": [
+     "cpe:2.3:a:klauspost:compress:v1.20.0:*:*:*:*:*:*:*"
+    ],
+    "id": "96214912c7b17126",
+    "language": "go",
+    "licenses": [],
+    "locations": [
+     {
+      "accessPath": "/conftest",
+      "annotations": {
+       "evidence": "primary"
+      },
+      "path": "/conftest"
+     }
+    ],
+    "metadata": {
+     "architecture": "amd64",
+     "goCompiledVersion": "go1.27.1",
+     "h1Digest": "h1:a3C1ke2ohxFymNlb2HWAHjDeKCI90scRskErZkR0ezA=",
+     "mainModule": "github.com/open-policy-agent/conftest"
+    },
+    "metadataType": "GolangBinMetadata",
+    "name": "github.com/klauspost/compress",
+    "purl": "pkg:golang/github.com/klauspost/compress@v1.20.0",
+    "type": "go-module",
+    "upstreams": [],
+    "version": "v1.20.0"
+   },
+   "matchDetails": [
+    {
+     "fix": {
+      "suggestedVersion": "1.20.2"
+     },
+     "found": {
+      "matchedSymbols": [
+       "github.com/klauspost/compress/fse.Compress",
+       "github.com/klauspost/compress/fse.Decompress",
+       "github.com/klauspost/compress/fse.Scratch.readNCount",
+       "github.com/klauspost/compress/huff0.ReadTable",
+       "github.com/klauspost/compress/huff0.Scratch.AppendTable"
+      ],
+      "versionConstraint": "<1.20.2 (go)",
+      "vulnerabilityID": "GO-2026-6865"
+     },
+     "matcher": "go-module-matcher",
+     "searchedBy": {
+      "language": "go",
+      "namespace": "govulndb:language:go",
+      "package": {
+       "name": "github.com/klauspost/compress",
+       "version": "v1.20.0"
+      }
+     },
+     "type": "exact-direct-match"
+    }
+   ],
+   "relatedVulnerabilities": [
+    {
+     "cvss": [
+      {
+       "metrics": {
+        "baseScore": 8.7
+       },
+       "source": "security-advisories@github.com",
+       "type": "Secondary",
+       "vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N/E:X/CR:X/IR:X/AR:X/MAV:X/MAC:X/MAT:X/MPR:X/MUI:X/MVC:X/MVI:X/MVA:X/MSC:X/MSI:X/MSA:X/S:X/AU:X/R:X/V:X/RE:X/U:X",
+       "vendorMetadata": {},
+       "version": "4.0"
+      }
+     ],
+     "cwes": [
+      {
+       "cve": "CVE-2026-116591",
+       "cwe": "CWE-190",
+       "source": "security-advisories@github.com",
+       "type": "Secondary"
+      }
+     ],
+     "dataSource": "https://nvd.nist.gov/vuln/detail/CVE-2026-116591",
+     "description": "compress provides various compression algorithms. Prior to 1.20.2, the zstd DecodeAll and streaming decoder paths can panic when a crafted two-block frame reaches huff0.ReadTable with an FSE normalized count of 32768 that readNCount stores in int16 as -32768. The wrapped count allows buildDtable to retain stale fse.Scratch decode-table state from the prior block, and nextFast then derives an out-of-range state and indexes beyond the table instead of returning a decode error. Both blocks are required to preserve and then reuse the stale state, allowing untrusted zstd input to crash an application. This issue is fixed in version 1.20.2.",
+     "epss": [
+      {
+       "cve": "CVE-2026-116591",
+       "date": "2026-11-11",
+       "epss": 0.00333,
+       "percentile": 0.26805
+      }
+     ],
+     "id": "CVE-2026-116591",
+     "namespace": "nvd:cpe",
+     "severity": "High",
+     "urls": [
+      "https://github.com/klauspost/compress/commit/7f5d8528720c895a6106f201719f87eb030a565d",
+      "https://github.com/klauspost/compress/releases/tag/v1.20.2",
+      "https://github.com/klauspost/compress/security/advisories/GHSA-fpmh-frq8-7rj8"
+     ]
+    },
+    {
+     "cvss": [
+      {
+       "metrics": {
+        "baseScore": 8.7
+       },
+       "type": "Secondary",
+       "vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N",
+       "vendorMetadata": {},
+       "version": "4.0"
+      }
+     ],
+     "cwes": [
+      {
+       "cve": "CVE-2026-116591",
+       "cwe": "CWE-190",
+       "source": "security-advisories@github.com",
+       "type": "Secondary"
+      }
+     ],
+     "dataSource": "https://github.com/advisories/GHSA-fpmh-frq8-7rj8",
+     "description": "compress zstd: Panic on two-block frames",
+     "epss": [
+      {
+       "cve": "CVE-2026-116591",
+       "date": "2026-11-11",
+       "epss": 0.00333,
+       "percentile": 0.26805
+      }
+     ],
+     "id": "GHSA-fpmh-frq8-7rj8",
+     "namespace": "github:language:go",
+     "severity": "High",
+     "urls": [
+      "https://github.com/klauspost/compress/security/advisories/GHSA-fpmh-frq8-7rj8",
+      "https://nvd.nist.gov/vuln/detail/CVE-2026-116591",
+      "https://github.com/klauspost/compress/commit/7f5d8528720c895a6106f201719f87eb030a565d",
+      "https://github.com/klauspost/compress/releases/tag/v1.20.2"
+     ]
+    }
+   ],
+   "vulnerability": {
+    "advisories": [],
+    "cvss": [
+     {
+      "metrics": {
+       "baseScore": 8.7
+      },
+      "source": "security-advisories@github.com",
+      "type": "Secondary",
+      "vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N/E:X/CR:X/IR:X/AR:X/MAV:X/MAC:X/MAT:X/MPR:X/MUI:X/MVC:X/MVI:X/MVA:X/MSC:X/MSI:X/MSA:X/S:X/AU:X/R:X/V:X/RE:X/U:X",
+      "vendorMetadata": {},
+      "version": "4.0"
+     }
+    ],
+    "cwes": [
+     {
+      "cve": "CVE-2026-116591",
+      "cwe": "CWE-190",
+      "source": "security-advisories@github.com",
+      "type": "Secondary"
+     }
+    ],
+    "dataSource": "https://github.com/klauspost/compress/security/advisories/GHSA-fpmh-frq8-7rj8",
+    "description": "Panic on two-block frames in github.com/klauspost/compress",
+    "epss": [
+     {
+      "cve": "CVE-2026-116591",
+      "date": "2026-11-11",
+      "epss": 0.00333,
+      "percentile": 0.26805
+     }
+    ],
+    "fix": {
+     "available": [
+      {
+       "date": "2026-10-12",
+       "kind": "release",
+       "version": "1.20.2"
+      }
+     ],
+     "state": "fixed",
+     "versions": [
+      "1.20.2"
+     ]
+    },
+    "id": "GO-2026-6865",
+    "namespace": "govulndb:language:go",
+    "risk": 0.26972999999999997,
+    "severity": "High",
+    "urls": [
+     "https://github.com/klauspost/compress/commit/7f5d8528720c895a6106f201719f87eb030a565d",
+     "https://github.com/klauspost/compress/releases/tag/v1.20.2"
+    ]
+   }
+  },
+  {
+   "artifact": {
+    "cpes": [
+     "cpe:2.3:a:golang:go:1.27.1:-:*:*:*:*:*:*"
+    ],
+    "id": "fc48e47eda2dda35",
+    "language": "go",
+    "licenses": [
+     "BSD-3-Clause"
+    ],
+    "locations": [
+     {
+      "accessPath": "/conftest",
+      "annotations": {
+       "evidence": "primary"
+      },
+      "path": "/conftest"
+     }
+    ],
+    "metadata": {
+     "architecture": "",
+     "goCompiledVersion": "go1.27.1"
+    },
+    "metadataType": "GolangBinMetadata",
+    "name": "stdlib",
+    "purl": "pkg:golang/stdlib@1.27.1",
+    "type": "go-module",
+    "upstreams": [],
+    "version": "go1.27.1"
+   },
+   "matchDetails": [
+    {
+     "fix": {
+      "suggestedVersion": "1.27.3"
+     },
+     "found": {
+      "matchedSymbols": [
+       "crypto/x509.Certificate.Verify"
+      ],
+      "versionConstraint": "<1.26.10||>=1.27.0-0,<1.27.3 (go)",
+      "vulnerabilityID": "GO-2026-6809"
+     },
+     "matcher": "go-module-matcher",
+     "searchedBy": {
+      "language": "go",
+      "namespace": "govulndb:language:go",
+      "package": {
+       "name": "stdlib",
+       "version": "go1.27.1"
+      }
+     },
+     "type": "exact-direct-match"
+    }
+   ],
+   "relatedVulnerabilities": [
+    {
+     "cvss": [
+      {
+       "metrics": {
+        "baseScore": 6.8,
+        "exploitabilityScore": 1.7,
+        "impactScore": 5.2
+       },
+       "source": "134c704f-9b21-4f2e-91b3-4a467353bcc0",
+       "type": "Secondary",
+       "vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:H/I:H/A:N",
+       "vendorMetadata": {},
+       "version": "3.1"
+      }
+     ],
+     "cwes": [
+      {
+       "cve": "CVE-2026-111943",
+       "cwe": "CWE-299",
+       "source": "134c704f-9b21-4f2e-91b3-4a467353bcc0",
+       "type": "Secondary"
+      }
+     ],
+     "dataSource": "https://nvd.nist.gov/vuln/detail/CVE-2026-111943",
+     "description": "On most platforms, Go uses the given system root certificates. However, in some narrower cases, the system trust stores may not be updated without further action. To defend against the narrower set of cases that may remain affected, a denylist was added in crypto/x509 to return an error when calling Verify with any of the known intermediate certificates that are no longer considered to be trustworthy.",
+     "epss": [
+      {
+       "cve": "CVE-2026-111943",
+       "date": "2026-11-11",
+       "epss": 0.00396,
+       "percentile": 0.34219
+      }
+     ],
+     "id": "CVE-2026-111943",
+     "namespace": "nvd:cpe",
+     "severity": "Medium",
+     "urls": [
+      "https://go.dev/cl/851047",
+      "https://go.dev/issue/82345",
+      "https://groups.google.com/g/golang-announce/c/66pojueaQek",
+      "https://pkg.go.dev/vuln/GO-2026-6809",
+      "http://www.openwall.com/lists/oss-security/2026/10/20/29"
+     ]
+    }
+   ],
+   "vulnerability": {
+    "advisories": [],
+    "cvss": [
+     {
+      "metrics": {
+       "baseScore": 6.8,
+       "exploitabilityScore": 1.7,
+       "impactScore": 5.2
+      },
+      "source": "134c704f-9b21-4f2e-91b3-4a467353bcc0",
+      "type": "Secondary",
+      "vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:H/I:H/A:N",
+      "vendorMetadata": {},
+      "version": "3.1"
+     }
+    ],
+    "cwes": [
+     {
+      "cve": "CVE-2026-111943",
+      "cwe": "CWE-299",
+      "source": "134c704f-9b21-4f2e-91b3-4a467353bcc0",
+      "type": "Secondary"
+     }
+    ],
+    "dataSource": "https://go.dev/cl/851047",
+    "description": "On most platforms, Go uses the given system root certificates. However, in some narrower cases, the system trust stores may not be updated without further action.\n\nTo defend against the narrower set of cases that may remain affected, a denylist was added in crypto/x509 to return an error when calling Verify with any of the known intermediate certificates that are no longer considered to be trustworthy.",
+    "epss": [
+     {
+      "cve": "CVE-2026-111943",
+      "date": "2026-11-11",
+      "epss": 0.00396,
+      "percentile": 0.34219
+     }
+    ],
+    "fix": {
+     "available": [
+      {
+       "date": "2026-10-20",
+       "kind": "release",
+       "version": "1.26.10"
+      },
+      {
+       "date": "2026-10-20",
+       "kind": "release",
+       "version": "1.27.3"
+      }
+     ],
+     "state": "fixed",
+     "versions": [
+      "1.26.10",
+      "1.27.3"
+     ]
+    },
+    "id": "GO-2026-6809",
+    "namespace": "govulndb:language:go",
+    "risk": 0.23364,
+    "severity": "Medium",
+    "urls": [
+     "https://go.dev/issue/82345",
+     "https://groups.google.com/g/golang-announce/c/66pojueaQek"
+    ]
+   }
+  },
+  {
+   "artifact": {
+    "cpes": [
+     "cpe:2.3:a:go-jose:go-jose\\/v4:v4.1.4:*:*:*:*:*:*:*",
+     "cpe:2.3:a:go-jose:go_jose\\/v4:v4.1.4:*:*:*:*:*:*:*",
+     "cpe:2.3:a:go_jose:go-jose\\/v4:v4.1.4:*:*:*:*:*:*:*",
+     "cpe:2.3:a:go_jose:go_jose\\/v4:v4.1.4:*:*:*:*:*:*:*",
+     "cpe:2.3:a:go:go-jose\\/v4:v4.1.4:*:*:*:*:*:*:*",
+     "cpe:2.3:a:go:go_jose\\/v4:v4.1.4:*:*:*:*:*:*:*"
+    ],
+    "id": "f52edb43c201195b",
+    "language": "go",
+    "licenses": [],
+    "locations": [
+     {
+      "accessPath": "/conftest",
+      "annotations": {
+       "evidence": "primary"
+      },
+      "path": "/conftest"
+     }
+    ],
+    "metadata": {
+     "architecture": "amd64",
+     "goCompiledVersion": "go1.27.1",
+     "h1Digest": "h1:moDMcTHmvE6Groj34emNPLs/qtYXRVcd6S7NHbHz3kA=",
+     "mainModule": "github.com/open-policy-agent/conftest"
+    },
+    "metadataType": "GolangBinMetadata",
+    "name": "github.com/go-jose/go-jose/v4",
+    "purl": "pkg:golang/github.com/go-jose/go-jose/v4@v4.1.4",
+    "type": "go-module",
+    "upstreams": [],
+    "version": "v4.1.4"
+   },
+   "matchDetails": [
+    {
+     "fix": {
+      "suggestedVersion": "4.1.5"
+     },
+     "found": {
+      "versionConstraint": "<4.1.5 (go)",
+      "vulnerabilityID": "GHSA-vvm8-gf78-28g4"
+     },
+     "matcher": "go-module-matcher",
+     "searchedBy": {
+      "language": "go",
+      "namespace": "github:language:go",
+      "package": {
+       "name": "github.com/go-jose/go-jose/v4",
+       "version": "v4.1.4"
+      }
+     },
+     "type": "exact-direct-match"
+    }
+   ],
+   "relatedVulnerabilities": [
+    {
+     "cvss": [
+      {
+       "metrics": {
+        "baseScore": 6.9
+       },
+       "source": "security-advisories@github.com",
+       "type": "Secondary",
+       "vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:L/SC:N/SI:N/SA:N/E:X/CR:X/IR:X/AR:X/MAV:X/MAC:X/MAT:X/MPR:X/MUI:X/MVC:X/MVI:X/MVA:X/MSC:X/MSI:X/MSA:X/S:X/AU:X/R:X/V:X/RE:X/U:X",
+       "vendorMetadata": {},
+       "version": "4.0"
+      }
+     ],
+     "cwes": [
+      {
+       "cve": "CVE-2026-116586",
+       "cwe": "CWE-674",
+       "source": "security-advisories@github.com",
+       "type": "Secondary"
+      }
+     ],
+     "dataSource": "https://nvd.nist.gov/vuln/detail/CVE-2026-116586",
+     "description": "Go JOSE provides an implementation of the Javascript Object Signing and Encryption set of standards in Go, including support for JSON Web Encryption (JWE), JSON Web Signature (JWS), and JSON Web Token (JWT) standards. Prior to 4.1.5, parsing attacker-controlled JSON through go-jose allows deeply nested arrays or objects to exceed Go's stack limit. The resulting stack overflow crashes the application and permits denial of service in applications that parse untrusted JSON through go-jose. This issue is fixed in version 4.1.5.",
+     "epss": [
+      {
+       "cve": "CVE-2026-116586",
+       "date": "2026-11-11",
+       "epss": 0.00292,
+       "percentile": 0.21997
+      }
+     ],
+     "id": "CVE-2026-116586",
+     "namespace": "nvd:cpe",
+     "severity": "Medium",
+     "urls": [
+      "https://github.com/go-jose/go-jose/commit/a31af25836222f4c45d366d6e8f9b1049dd9935a",
+      "https://github.com/go-jose/go-jose/pull/290",
+      "https://github.com/go-jose/go-jose/releases/tag/v4.1.5",
+      "https://github.com/go-jose/go-jose/security/advisories/GHSA-vvm8-gf78-28g4"
+     ]
+    }
+   ],
+   "vulnerability": {
+    "advisories": [],
+    "cvss": [
+     {
+      "metrics": {
+       "baseScore": 6.9
+      },
+      "type": "Secondary",
+      "vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:L/SC:N/SI:N/SA:N",
+      "vendorMetadata": {},
+      "version": "4.0"
+     }
+    ],
+    "cwes": [
+     {
+      "cve": "CVE-2026-116586",
+      "cwe": "CWE-674",
+      "source": "security-advisories@github.com",
+      "type": "Secondary"
+     }
+    ],
+    "dataSource": "https://github.com/advisories/GHSA-vvm8-gf78-28g4",
+    "description": "Go JOSE: Panics in JSON parsing",
+    "epss": [
+     {
+      "cve": "CVE-2026-116586",
+      "date": "2026-11-11",
+      "epss": 0.00292,
+      "percentile": 0.21997
+     }
+    ],
+    "fix": {
+     "available": [
+      {
+       "date": "2026-10-29",
+       "kind": "first-observed",
+       "version": "4.1.5"
+      }
+     ],
+     "state": "fixed",
+     "versions": [
+      "4.1.5"
+     ]
+    },
+    "id": "GHSA-vvm8-gf78-28g4",
+    "namespace": "github:language:go",
+    "risk": 0.17373999999999998,
+    "severity": "Medium",
+    "urls": [
+     "https://github.com/go-jose/go-jose/security/advisories/GHSA-vvm8-gf78-28g4",
+     "https://nvd.nist.gov/vuln/detail/CVE-2026-116586",
+     "https://github.com/go-jose/go-jose/pull/290",
+     "https://github.com/go-jose/go-jose/commit/a31af25836222f4c45d366d6e8f9b1049dd9935a",
+     "https://github.com/go-jose/go-jose/releases/tag/v4.1.5"
+    ]
+   }
+  },
+  {
+   "artifact": {
+    "cpes": [
+     "cpe:2.3:a:golang:go:1.26.10:-:*:*:*:*:*:*"
+    ],
+    "id": "74adf6485f623100",
+    "language": "go",
+    "licenses": [
+     "BSD-3-Clause"
+    ],
+    "locations": [
+     {
+      "accessPath": "/infracost-linux-amd64",
+      "annotations": {
+       "evidence": "primary"
+      },
+      "path": "/infracost-linux-amd64"
+     }
+    ],
+    "metadata": {
+     "architecture": "",
+     "goCompiledVersion": "go1.26.10"
+    },
+    "metadataType": "GolangBinMetadata",
+    "name": "stdlib",
+    "purl": "pkg:golang/stdlib@1.26.10",
+    "type": "go-module",
+    "upstreams": [],
+    "version": "go1.26.10"
+   },
+   "matchDetails": [
+    {
+     "fix": {
+      "suggestedVersion": "1.26.11"
+     },
+     "found": {
+      "matchedSymbols": [
+       "net/http.CanonicalHeaderKey",
+       "net/http.Client.CloseIdleConnections",
+       "net/http.Client.Do",
+       "net/http.Client.Get",
+       "net/http.Client.Head",
+       "net/http.Client.Post",
+       "net/http.Client.PostForm",
+       "net/http.ClientConn.Close",
+       "net/http.ClientConn.RoundTrip",
+       "net/http.Cookie.String",
+       "net/http.Cookie.Valid",
+       "net/http.Error",
+       "net/http.Get",
+       "net/http.HandleFunc",
+       "net/http.HandlerFunc.ServeHTTP",
+       "net/http.Header.Add",
+       "net/http.Header.Del",
+       "net/http.Header.Get",
+       "net/http.Header.Set",
+       "net/http.Header.Values",
+       "net/http.Header.Write",
+       "net/http.Header.WriteSubset",
+       "net/http.NewRequest",
+       "net/http.NewRequestWithContext",
+       "net/http.NotFound",
+       "net/http.ParseSetCookie",
+       "net/http.ParseTime",
+       "net/http.ProxyFromEnvironment",
+       "net/http.ReadRequest",
+       "net/http.ReadResponse",
+       "net/http.Redirect",
+       "net/http.Request.AddCookie",
+       "net/http.Request.BasicAuth",
+       "net/http.Request.Cookie",
+       "net/http.Request.Cookies",
+       "net/http.Request.CookiesNamed",
+       "net/http.Request.FormFile",
+       "net/http.Request.FormValue",
+       "net/http.Request.MultipartReader",
+       "net/http.Request.ParseForm",
+       "net/http.Request.ParseMultipartForm",
+       "net/http.Request.PostFormValue",
+       "net/http.Request.Referer",
+       "net/http.Request.SetBasicAuth",
+       "net/http.Request.UserAgent",
+       "net/http.Request.Write",
+       "net/http.Request.WriteProxy",
+       "net/http.Response.Cookies",
+       "net/http.Response.Location",
+       "net/http.Response.Write",
+       "net/http.Serve",
+       "net/http.ServeMux.Handle",
+       "net/http.ServeMux.HandleFunc",
+       "net/http.ServeMux.ServeHTTP",
+       "net/http.Server.Close",
+       "net/http.Server.ListenAndServe",
+       "net/http.Server.ListenAndServeTLS",
+       "net/http.Server.Serve",
+       "net/http.Server.ServeTLS",
+       "net/http.Server.SetKeepAlivesEnabled",
+       "net/http.Server.Shutdown",
+       "net/http.Transport.CancelRequest",
+       "net/http.Transport.Clone",
+       "net/http.Transport.CloseIdleConnections",
+       "net/http.Transport.NewClientConn",
+       "net/http.Transport.RoundTrip",
+       "net/http.body.Close",
+       "net/http.body.Read",
+       "net/http.bodyEOFSignal.Close",
+       "net/http.bodyEOFSignal.Read",
+       "net/http.bodyLocked.Read",
+       "net/http.bufioFlushWriter.Write",
+       "net/http.cancelTimerBody.Close",
+       "net/http.cancelTimerBody.Read",
+       "net/http.checkConnErrorWriter.Write",
+       "net/http.chunkWriter.Write",
+       "net/http.connReader.Read",
+       "net/http.connectMethodKey.String",
+       "net/http.expectContinueReader.Close",
+       "net/http.expectContinueReader.Read",
+       "net/http.extraHeader.Write",
+       "net/http.globalOptionsHandler.ServeHTTP",
+       "net/http.gzipReader.Close",
+       "net/http.gzipReader.Read",
+       "net/http.http1ClientConn.Close",
+       "net/http.http1ClientConn.RoundTrip",
+       "net/http.http2ClientConn.RoundTrip",
+       "net/http.initALPNRequest.ServeHTTP",
+       "net/http.maxBytesReader.Close",
+       "net/http.maxBytesReader.Read",
+       "net/http.onceCloseListener.Close",
+       "net/http.persistConn.Read",
+       "net/http.persistConnWriter.ReadFrom",
+       "net/http.persistConnWriter.Write",
+       "net/http.readTrackingBody.Close",
+       "net/http.readTrackingBody.Read",
+       "net/http.readWriteCloserBody.CloseWrite",
+       "net/http.readWriteCloserBody.Read",
+       "net/http.redirectHandler.ServeHTTP",
+       "net/http.response.Flush",
+       "net/http.response.FlushError",
+       "net/http.response.Hijack",
+       "net/http.response.ReadFrom",
+       "net/http.response.Write",
+       "net/http.response.WriteHeader",
+       "net/http.response.WriteString",
+       "net/http.serverHandler.ServeHTTP",
+       "net/http.socksDialer.DialWithConn",
+       "net/http.socksUsernamePassword.Authenticate",
+       "net/http.stringWriter.WriteString",
+       "net/http.transportReadFromServerError.Error",
+       "net/http.unencryptedHTTP2Request.ServeHTTP"
+      ],
+      "versionConstraint": "<1.26.11||>=1.27.0-0,<1.27.4 (go)",
+      "vulnerabilityID": "GO-2026-6859"
+     },
+     "matcher": "go-module-matcher",
+     "searchedBy": {
+      "language": "go",
+      "namespace": "govulndb:language:go",
+      "package": {
+       "name": "stdlib",
+       "version": "go1.26.10"
+      }
+     },
+     "type": "exact-direct-match"
+    }
+   ],
+   "relatedVulnerabilities": [
+    {
+     "cvss": [],
+     "dataSource": "https://nvd.nist.gov/vuln/detail/CVE-2026-97054",
+     "description": "For HTTP/1 servers, when MaxBytesReader's limit is exceeded, \"Connection: close\" header is automatically set without synchronization, which might race with another header being set explicitly in the server handler. As a result, an HTTP/1 server that utilizes MaxBytesReader or MaxBytesHandler can crash due to runtime panic if its handler reads the request body concurrently with writing the response header.",
+     "epss": [
+      {
+       "cve": "CVE-2026-97054",
+       "date": "2026-11-11",
+       "epss": 0.00171,
+       "percentile": 0.06569
+      }
+     ],
+     "id": "CVE-2026-97054",
+     "namespace": "nvd:cpe",
+     "severity": "Unknown",
+     "urls": [
+      "https://go.dev/cl/862185",
+      "https://go.dev/issue/82563",
+      "https://groups.google.com/g/golang-announce/c/iY8TY0wWgbM",
+      "https://pkg.go.dev/vuln/GO-2026-6859"
+     ]
+    }
+   ],
+   "vulnerability": {
+    "advisories": [],
+    "cvss": [],
+    "dataSource": "https://go.dev/cl/862185",
+    "description": "For HTTP/1 servers, when MaxBytesReader's limit is exceeded, \"Connection: close\" header is automatically set without synchronization, which might race with another header being set explicitly in the server handler. As a result, an HTTP/1 server that utilizes MaxBytesReader or MaxBytesHandler can crash due to runtime panic if its handler reads the request body concurrently with writing the response header.",
+    "epss": [
+     {
+      "cve": "CVE-2026-97054",
+      "date": "2026-11-11",
+      "epss": 0.00171,
+      "percentile": 0.06569
+     }
+    ],
+    "fix": {
+     "available": [
+      {
+       "date": "2026-11-10",
+       "kind": "release",
+       "version": "1.26.11"
+      },
+      {
+       "date": "2026-11-10",
+       "kind": "release",
+       "version": "1.27.4"
+      }
+     ],
+     "state": "fixed",
+     "versions": [
+      "1.26.11",
+      "1.27.4"
+     ]
+    },
+    "id": "GO-2026-6859",
+    "namespace": "govulndb:language:go",
+    "risk": 0.08549999999999999,
+    "severity": "Unknown",
+    "urls": [
+     "https://go.dev/issue/82563",
+     "https://groups.google.com/g/golang-announce/c/iY8TY0wWgbM"
+    ]
+   }
+  },
+  {
+   "artifact": {
+    "cpes": [
+     "cpe:2.3:a:golang:go:1.27.1:-:*:*:*:*:*:*"
+    ],
+    "id": "fc48e47eda2dda35",
+    "language": "go",
+    "licenses": [
+     "BSD-3-Clause"
+    ],
+    "locations": [
+     {
+      "accessPath": "/conftest",
+      "annotations": {
+       "evidence": "primary"
+      },
+      "path": "/conftest"
+     }
+    ],
+    "metadata": {
+     "architecture": "",
+     "goCompiledVersion": "go1.27.1"
+    },
+    "metadataType": "GolangBinMetadata",
+    "name": "stdlib",
+    "purl": "pkg:golang/stdlib@1.27.1",
+    "type": "go-module",
+    "upstreams": [],
+    "version": "go1.27.1"
+   },
+   "matchDetails": [
+    {
+     "fix": {
+      "suggestedVersion": "1.27.4"
+     },
+     "found": {
+      "matchedSymbols": [
+       "net/http.CanonicalHeaderKey",
+       "net/http.Client.CloseIdleConnections",
+       "net/http.Client.Do",
+       "net/http.Client.Get",
+       "net/http.Client.Head",
+       "net/http.Client.Post",
+       "net/http.Client.PostForm",
+       "net/http.ClientConn.Close",
+       "net/http.ClientConn.RoundTrip",
+       "net/http.Cookie.String",
+       "net/http.Cookie.Valid",
+       "net/http.Error",
+       "net/http.Get",
+       "net/http.HandleFunc",
+       "net/http.HandlerFunc.ServeHTTP",
+       "net/http.Header.Add",
+       "net/http.Header.Del",
+       "net/http.Header.Get",
+       "net/http.Header.Set",
+       "net/http.Header.Values",
+       "net/http.Header.Write",
+       "net/http.Header.WriteSubset",
+       "net/http.NewRequest",
+       "net/http.NewRequestWithContext",
+       "net/http.NotFound",
+       "net/http.ParseSetCookie",
+       "net/http.ParseTime",
+       "net/http.ProxyFromEnvironment",
+       "net/http.ReadRequest",
+       "net/http.ReadResponse",
+       "net/http.Redirect",
+       "net/http.Request.AddCookie",
+       "net/http.Request.BasicAuth",
+       "net/http.Request.Cookie",
+       "net/http.Request.Cookies",
+       "net/http.Request.CookiesNamed",
+       "net/http.Request.FormFile",
+       "net/http.Request.FormValue",
+       "net/http.Request.MultipartReader",
+       "net/http.Request.ParseForm",
+       "net/http.Request.ParseMultipartForm",
+       "net/http.Request.PostFormValue",
+       "net/http.Request.Referer",
+       "net/http.Request.SetBasicAuth",
+       "net/http.Request.UserAgent",
+       "net/http.Request.Write",
+       "net/http.Request.WriteProxy",
+       "net/http.Response.Cookies",
+       "net/http.Response.Location",
+       "net/http.Response.Write",
+       "net/http.Serve",
+       "net/http.ServeMux.Handle",
+       "net/http.ServeMux.HandleFunc",
+       "net/http.ServeMux.ServeHTTP",
+       "net/http.Server.Close",
+       "net/http.Server.ListenAndServe",
+       "net/http.Server.ListenAndServeTLS",
+       "net/http.Server.Serve",
+       "net/http.Server.ServeTLS",
+       "net/http.Server.SetKeepAlivesEnabled",
+       "net/http.Server.Shutdown",
+       "net/http.Transport.CancelRequest",
+       "net/http.Transport.Clone",
+       "net/http.Transport.CloseIdleConnections",
+       "net/http.Transport.NewClientConn",
+       "net/http.Transport.RoundTrip",
+       "net/http.body.Close",
+       "net/http.body.Read",
+       "net/http.bodyEOFSignal.Close",
+       "net/http.bodyEOFSignal.Read",
+       "net/http.bodyLocked.Read",
+       "net/http.bufioFlushWriter.Write",
+       "net/http.cancelTimerBody.Close",
+       "net/http.cancelTimerBody.Read",
+       "net/http.checkConnErrorWriter.Write",
+       "net/http.chunkWriter.Write",
+       "net/http.connReader.Read",
+       "net/http.connectMethodKey.String",
+       "net/http.expectContinueReader.Close",
+       "net/http.expectContinueReader.Read",
+       "net/http.extraHeader.Write",
+       "net/http.globalOptionsHandler.ServeHTTP",
+       "net/http.gzipReader.Close",
+       "net/http.gzipReader.Read",
+       "net/http.http1ClientConn.Close",
+       "net/http.http1ClientConn.RoundTrip",
+       "net/http.http2ClientConn.RoundTrip",
+       "net/http.http2Handler.ServeHTTP",
+       "net/http.http2ResponseWriter.Flush",
+       "net/http.http2ResponseWriter.FlushError",
+       "net/http.http2ResponseWriter.Push",
+       "net/http.http2RoundTripper.RoundTrip",
+       "net/http.http3ServerHandler.ServeHTTP",
+       "net/http.initALPNRequest.ServeHTTP",
+       "net/http.maxBytesReader.Close",
+       "net/http.maxBytesReader.Read",
+       "net/http.onceCloseListener.Close",
+       "net/http.persistConn.Read",
+       "net/http.persistConnWriter.ReadFrom",
+       "net/http.persistConnWriter.Write",
+       "net/http.readTrackingBody.Close",
+       "net/http.readTrackingBody.Read",
+       "net/http.readWriteCloserBody.CloseWrite",
+       "net/http.readWriteCloserBody.Read",
+       "net/http.redirectHandler.ServeHTTP",
+       "net/http.response.Flush",
+       "net/http.response.FlushError",
+       "net/http.response.Hijack",
+       "net/http.response.ReadFrom",
+       "net/http.response.Write",
+       "net/http.response.WriteHeader",
+       "net/http.response.WriteString",
+       "net/http.serverHandler.ServeHTTP",
+       "net/http.socksDialer.DialWithConn",
+       "net/http.socksUsernamePassword.Authenticate",
+       "net/http.stringWriter.WriteString",
+       "net/http.transportReadFromServerError.Error",
+       "net/http.unencryptedHTTP2Request.ServeHTTP"
+      ],
+      "versionConstraint": "<1.26.11||>=1.27.0-0,<1.27.4 (go)",
+      "vulnerabilityID": "GO-2026-6859"
+     },
+     "matcher": "go-module-matcher",
+     "searchedBy": {
+      "language": "go",
+      "namespace": "govulndb:language:go",
+      "package": {
+       "name": "stdlib",
+       "version": "go1.27.1"
+      }
+     },
+     "type": "exact-direct-match"
+    }
+   ],
+   "relatedVulnerabilities": [
+    {
+     "cvss": [],
+     "dataSource": "https://nvd.nist.gov/vuln/detail/CVE-2026-97054",
+     "description": "For HTTP/1 servers, when MaxBytesReader's limit is exceeded, \"Connection: close\" header is automatically set without synchronization, which might race with another header being set explicitly in the server handler. As a result, an HTTP/1 server that utilizes MaxBytesReader or MaxBytesHandler can crash due to runtime panic if its handler reads the request body concurrently with writing the response header.",
+     "epss": [
+      {
+       "cve": "CVE-2026-97054",
+       "date": "2026-11-11",
+       "epss": 0.00171,
+       "percentile": 0.06569
+      }
+     ],
+     "id": "CVE-2026-97054",
+     "namespace": "nvd:cpe",
+     "severity": "Unknown",
+     "urls": [
+      "https://go.dev/cl/862185",
+      "https://go.dev/issue/82563",
+      "https://groups.google.com/g/golang-announce/c/iY8TY0wWgbM",
+      "https://pkg.go.dev/vuln/GO-2026-6859"
+     ]
+    }
+   ],
+   "vulnerability": {
+    "advisories": [],
+    "cvss": [],
+    "dataSource": "https://go.dev/cl/862185",
+    "description": "For HTTP/1 servers, when MaxBytesReader's limit is exceeded, \"Connection: close\" header is automatically set without synchronization, which might race with another header being set explicitly in the server handler. As a result, an HTTP/1 server that utilizes MaxBytesReader or MaxBytesHandler can crash due to runtime panic if its handler reads the request body concurrently with writing the response header.",
+    "epss": [
+     {
+      "cve": "CVE-2026-97054",
+      "date": "2026-11-11",
+      "epss": 0.00171,
+      "percentile": 0.06569
+     }
+    ],
+    "fix": {
+     "available": [
+      {
+       "date": "2026-11-10",
+       "kind": "release",
+       "version": "1.26.11"
+      },
+      {
+       "date": "2026-11-10",
+       "kind": "release",
+       "version": "1.27.4"
+      }
+     ],
+     "state": "fixed",
+     "versions": [
+      "1.26.11",
+      "1.27.4"
+     ]
+    },
+    "id": "GO-2026-6859",
+    "namespace": "govulndb:language:go",
+    "risk": 0.08549999999999999,
+    "severity": "Unknown",
+    "urls": [
+     "https://go.dev/issue/82563",
+     "https://groups.google.com/g/golang-announce/c/iY8TY0wWgbM"
+    ]
+   }
+  }
+ ],
+ "source": {
+  "target": "bins",
+  "type": "directory"
+ }
+}

@@ -1,0 +1,31 @@
+# The data stage of shop in dev (plan Z1.3.2): a database and a bucket, every field
+# stated, and the network stage before it; the database in its network (plan Z1.3.3).
+apiVersion: "infra/v0"
+kind: "Stack"
+metadata:
+  client: "acme"
+  project: "shop"
+  environment: "dev"
+  stage: "data"
+  owner: "platform-team"
+spec:
+  cloud: "aws"
+  region: "eu-west-1"
+  dataClass: "personal"
+  dependsOn: ["net"]
+  components:
+    - type: "postgres"
+      name: "db"
+      network: {ref: "stage.net.main.privateNetwork"}
+      version: "16"
+      size: "small"
+      storageGb: 20
+      highAvailability: false
+      backup:
+        retentionDays: 7
+    - type: "bucket"
+      name: "assets"
+      versioning: true
+      lifecycle:
+        expireAfterDays: null
+        noncurrentExpireAfterDays: 90

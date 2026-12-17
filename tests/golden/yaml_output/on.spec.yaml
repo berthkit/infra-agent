@@ -1,0 +1,35 @@
+# A spec.yaml written by the YAML emitter of infra (a golden of the tests).
+apiVersion: "infra/v0"
+kind: "Stack"
+metadata:
+  client: "acme"
+  project: "shop"
+  environment: "dev"
+  stage: "on"
+  owner: "platform-team"
+  blueprint:
+    name: "data"
+    version: "0.1.0"
+spec:
+  cloud: "aws"
+  region: "eu-west-1"
+  dataClass: "personal"
+  dependsOn:
+    - "no"
+  components:
+    - type: "postgres"
+      name: "db"
+      network:
+        ref: "stage.no.main.privateNetwork"
+      version: "16"
+      size: "small"
+      storageGb: 20
+      highAvailability: false
+      backup:
+        retentionDays: 7
+    - type: "bucket"
+      name: "assets"
+      versioning: true
+      lifecycle:
+        expireAfterDays: null
+        noncurrentExpireAfterDays: 90

@@ -1,0 +1,15 @@
+# An allow-list (plan Z1.1.6a, P9): nothing else reaches the build context,
+# so local files such as .env or *.pem never do. Stages copy named paths only.
+*
+!src
+!pyproject.toml
+!uv.lock
+!README.md
+!tests
+!docs
+!docker
+!.dockerignore
+**/__pycache__
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache

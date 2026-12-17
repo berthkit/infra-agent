@@ -1,0 +1,573 @@
+{
+  "$defs": {
+    "AllowedRecipients": {
+      "additionalProperties": false,
+      "description": "Who may receive notifications: an address is allowed when it is in\n``addresses`` or its domain is in ``domains``, compared exactly, without subdomains.",
+      "properties": {
+        "addresses": {
+          "default": [],
+          "description": "Single addresses outside those domains.",
+          "items": {
+            "description": "An e-mail address in lowercase ASCII; an internationalised domain is written as xn--. The validator also holds the part before '@' to 64 characters and the domain to 253.",
+            "maxLength": 254,
+            "pattern": "^[a-z0-9][a-z0-9_+-]*(?:\\.[a-z0-9_+-]+)*@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+(?:[a-z]{2,63}|xn--[a-z0-9](?:[a-z0-9-]{0,57}[a-z0-9])?)$",
+            "type": "string"
+          },
+          "title": "Addresses",
+          "type": "array"
+        },
+        "domains": {
+          "default": [],
+          "description": "Domains whose addresses are allowed; no subdomains.",
+          "items": {
+            "description": "A domain of e-mail addresses, compared exactly: no subdomains. Lowercase ASCII; an internationalised domain is written as xn--.",
+            "maxLength": 253,
+            "pattern": "^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+(?:[a-z]{2,63}|xn--[a-z0-9](?:[a-z0-9-]{0,57}[a-z0-9])?)$",
+            "type": "string"
+          },
+          "title": "Domains",
+          "type": "array"
+        }
+      },
+      "title": "AllowedRecipients",
+      "type": "object"
+    },
+    "AwsEnvironment": {
+      "additionalProperties": false,
+      "properties": {
+        "account": {
+          "pattern": "^[0-9]{12}$",
+          "title": "Account",
+          "type": "string"
+        },
+        "region": {
+          "pattern": "^(?:(us|eu|ap|sa|ca|me|af|il|mx)-[a-z0-9]+-[0-9]+|cn-[a-z0-9]+-[0-9]+|eusc-(de)-[a-z0-9]+-[0-9]+|us-iso-[a-z0-9]+-[0-9]+|us-isob-[a-z0-9]+-[0-9]+|eu-isoe-[a-z0-9]+-[0-9]+|us-isof-[a-z0-9]+-[0-9]+|us-gov-[a-z0-9]+-[0-9]+)$",
+          "title": "Region",
+          "type": "string"
+        }
+      },
+      "required": [
+        "account",
+        "region"
+      ],
+      "title": "AwsEnvironment",
+      "type": "object"
+    },
+    "AwsIdentities": {
+      "additionalProperties": false,
+      "properties": {
+        "apply": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/AwsRole"
+          },
+          "title": "Apply",
+          "type": "array"
+        },
+        "bootstrap_admins": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/AwsRole"
+          },
+          "title": "Bootstrap Admins",
+          "type": "array"
+        },
+        "break_glass": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/AwsRole"
+          },
+          "title": "Break Glass",
+          "type": "array"
+        },
+        "plan_assumers": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/AwsRole"
+          },
+          "title": "Plan Assumers",
+          "type": "array"
+        }
+      },
+      "title": "AwsIdentities",
+      "type": "object"
+    },
+    "AwsRole": {
+      "additionalProperties": false,
+      "description": "A human's AWS role: a permission set or an IAM role, in an account.",
+      "properties": {
+        "account": {
+          "pattern": "^[0-9]{12}$",
+          "title": "Account",
+          "type": "string"
+        },
+        "permission_set": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9_+=,.@-]{1,32}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Permission Set"
+        },
+        "role": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Role"
+        }
+      },
+      "required": [
+        "account"
+      ],
+      "title": "AwsRole",
+      "type": "object"
+    },
+    "Budget": {
+      "additionalProperties": false,
+      "description": "A monthly budget: a whole amount and its currency, both required.\n\nNo defaults: the canonical form leaves out fields equal to their default, and an amount\nis part of the bootstrap's spec_hash. StrictInt, so ``500.0``, ``\"500\"`` and ``true``\nare not amounts.",
+      "properties": {
+        "amount": {
+          "description": "Monthly limit as a whole number in the currency below, e.g. 300.",
+          "maximum": 1000000000,
+          "minimum": 1,
+          "title": "Amount",
+          "type": "integer"
+        },
+        "currency": {
+          "const": "USD",
+          "description": "The currency of cost estimates; USD in this version.",
+          "title": "Currency",
+          "type": "string"
+        }
+      },
+      "required": [
+        "amount",
+        "currency"
+      ],
+      "title": "Budget",
+      "type": "object"
+    },
+    "EmailRoute": {
+      "additionalProperties": false,
+      "description": "A notification route to one e-mail address.",
+      "properties": {
+        "address": {
+          "description": "An e-mail address in lowercase ASCII; an internationalised domain is written as xn--. The validator also holds the part before '@' to 64 characters and the domain to 253.",
+          "maxLength": 254,
+          "pattern": "^[a-z0-9][a-z0-9_+-]*(?:\\.[a-z0-9_+-]+)*@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+(?:[a-z]{2,63}|xn--[a-z0-9](?:[a-z0-9-]{0,57}[a-z0-9])?)$",
+          "title": "Address",
+          "type": "string"
+        },
+        "type": {
+          "const": "email",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "address"
+      ],
+      "title": "EmailRoute",
+      "type": "object"
+    },
+    "Environment": {
+      "additionalProperties": false,
+      "properties": {
+        "aws": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AwsEnvironment"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "budget": {
+          "$ref": "#/$defs/Budget",
+          "description": "Monthly budget of the environment."
+        },
+        "monitoring": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EnvironmentMonitoring"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "production": {
+          "title": "Production",
+          "type": "boolean"
+        },
+        "scaleway": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ScalewayEnvironment"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "production",
+        "budget"
+      ],
+      "title": "Environment",
+      "type": "object"
+    },
+    "EnvironmentMonitoring": {
+      "additionalProperties": false,
+      "properties": {
+        "routes": {
+          "description": "Routes of this environment; they replace the project's routes here. Only for an environment with the section aws.",
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "email": "#/$defs/EmailRoute"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/EmailRoute"
+              }
+            ]
+          },
+          "title": "Routes",
+          "type": "array"
+        }
+      },
+      "required": [
+        "routes"
+      ],
+      "title": "EnvironmentMonitoring",
+      "type": "object"
+    },
+    "Identities": {
+      "additionalProperties": false,
+      "properties": {
+        "aws": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AwsIdentities"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "scaleway": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ScalewayIdentities"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "title": "Identities",
+      "type": "object"
+    },
+    "ProjectMetadata": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 20,
+          "minLength": 2,
+          "pattern": "^[a-z][a-z0-9-]*[a-z0-9]$",
+          "title": "Id",
+          "type": "string"
+        },
+        "owner": {
+          "description": "Identifier of the team or role that owns the project (tag infra:owner of the bootstrap's resources); lowercase letters, digits and '-', never an e-mail address.",
+          "maxLength": 63,
+          "minLength": 2,
+          "pattern": "^[a-z][a-z0-9-]*[a-z0-9]$",
+          "title": "Owner",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "owner"
+      ],
+      "title": "ProjectMetadata",
+      "type": "object"
+    },
+    "ProjectMonitoring": {
+      "additionalProperties": false,
+      "properties": {
+        "allowed_recipients": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AllowedRecipients"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The list of allowed recipients; without it, every route is an error. The only place for e-mail addresses in the files (metadata.owner is none)."
+        },
+        "routes": {
+          "description": "Routes of the project: the topic of the backend's region and the default of every environment without routes of its own.",
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "email": "#/$defs/EmailRoute"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/EmailRoute"
+              }
+            ]
+          },
+          "title": "Routes",
+          "type": "array"
+        }
+      },
+      "required": [
+        "routes"
+      ],
+      "title": "ProjectMonitoring",
+      "type": "object"
+    },
+    "S3Backend": {
+      "additionalProperties": false,
+      "properties": {
+        "account": {
+          "pattern": "^[0-9]{12}$",
+          "title": "Account",
+          "type": "string"
+        },
+        "budget": {
+          "$ref": "#/$defs/Budget",
+          "description": "Monthly budget of the backend's account itself (state, key, log)."
+        },
+        "region": {
+          "pattern": "^(?:(us|eu|ap|sa|ca|me|af|il|mx)-[a-z0-9]+-[0-9]+|cn-[a-z0-9]+-[0-9]+|eusc-(de)-[a-z0-9]+-[0-9]+|us-iso-[a-z0-9]+-[0-9]+|us-isob-[a-z0-9]+-[0-9]+|eu-isoe-[a-z0-9]+-[0-9]+|us-isof-[a-z0-9]+-[0-9]+|us-gov-[a-z0-9]+-[0-9]+)$",
+          "title": "Region",
+          "type": "string"
+        },
+        "type": {
+          "const": "s3",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "account",
+        "region",
+        "budget"
+      ],
+      "title": "S3Backend",
+      "type": "object"
+    },
+    "ScalewayEnvironment": {
+      "additionalProperties": false,
+      "properties": {
+        "project_id": {
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "region": {
+          "pattern": "^[a-z]{2}-[a-z]{3,7}$",
+          "title": "Region",
+          "type": "string"
+        }
+      },
+      "required": [
+        "project_id",
+        "region"
+      ],
+      "title": "ScalewayEnvironment",
+      "type": "object"
+    },
+    "ScalewayIdentities": {
+      "additionalProperties": false,
+      "description": "Who may plan, apply and bootstrap at the EU provider.",
+      "properties": {
+        "apply": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ScalewayUser"
+          },
+          "title": "Apply",
+          "type": "array"
+        },
+        "bootstrap_admins": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ScalewayUser"
+          },
+          "title": "Bootstrap Admins",
+          "type": "array"
+        },
+        "operators": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ScalewayOperator"
+          },
+          "title": "Operators",
+          "type": "array"
+        },
+        "organization_id": {
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "title": "Organization Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "organization_id"
+      ],
+      "title": "ScalewayIdentities",
+      "type": "object"
+    },
+    "ScalewayOperator": {
+      "additionalProperties": false,
+      "properties": {
+        "application_id": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Output field: the IAM application of the operator's plan key, written after the apply of the bootstrap; outside the bootstrap's spec_hash.",
+          "title": "Application Id"
+        },
+        "user_id": {
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "title": "User Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "user_id"
+      ],
+      "title": "ScalewayOperator",
+      "type": "object"
+    },
+    "ScalewayUser": {
+      "additionalProperties": false,
+      "description": "A human at the EU provider: an IAM user of the organization.",
+      "properties": {
+        "user_id": {
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "title": "User Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "user_id"
+      ],
+      "title": "ScalewayUser",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "project.yaml: what one project uses.",
+  "properties": {
+    "apiVersion": {
+      "const": "infra/v0",
+      "title": "Apiversion",
+      "type": "string"
+    },
+    "backend": {
+      "discriminator": {
+        "mapping": {
+          "s3": "#/$defs/S3Backend"
+        },
+        "propertyName": "type"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/S3Backend"
+        }
+      ],
+      "title": "Backend"
+    },
+    "environments": {
+      "additionalProperties": false,
+      "minProperties": 1,
+      "patternProperties": {
+        "^[a-z][a-z0-9-]*[a-z0-9]$": {
+          "$ref": "#/$defs/Environment"
+        }
+      },
+      "propertyNames": {
+        "description": "Identifier of an environment; 'project' is reserved for the resources of the project level.",
+        "maxLength": 20,
+        "minLength": 2
+      },
+      "title": "Environments",
+      "type": "object"
+    },
+    "identities": {
+      "$ref": "#/$defs/Identities",
+      "default": {
+        "aws": null,
+        "scaleway": null
+      }
+    },
+    "kind": {
+      "const": "Project",
+      "title": "Kind",
+      "type": "string"
+    },
+    "metadata": {
+      "$ref": "#/$defs/ProjectMetadata"
+    },
+    "monitoring": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ProjectMonitoring"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata",
+    "backend",
+    "environments"
+  ],
+  "title": "Project",
+  "type": "object"
+}

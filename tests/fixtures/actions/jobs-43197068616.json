@@ -1,0 +1,137 @@
+{
+  "jobs": [
+    {
+      "completed_at": "2026-11-12T10:04:36Z",
+      "conclusion": "success",
+      "labels": [
+        "ubuntu-24.04"
+      ],
+      "name": "changes",
+      "runner_id": 1000000551,
+      "started_at": "2026-11-12T10:04:25Z",
+      "status": "completed"
+    },
+    {
+      "completed_at": "2026-11-12T10:08:30Z",
+      "conclusion": "success",
+      "labels": [
+        "ubuntu-24.04"
+      ],
+      "name": "ci-ok",
+      "runner_id": 1000000554,
+      "started_at": "2026-11-12T10:08:19Z",
+      "status": "completed"
+    },
+    {
+      "completed_at": "2026-11-12T10:07:20Z",
+      "conclusion": "success",
+      "labels": [
+        "ubuntu-24.04"
+      ],
+      "name": "image (amd64)",
+      "runner_id": 1000000545,
+      "started_at": "2026-11-12T10:04:25Z",
+      "status": "completed"
+    },
+    {
+      "completed_at": "2026-11-12T10:07:51Z",
+      "conclusion": "success",
+      "labels": [
+        "ubuntu-24.04-arm"
+      ],
+      "name": "image (arm64)",
+      "runner_id": 1000000547,
+      "started_at": "2026-11-12T10:04:27Z",
+      "status": "completed"
+    },
+    {
+      "completed_at": "2026-11-12T10:04:58Z",
+      "conclusion": "success",
+      "labels": [
+        "ubuntu-24.04"
+      ],
+      "name": "lint",
+      "runner_id": 1000000544,
+      "started_at": "2026-11-12T10:04:25Z",
+      "status": "completed"
+    },
+    {
+      "completed_at": "2026-11-12T10:04:41Z",
+      "conclusion": "success",
+      "labels": [
+        "ubuntu-24.04"
+      ],
+      "name": "lockgen",
+      "runner_id": 1000000553,
+      "started_at": "2026-11-12T10:04:37Z",
+      "status": "completed"
+    },
+    {
+      "completed_at": "2026-11-12T10:06:06Z",
+      "conclusion": "success",
+      "labels": [
+        "ubuntu-24.04"
+      ],
+      "name": "test (ubuntu-24.04, 3.14)",
+      "runner_id": 1000000549,
+      "started_at": "2026-11-12T10:04:25Z",
+      "status": "completed"
+    },
+    {
+      "completed_at": "2026-11-12T10:05:34Z",
+      "conclusion": "success",
+      "labels": [
+        "ubuntu-24.04"
+      ],
+      "name": "test (ubuntu-24.04, 3.15)",
+      "runner_id": 1000000548,
+      "started_at": "2026-11-12T10:04:25Z",
+      "status": "completed"
+    },
+    {
+      "completed_at": "2026-11-12T10:08:16Z",
+      "conclusion": "success",
+      "labels": [
+        "windows-2025"
+      ],
+      "name": "test (windows-2025, 3.14)",
+      "runner_id": 1000000550,
+      "started_at": "2026-11-12T10:04:25Z",
+      "status": "completed"
+    },
+    {
+      "completed_at": "2026-11-12T10:05:54Z",
+      "conclusion": "success",
+      "labels": [
+        "windows-2025"
+      ],
+      "name": "test (windows-2025, 3.15)",
+      "runner_id": 1000000546,
+      "started_at": "2026-11-12T10:04:25Z",
+      "status": "completed"
+    },
+    {
+      "completed_at": "2026-11-12T10:06:13Z",
+      "conclusion": "success",
+      "labels": [
+        "macos-26"
+      ],
+      "name": "test-macos",
+      "runner_id": 1000000552,
+      "started_at": "2026-11-12T10:04:37Z",
+      "status": "completed"
+    },
+    {
+      "completed_at": "2026-11-12T10:06:14Z",
+      "conclusion": "skipped",
+      "labels": [
+        "macos-26-intel"
+      ],
+      "name": "test-macos-intel",
+      "runner_id": null,
+      "started_at": "2026-11-12T10:06:14Z",
+      "status": "completed"
+    }
+  ],
+  "total_count": 12
+}

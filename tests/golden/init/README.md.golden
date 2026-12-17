@@ -1,0 +1,53 @@
+# Client infrastructure repository
+
+This repository holds the specification of a client's infrastructure. Today the `infra`
+tool checks it. Later versions will render OpenTofu code and execution packages from it,
+for a person to run. The tool never changes cloud resources.
+
+## Layout
+
+Files marked with * come with later versions of `infra`.
+
+```text
+client.yaml                      the client: id, clouds, accounts, regions, login
+projects/<project>/
+  project.yaml                   the project: environments and people's roles
+  bootstrap/                   * the stage that creates the state backend
+  envs/<environment>/stages/<stage>/
+    spec.yaml                    what the stage should contain
+    stage.yaml                 * status of the stage
+    approvals.yaml             * approvals given by people
+    generated/                 * rendered OpenTofu code; do not edit
+    package/<hash>/            * execution package for a person
+.infra/                        * tool data kept in git: state registry, decision log queue
+```
+
+`infra init` created `.gitignore`, `.gitattributes` and this file. It never overwrites
+an existing file and never writes outside this directory.
+
+## Next steps
+
+1. Write `client.yaml` as described in the `client.yaml` format of the infra
+   documentation (`docs/formats/client.md`).
+2. Put the directory under git: `git init`, then commit. In a repository that already
+   has commits, run `git add --renormalize .` once and commit, so files committed with
+   CRLF get LF.
+3. Files that git already tracks are not affected by `.gitignore`. If a state file
+   (`*.tfstate*`) was ever committed, remove it with `git rm --cached <file>` and treat
+   the state as exposed.
+
+## AWS login (IAM Identity Center)
+
+`infra` does not write your AWS configuration: `~/.aws/config` is shared by all your
+clients. Add a session and a profile yourself, with the values from `client.yaml`:
+
+```ini
+[sso-session <session-name>]
+sso_start_url = <start_url from client.yaml>
+sso_region = <region from client.yaml>
+
+[profile <profile-name>]
+sso_session = <session-name>
+sso_account_id = <account id>
+sso_role_name = <role name>
+```

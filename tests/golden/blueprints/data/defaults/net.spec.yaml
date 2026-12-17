@@ -1,0 +1,22 @@
+# Expanded from a blueprint of infra. This file now belongs to you: edit it
+# like any spec.yaml; infra checks it the same way.
+apiVersion: "infra/v0"
+kind: "Stack"
+metadata:
+  client: "acme"
+  project: "shop"
+  environment: "dev"
+  stage: "net"
+  owner: "team-data"
+  blueprint:
+    name: "data"
+    version: "0.1.0"
+spec:
+  cloud: "aws"
+  region: "eu-central-1"
+  dataClass: "internal"
+  components:
+    - type: "network"
+      name: "main"
+      cidr: "10.0.0.0/20"
+      egress: "none"

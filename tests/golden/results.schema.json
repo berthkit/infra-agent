@@ -1,0 +1,547 @@
+{
+  "CheckResult": {
+    "$defs": {
+      "Finding": {
+        "additionalProperties": false,
+        "description": "A single result reported by the tool, with a stable code.",
+        "properties": {
+          "code": {
+            "pattern": "^[A-Z]+-[A-Z]+-[0-9]{3}$",
+            "title": "Code",
+            "type": "string"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Location"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "message": {
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "error",
+              "blocked",
+              "approval_required",
+              "warning",
+              "info"
+            ],
+            "title": "Severity",
+            "type": "string"
+          },
+          "source": {
+            "pattern": "^[a-z][a-z0-9_.-]*$",
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "severity",
+          "code",
+          "message"
+        ],
+        "title": "Finding",
+        "type": "object"
+      },
+      "Location": {
+        "additionalProperties": false,
+        "description": "Where a finding applies: a file position, a document field or a resource address.",
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Address"
+          },
+          "column": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Column"
+          },
+          "field": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Field"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Line"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Path"
+          }
+        },
+        "title": "Location",
+        "type": "object"
+      }
+    },
+    "additionalProperties": false,
+    "description": "The findings of one check in canonical order; passed is false if any of them fails it.",
+    "properties": {
+      "check": {
+        "pattern": "^[a-z][a-z0-9_.-]*$",
+        "title": "Check",
+        "type": "string"
+      },
+      "findings": {
+        "items": {
+          "$ref": "#/$defs/Finding"
+        },
+        "title": "Findings",
+        "type": "array"
+      },
+      "passed": {
+        "title": "Passed",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "check",
+      "findings",
+      "passed"
+    ],
+    "title": "CheckResult",
+    "type": "object"
+  },
+  "Envelope": {
+    "$defs": {
+      "ExitCode": {
+        "enum": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "title": "ExitCode",
+        "type": "integer"
+      },
+      "Finding": {
+        "additionalProperties": false,
+        "description": "A single result reported by the tool, with a stable code.",
+        "properties": {
+          "code": {
+            "pattern": "^[A-Z]+-[A-Z]+-[0-9]{3}$",
+            "title": "Code",
+            "type": "string"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Location"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "message": {
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "error",
+              "blocked",
+              "approval_required",
+              "warning",
+              "info"
+            ],
+            "title": "Severity",
+            "type": "string"
+          },
+          "source": {
+            "pattern": "^[a-z][a-z0-9_.-]*$",
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "severity",
+          "code",
+          "message"
+        ],
+        "title": "Finding",
+        "type": "object"
+      },
+      "JsonValue": {},
+      "Location": {
+        "additionalProperties": false,
+        "description": "Where a finding applies: a file position, a document field or a resource address.",
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Address"
+          },
+          "column": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Column"
+          },
+          "field": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Field"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Line"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Path"
+          }
+        },
+        "title": "Location",
+        "type": "object"
+      }
+    },
+    "additionalProperties": false,
+    "description": "The single JSON document printed on stdout in ``--json`` mode.",
+    "properties": {
+      "data": {
+        "anyOf": [
+          {
+            "additionalProperties": {
+              "$ref": "#/$defs/JsonValue"
+            },
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Data"
+      },
+      "exit_code": {
+        "$ref": "#/$defs/ExitCode"
+      },
+      "findings": {
+        "items": {
+          "$ref": "#/$defs/Finding"
+        },
+        "title": "Findings",
+        "type": "array"
+      },
+      "schema": {
+        "const": "infra.cli/v0",
+        "default": "infra.cli/v0",
+        "title": "Schema",
+        "type": "string"
+      },
+      "status": {
+        "enum": [
+          "ok",
+          "error",
+          "blocked",
+          "approval_required"
+        ],
+        "title": "Status",
+        "type": "string"
+      }
+    },
+    "required": [
+      "status",
+      "exit_code",
+      "findings",
+      "data"
+    ],
+    "title": "Envelope",
+    "type": "object"
+  },
+  "Finding": {
+    "$defs": {
+      "Location": {
+        "additionalProperties": false,
+        "description": "Where a finding applies: a file position, a document field or a resource address.",
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Address"
+          },
+          "column": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Column"
+          },
+          "field": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Field"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Line"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Path"
+          }
+        },
+        "title": "Location",
+        "type": "object"
+      }
+    },
+    "additionalProperties": false,
+    "description": "A single result reported by the tool, with a stable code.",
+    "properties": {
+      "code": {
+        "pattern": "^[A-Z]+-[A-Z]+-[0-9]{3}$",
+        "title": "Code",
+        "type": "string"
+      },
+      "location": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Location"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "message": {
+        "minLength": 1,
+        "title": "Message",
+        "type": "string"
+      },
+      "severity": {
+        "enum": [
+          "error",
+          "blocked",
+          "approval_required",
+          "warning",
+          "info"
+        ],
+        "title": "Severity",
+        "type": "string"
+      },
+      "source": {
+        "pattern": "^[a-z][a-z0-9_.-]*$",
+        "title": "Source",
+        "type": "string"
+      }
+    },
+    "required": [
+      "source",
+      "severity",
+      "code",
+      "message"
+    ],
+    "title": "Finding",
+    "type": "object"
+  },
+  "Location": {
+    "additionalProperties": false,
+    "description": "Where a finding applies: a file position, a document field or a resource address.",
+    "properties": {
+      "address": {
+        "anyOf": [
+          {
+            "minLength": 1,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Address"
+      },
+      "column": {
+        "anyOf": [
+          {
+            "minimum": 1,
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Column"
+      },
+      "field": {
+        "anyOf": [
+          {
+            "minLength": 1,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Field"
+      },
+      "line": {
+        "anyOf": [
+          {
+            "minimum": 1,
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Line"
+      },
+      "path": {
+        "anyOf": [
+          {
+            "minLength": 1,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Path"
+      }
+    },
+    "title": "Location",
+    "type": "object"
+  }
+}
