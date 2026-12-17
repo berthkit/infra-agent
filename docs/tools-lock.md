@@ -83,8 +83,8 @@ A client who runs an execution package with their own `tofu` needs at least the 
 
 | Line | Minimum patch | Source |
 | --- | --- | --- |
-| 1.12 | 1.12.12 | `gh release view v1.12.12 -R opentofu/opentofu`: the fix #4811 (read 2026-11-10) |
-| 1.13 | 1.13.9 | release v1.13.9 with the fix #4811 (read 2026-11-10) |
+| 1.12 | 1.12.14 | release v1.12.14 with the fix of GHSA-6v8p-grxf-g7q5; has #4811 since 1.12.12 (read 2026-12-17) |
+| 1.13 | 1.13.12 | release v1.13.12 with the fix of GHSA-6v8p-grxf-g7q5; has #4811 since 1.13.9 (read 2026-12-17) |
 
 When you bump `tofu`, look at the newest patches of both lines (`gh release list -R opentofu/opentofu`) and update this table in the same commit.
 

@@ -13,7 +13,7 @@ EXPECTED_VERSIONS = {
     "infracost": "0.10.49",
     "tflint": "0.66.0",
     "tflint-ruleset-aws": "0.50.0",
-    "tofu": "1.13.9",
+    "tofu": "1.13.12",
 }
 
 
