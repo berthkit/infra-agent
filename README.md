@@ -4,7 +4,7 @@ Berthkit is a command line tool, `infra`, for describing cloud infrastructure on
 
 ## Status
 
-Berthkit is in development. There is no stable release: a `dev` version on PyPI is an early preview, not meant for use. The file formats (`v0`) and the `--json` output can change in incompatible ways.
+Berthkit is in development. There is no release yet, and no package on PyPI: run it from a clone of this repository. The file formats (`v0`) and the `--json` output can change in incompatible ways.
 
 What works today:
 

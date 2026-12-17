@@ -17,190 +17,350 @@
 id = "CVE-2026-116587"
 package = "github.com/go-jose/go-jose/v4"
 path = "/usr/local/bin/conftest"
-reason = "Grype: GHSA-mgcc-cww5-fp2q. Concerns CPU use when a crafted JWK with an RSA key is parsed. No Conftest release after 0.71.1 (2026-10-06) as of 2026-12-15; a patched one is requested in open-policy-agent/conftest#1462 (open). infra runs conftest only to read its version."
-reviewed = 2026-12-15
+reason = "Grype: GHSA-mgcc-cww5-fp2q. Concerns CPU use when a crafted JWK with an RSA key is parsed. No Conftest release after 0.71.1 (2026-10-06) as of 2026-12-17; a patched one is requested in open-policy-agent/conftest#1462 (open). infra runs conftest only to read its version."
+reviewed = 2026-12-17
 expires = 2027-01-14
 
 [[ignore]]
 id = "CVE-2026-116591"
 package = "github.com/klauspost/compress"
 path = "/usr/local/bin/conftest"
-reason = "Grype: GHSA-fpmh-frq8-7rj8. Concerns a panic when a crafted zstd frame is decompressed. No Conftest release after 0.71.1 (2026-10-06) as of 2026-12-15; a patched one is requested in open-policy-agent/conftest#1462 (open). infra runs conftest only to read its version."
-reviewed = 2026-12-15
+reason = "Grype: GHSA-fpmh-frq8-7rj8. Concerns a panic when a crafted zstd frame is decompressed. No Conftest release after 0.71.1 (2026-10-06) as of 2026-12-17; a patched one is requested in open-policy-agent/conftest#1462 (open). infra runs conftest only to read its version."
+reviewed = 2026-12-17
 expires = 2027-01-14
 
 [[ignore]]
 id = "CVE-2026-78659"
 package = "golang.org/x/net"
 path = "/usr/local/bin/conftest"
-reason = "Grype: GO-2026-6603. Concerns memory use of an HTTP/2 server. No Conftest release after 0.71.1 (2026-10-06) as of 2026-12-15; a patched one is requested in open-policy-agent/conftest#1462 (open). infra runs conftest only to read its version."
-reviewed = 2026-12-15
+reason = "Grype: GO-2026-6603. Concerns memory use of an HTTP/2 server. No Conftest release after 0.71.1 (2026-10-06) as of 2026-12-17; a patched one is requested in open-policy-agent/conftest#1462 (open). infra runs conftest only to read its version."
+reviewed = 2026-12-17
 expires = 2027-01-14
 
 [[ignore]]
 id = "CVE-2026-78660"
 package = "golang.org/x/net"
 path = "/usr/local/bin/conftest"
-reason = "Grype: GO-2026-6610. Concerns an HTTP/2 to HTTP/1 reverse proxy. No Conftest release after 0.71.1 (2026-10-06) as of 2026-12-15; a patched one is requested in open-policy-agent/conftest#1462 (open). infra runs conftest only to read its version."
-reviewed = 2026-12-15
+reason = "Grype: GO-2026-6610. Concerns an HTTP/2 to HTTP/1 reverse proxy. No Conftest release after 0.71.1 (2026-10-06) as of 2026-12-17; a patched one is requested in open-policy-agent/conftest#1462 (open). infra runs conftest only to read its version."
+reviewed = 2026-12-17
 expires = 2027-01-14
 
 [[ignore]]
 id = "CVE-2026-78663"
 package = "golang.org/x/net"
 path = "/usr/local/bin/conftest"
-reason = "Grype: GO-2026-6612. Concerns an HTTP/2 server, and Conftest is only a client. No Conftest release after 0.71.1 (2026-10-06) as of 2026-12-15; a patched one is requested in open-policy-agent/conftest#1462 (open). infra runs conftest only to read its version."
-reviewed = 2026-12-15
+reason = "Grype: GO-2026-6612. Concerns an HTTP/2 server, and Conftest is only a client. No Conftest release after 0.71.1 (2026-10-06) as of 2026-12-17; a patched one is requested in open-policy-agent/conftest#1462 (open). infra runs conftest only to read its version."
+reviewed = 2026-12-17
 expires = 2027-01-14
 
 [[ignore]]
 id = "CVE-2026-78669"
 package = "golang.org/x/net"
 path = "/usr/local/bin/conftest"
-reason = "Grype: GO-2026-6611. Concerns CPU use of an HTTP/2 client or server with a hostile peer. No Conftest release after 0.71.1 (2026-10-06) as of 2026-12-15; a patched one is requested in open-policy-agent/conftest#1462 (open). infra runs conftest only to read its version."
-reviewed = 2026-12-15
+reason = "Grype: GO-2026-6611. Concerns CPU use of an HTTP/2 client or server with a hostile peer. No Conftest release after 0.71.1 (2026-10-06) as of 2026-12-17; a patched one is requested in open-policy-agent/conftest#1462 (open). infra runs conftest only to read its version."
+reviewed = 2026-12-17
 expires = 2027-01-14
 
 [[ignore]]
 id = "CVE-2026-97032"
 package = "golang.org/x/net"
 path = "/usr/local/bin/conftest"
-reason = "Grype: GO-2026-6617. Concerns a crash of an HTTP/2 server. No Conftest release after 0.71.1 (2026-10-06) as of 2026-12-15; a patched one is requested in open-policy-agent/conftest#1462 (open). infra runs conftest only to read its version."
-reviewed = 2026-12-15
+reason = "Grype: GO-2026-6617. Concerns a crash of an HTTP/2 server. No Conftest release after 0.71.1 (2026-10-06) as of 2026-12-17; a patched one is requested in open-policy-agent/conftest#1462 (open). infra runs conftest only to read its version."
+reviewed = 2026-12-17
 expires = 2027-01-14
 
 [[ignore]]
 id = "CVE-2026-56866"
 package = "stdlib"
 path = "/usr/local/bin/conftest"
-reason = "Grype: GO-2026-6605. Concerns an HTTP/1 client that sends CONNECT with a body. No Conftest release after 0.71.1 (2026-10-06) as of 2026-12-15; a patched one is requested in open-policy-agent/conftest#1462 (open). infra runs conftest only to read its version."
-reviewed = 2026-12-15
+reason = "Grype: GO-2026-6605. Concerns an HTTP/1 client that sends CONNECT with a body. No Conftest release after 0.71.1 (2026-10-06) as of 2026-12-17; a patched one is requested in open-policy-agent/conftest#1462 (open). infra runs conftest only to read its version."
+reviewed = 2026-12-17
 expires = 2027-01-14
 
 [[ignore]]
 id = "CVE-2026-78659"
 package = "stdlib"
 path = "/usr/local/bin/conftest"
-reason = "Grype: GO-2026-6603. Concerns memory use of an HTTP/2 server. No Conftest release after 0.71.1 (2026-10-06) as of 2026-12-15; a patched one is requested in open-policy-agent/conftest#1462 (open). infra runs conftest only to read its version."
-reviewed = 2026-12-15
+reason = "Grype: GO-2026-6603. Concerns memory use of an HTTP/2 server. No Conftest release after 0.71.1 (2026-10-06) as of 2026-12-17; a patched one is requested in open-policy-agent/conftest#1462 (open). infra runs conftest only to read its version."
+reviewed = 2026-12-17
 expires = 2027-01-14
 
 [[ignore]]
 id = "CVE-2026-78660"
 package = "stdlib"
 path = "/usr/local/bin/conftest"
-reason = "Grype: GO-2026-6610. Concerns an HTTP/2 to HTTP/1 reverse proxy. No Conftest release after 0.71.1 (2026-10-06) as of 2026-12-15; a patched one is requested in open-policy-agent/conftest#1462 (open). infra runs conftest only to read its version."
-reviewed = 2026-12-15
+reason = "Grype: GO-2026-6610. Concerns an HTTP/2 to HTTP/1 reverse proxy. No Conftest release after 0.71.1 (2026-10-06) as of 2026-12-17; a patched one is requested in open-policy-agent/conftest#1462 (open). infra runs conftest only to read its version."
+reviewed = 2026-12-17
 expires = 2027-01-14
 
 [[ignore]]
 id = "CVE-2026-78663"
 package = "stdlib"
 path = "/usr/local/bin/conftest"
-reason = "Grype: GO-2026-6612. Concerns an HTTP/2 server, and Conftest is only a client. No Conftest release after 0.71.1 (2026-10-06) as of 2026-12-15; a patched one is requested in open-policy-agent/conftest#1462 (open). infra runs conftest only to read its version."
-reviewed = 2026-12-15
+reason = "Grype: GO-2026-6612. Concerns an HTTP/2 server, and Conftest is only a client. No Conftest release after 0.71.1 (2026-10-06) as of 2026-12-17; a patched one is requested in open-policy-agent/conftest#1462 (open). infra runs conftest only to read its version."
+reviewed = 2026-12-17
 expires = 2027-01-14
 
 [[ignore]]
 id = "CVE-2026-78669"
 package = "stdlib"
 path = "/usr/local/bin/conftest"
-reason = "Grype: GO-2026-6611. Concerns CPU use of an HTTP/2 client or server with a hostile peer. No Conftest release after 0.71.1 (2026-10-06) as of 2026-12-15; a patched one is requested in open-policy-agent/conftest#1462 (open). infra runs conftest only to read its version."
-reviewed = 2026-12-15
+reason = "Grype: GO-2026-6611. Concerns CPU use of an HTTP/2 client or server with a hostile peer. No Conftest release after 0.71.1 (2026-10-06) as of 2026-12-17; a patched one is requested in open-policy-agent/conftest#1462 (open). infra runs conftest only to read its version."
+reviewed = 2026-12-17
 expires = 2027-01-14
 
 [[ignore]]
 id = "CVE-2026-94439"
 package = "stdlib"
 path = "/usr/local/bin/conftest"
-reason = "Grype: GO-2026-6613. Concerns an HTTP/1 server that answers CONNECT. No Conftest release after 0.71.1 (2026-10-06) as of 2026-12-15; a patched one is requested in open-policy-agent/conftest#1462 (open). infra runs conftest only to read its version."
-reviewed = 2026-12-15
+reason = "Grype: GO-2026-6613. Concerns an HTTP/1 server that answers CONNECT. No Conftest release after 0.71.1 (2026-10-06) as of 2026-12-17; a patched one is requested in open-policy-agent/conftest#1462 (open). infra runs conftest only to read its version."
+reviewed = 2026-12-17
 expires = 2027-01-14
 
 [[ignore]]
 id = "CVE-2026-94440"
 package = "stdlib"
 path = "/usr/local/bin/conftest"
-reason = "Grype: GO-2026-6608. Concerns memory use when a multipart form is parsed. No Conftest release after 0.71.1 (2026-10-06) as of 2026-12-15; a patched one is requested in open-policy-agent/conftest#1462 (open). infra runs conftest only to read its version."
-reviewed = 2026-12-15
+reason = "Grype: GO-2026-6608. Concerns memory use when a multipart form is parsed. No Conftest release after 0.71.1 (2026-10-06) as of 2026-12-17; a patched one is requested in open-policy-agent/conftest#1462 (open). infra runs conftest only to read its version."
+reviewed = 2026-12-17
 expires = 2027-01-14
 
 [[ignore]]
 id = "CVE-2026-97031"
 package = "stdlib"
 path = "/usr/local/bin/conftest"
-reason = "Grype: GO-2026-6607. Concerns memory use of a TLS server that gets a crafted ECH extension. No Conftest release after 0.71.1 (2026-10-06) as of 2026-12-15; a patched one is requested in open-policy-agent/conftest#1462 (open). infra runs conftest only to read its version."
-reviewed = 2026-12-15
+reason = "Grype: GO-2026-6607. Concerns memory use of a TLS server that gets a crafted ECH extension. No Conftest release after 0.71.1 (2026-10-06) as of 2026-12-17; a patched one is requested in open-policy-agent/conftest#1462 (open). infra runs conftest only to read its version."
+reviewed = 2026-12-17
 expires = 2027-01-14
 
 [[ignore]]
 id = "CVE-2026-97032"
 package = "stdlib"
 path = "/usr/local/bin/conftest"
-reason = "Grype: GO-2026-6617. Concerns a crash of an HTTP/2 server. No Conftest release after 0.71.1 (2026-10-06) as of 2026-12-15; a patched one is requested in open-policy-agent/conftest#1462 (open). infra runs conftest only to read its version."
-reviewed = 2026-12-15
+reason = "Grype: GO-2026-6617. Concerns a crash of an HTTP/2 server. No Conftest release after 0.71.1 (2026-10-06) as of 2026-12-17; a patched one is requested in open-policy-agent/conftest#1462 (open). infra runs conftest only to read its version."
+reviewed = 2026-12-17
 expires = 2027-01-14
 
 [[ignore]]
 id = "CVE-2026-116587"
 package = "github.com/go-jose/go-jose/v4"
 path = "/usr/local/bin/tofu"
-reason = "Grype: GHSA-mgcc-cww5-fp2q. Concerns CPU use when a crafted JWK with an RSA key is parsed. Fixed on main only (go.mod of opentofu/opentofu: v4.1.6 on main, v4.1.4 on v1.13); tofu 1.13.11 and branch v1.13 have the same version as of 2026-12-15. infra runs tofu only to read its version."
-reviewed = 2026-12-15
+reason = "Grype: GHSA-mgcc-cww5-fp2q. Concerns CPU use when a crafted JWK with an RSA key is parsed. Fixed on main only (go.mod of opentofu/opentofu: v4.1.6 on main, v4.1.4 on v1.13); tofu 1.13.12 and branch v1.13 have the same version as of 2026-12-17. infra runs tofu only to read its version."
+reviewed = 2026-12-17
 expires = 2027-01-14
 
 [[ignore]]
 id = "CVE-2026-116591"
 package = "github.com/klauspost/compress"
 path = "/usr/local/bin/tofu"
-reason = "Grype: GHSA-fpmh-frq8-7rj8. Concerns a panic when a crafted zstd frame is decompressed. Fixed on main only, with no backport because of its low impact (opentofu/opentofu#4824); tofu 1.13.11 and branch v1.13 have the same version as of 2026-12-15. infra runs tofu only to read its version."
-reviewed = 2026-12-15
+reason = "Grype: GHSA-fpmh-frq8-7rj8. Concerns a panic when a crafted zstd frame is decompressed. Fixed on main only, with no backport because of its low impact (opentofu/opentofu#4824); tofu 1.13.12 and branch v1.13 have the same version as of 2026-12-17. infra runs tofu only to read its version."
+reviewed = 2026-12-17
 expires = 2027-01-14
 
 [[ignore]]
 id = "CVE-2026-78659"
 package = "golang.org/x/net"
 path = "/usr/local/bin/tofu"
-reason = "Grype: GO-2026-6603. Concerns memory use of an HTTP/2 server. OpenTofu calls it a false positive, as tofu runs no HTTP/2 server (opentofu/opentofu#4670); tofu 1.13.11 and branch v1.13 have the same version as of 2026-12-15. infra runs tofu only to read its version."
-reviewed = 2026-12-15
+reason = "Grype: GO-2026-6603. Concerns memory use of an HTTP/2 server. OpenTofu calls it a false positive, as tofu runs no HTTP/2 server (opentofu/opentofu#4670); tofu 1.13.12 and branch v1.13 have the same version as of 2026-12-17. infra runs tofu only to read its version."
+reviewed = 2026-12-17
 expires = 2027-01-14
 
 [[ignore]]
 id = "CVE-2026-78660"
 package = "golang.org/x/net"
 path = "/usr/local/bin/tofu"
-reason = "Grype: GO-2026-6610. Concerns an HTTP/2 to HTTP/1 reverse proxy. OpenTofu fixed it in the Go standard library only (opentofu/opentofu#4674, #4681); for x/net, tofu 1.13.11 and branch v1.13 have the same version as of 2026-12-15. infra runs tofu only to read its version."
-reviewed = 2026-12-15
+reason = "Grype: GO-2026-6610. Concerns an HTTP/2 to HTTP/1 reverse proxy. OpenTofu fixed it in the Go standard library only (opentofu/opentofu#4674, #4681); for x/net, tofu 1.13.12 and branch v1.13 have the same version as of 2026-12-17. infra runs tofu only to read its version."
+reviewed = 2026-12-17
 expires = 2027-01-14
 
 [[ignore]]
 id = "CVE-2026-78663"
 package = "golang.org/x/net"
 path = "/usr/local/bin/tofu"
-reason = "Grype: GO-2026-6612. Concerns an HTTP/2 server, and tofu is only a client. OpenTofu calls it a false positive and will take no action (opentofu/opentofu#4676, #4951); tofu 1.13.11 and branch v1.13 have the same version as of 2026-12-15. infra runs tofu only to read its version."
-reviewed = 2026-12-15
+reason = "Grype: GO-2026-6612. Concerns an HTTP/2 server, and tofu is only a client. OpenTofu calls it a false positive and will take no action (opentofu/opentofu#4676, #4951); tofu 1.13.12 and branch v1.13 have the same version as of 2026-12-17. infra runs tofu only to read its version."
+reviewed = 2026-12-17
 expires = 2027-01-14
 
 [[ignore]]
 id = "CVE-2026-78669"
 package = "golang.org/x/net"
 path = "/usr/local/bin/tofu"
-reason = "Grype: GO-2026-6611. Concerns CPU use of an HTTP/2 client or server with a hostile peer. OpenTofu fixed it in the Go standard library only (opentofu/opentofu#4675, #4681); for x/net, tofu 1.13.11 and branch v1.13 have the same version as of 2026-12-15. infra runs tofu only to read its version."
-reviewed = 2026-12-15
+reason = "Grype: GO-2026-6611. Concerns CPU use of an HTTP/2 client or server with a hostile peer. OpenTofu fixed it in the Go standard library only (opentofu/opentofu#4675, #4681); for x/net, tofu 1.13.12 and branch v1.13 have the same version as of 2026-12-17. infra runs tofu only to read its version."
+reviewed = 2026-12-17
 expires = 2027-01-14
 
 [[ignore]]
 id = "CVE-2026-97032"
 package = "golang.org/x/net"
 path = "/usr/local/bin/tofu"
-reason = "Grype: GO-2026-6617. Concerns a crash of an HTTP/2 server. OpenTofu calls it a false positive, as tofu runs no HTTP/2 server (opentofu/opentofu#4678); tofu 1.13.11 and branch v1.13 have the same version as of 2026-12-15. infra runs tofu only to read its version."
-reviewed = 2026-12-15
+reason = "Grype: GO-2026-6617. Concerns a crash of an HTTP/2 server. OpenTofu calls it a false positive, as tofu runs no HTTP/2 server (opentofu/opentofu#4678); tofu 1.13.12 and branch v1.13 have the same version as of 2026-12-17. infra runs tofu only to read its version."
+reviewed = 2026-12-17
 expires = 2027-01-14
 
 [[ignore]]
 id = "CVE-2026-84445"
 package = "google.golang.org/grpc"
 path = "/usr/local/bin/tofu"
-reason = "Grype: GHSA-2v4p-qf9q-27wj. Concerns a crash of a gRPC server that uses xDS. OpenTofu found the code unreachable in tofu and fixes it on main only (opentofu/opentofu#4609); tofu 1.13.11 and branch v1.13 have the same version as of 2026-12-15. infra runs tofu only to read its version."
-reviewed = 2026-12-15
+reason = "Grype: GHSA-2v4p-qf9q-27wj. Concerns a crash of a gRPC server that uses xDS. OpenTofu found the code unreachable in tofu and fixes it on main only (opentofu/opentofu#4609); tofu 1.13.12 and branch v1.13 have the same version as of 2026-12-17. infra runs tofu only to read its version."
+reviewed = 2026-12-17
+expires = 2027-01-14
+
+[[ignore]]
+id = "CVE-2026-97044"
+package = "golang.org/x/net"
+path = "/usr/local/bin/conftest"
+reason = "Grype: GO-2026-7051. Concerns CPU use when a very long, invalid host name is converted to ASCII. No Conftest release after 0.71.1 (2026-10-06) as of 2026-12-17; main has Go 1.27.5 since 2026-12-15. infra runs conftest only to read its version."
+reviewed = 2026-12-17
+expires = 2027-01-14
+
+[[ignore]]
+id = "CVE-2026-97044"
+package = "stdlib"
+path = "/usr/local/bin/conftest"
+reason = "Grype: GO-2026-7051. Concerns CPU use when a very long, invalid host name is converted to ASCII. No Conftest release after 0.71.1 (2026-10-06) as of 2026-12-17; main has Go 1.27.5 since 2026-12-15. infra runs conftest only to read its version."
+reviewed = 2026-12-17
+expires = 2027-01-14
+
+[[ignore]]
+id = "CVE-2026-97047"
+package = "stdlib"
+path = "/usr/local/bin/conftest"
+reason = "Grype: GO-2026-7052. Concerns CPU use of an HTTP/2 server or reverse proxy that gets very many trailers. No Conftest release after 0.71.1 (2026-10-06) as of 2026-12-17; main has Go 1.27.5 since 2026-12-15. infra runs conftest only to read its version."
+reviewed = 2026-12-17
+expires = 2027-01-14
+
+[[ignore]]
+id = "CVE-2026-97048"
+package = "stdlib"
+path = "/usr/local/bin/conftest"
+reason = "Grype: GO-2026-7037. Concerns memory use when a crafted Content-Type or Content-Disposition header of a form is parsed. No Conftest release after 0.71.1 (2026-10-06) as of 2026-12-17; main has Go 1.27.5 since 2026-12-15. infra runs conftest only to read its version."
+reviewed = 2026-12-17
+expires = 2027-01-14
+
+[[ignore]]
+id = "CVE-2026-97050"
+package = "stdlib"
+path = "/usr/local/bin/conftest"
+reason = "Grype: GO-2026-7038. Concerns CPU and memory use when crafted JSON is decoded. No Conftest release after 0.71.1 (2026-10-06) as of 2026-12-17; main has Go 1.27.5 since 2026-12-15. infra runs conftest only to read its version."
+reviewed = 2026-12-17
+expires = 2027-01-14
+
+[[ignore]]
+id = "CVE-2026-97044"
+package = "golang.org/x/net"
+path = "/usr/local/bin/infracost"
+reason = "Grype: GO-2026-7051. Concerns CPU use when a very long, invalid host name is converted to ASCII. The newest Infracost release, 0.10.54 (2026-12-03), has Go 1.26.11 and x/net 0.62.0, so it is not fixed either, as of 2026-12-17. infra runs infracost only to read its version."
+reviewed = 2026-12-17
+expires = 2027-01-14
+
+[[ignore]]
+id = "CVE-2026-97044"
+package = "stdlib"
+path = "/usr/local/bin/infracost"
+reason = "Grype: GO-2026-7051. Concerns CPU use when a very long, invalid host name is converted to ASCII. The newest Infracost release, 0.10.54 (2026-12-03), has Go 1.26.11 and x/net 0.62.0, so it is not fixed either, as of 2026-12-17. infra runs infracost only to read its version."
+reviewed = 2026-12-17
+expires = 2027-01-14
+
+[[ignore]]
+id = "CVE-2026-97047"
+package = "stdlib"
+path = "/usr/local/bin/infracost"
+reason = "Grype: GO-2026-7052. Concerns CPU use of an HTTP/2 server or reverse proxy that gets very many trailers. The newest Infracost release, 0.10.54 (2026-12-03), has Go 1.26.11 and x/net 0.62.0, so it is not fixed either, as of 2026-12-17. infra runs infracost only to read its version."
+reviewed = 2026-12-17
+expires = 2027-01-14
+
+[[ignore]]
+id = "CVE-2026-97048"
+package = "stdlib"
+path = "/usr/local/bin/infracost"
+reason = "Grype: GO-2026-7037. Concerns memory use when a crafted Content-Type or Content-Disposition header of a form is parsed. The newest Infracost release, 0.10.54 (2026-12-03), has Go 1.26.11 and x/net 0.62.0, so it is not fixed either, as of 2026-12-17. infra runs infracost only to read its version."
+reviewed = 2026-12-17
+expires = 2027-01-14
+
+[[ignore]]
+id = "CVE-2026-97044"
+package = "golang.org/x/net"
+path = "/usr/local/bin/tflint"
+reason = "Grype: GO-2026-7051. Concerns CPU use when a very long, invalid host name is converted to ASCII. No tflint release after 0.66.0 (2026-11-08) as of 2026-12-17. infra runs tflint only to read its version."
+reviewed = 2026-12-17
+expires = 2027-01-14
+
+[[ignore]]
+id = "CVE-2026-97044"
+package = "stdlib"
+path = "/usr/local/bin/tflint"
+reason = "Grype: GO-2026-7051. Concerns CPU use when a very long, invalid host name is converted to ASCII. No tflint release after 0.66.0 (2026-11-08) as of 2026-12-17. infra runs tflint only to read its version."
+reviewed = 2026-12-17
+expires = 2027-01-14
+
+[[ignore]]
+id = "CVE-2026-97048"
+package = "stdlib"
+path = "/usr/local/bin/tflint"
+reason = "Grype: GO-2026-7037. Concerns memory use when a crafted Content-Type or Content-Disposition header of a form is parsed. No tflint release after 0.66.0 (2026-11-08) as of 2026-12-17. infra runs tflint only to read its version."
+reviewed = 2026-12-17
+expires = 2027-01-14
+
+[[ignore]]
+id = "CVE-2026-97044"
+package = "golang.org/x/net"
+path = "/opt/tflint/plugins/github.com/terraform-linters/tflint-ruleset-aws/0.50.0/tflint-ruleset-aws"
+reason = "Grype: GO-2026-7051. Concerns CPU use when a very long, invalid host name is converted to ASCII. No release of the ruleset after 0.50.0 (2026-10-23) as of 2026-12-17. infra checks the sum of the plugin and does not start it."
+reviewed = 2026-12-17
+expires = 2027-01-14
+
+[[ignore]]
+id = "CVE-2026-97044"
+package = "stdlib"
+path = "/opt/tflint/plugins/github.com/terraform-linters/tflint-ruleset-aws/0.50.0/tflint-ruleset-aws"
+reason = "Grype: GO-2026-7051. Concerns CPU use when a very long, invalid host name is converted to ASCII. No release of the ruleset after 0.50.0 (2026-10-23) as of 2026-12-17. infra checks the sum of the plugin and does not start it."
+reviewed = 2026-12-17
+expires = 2027-01-14
+
+[[ignore]]
+id = "CVE-2026-97047"
+package = "stdlib"
+path = "/opt/tflint/plugins/github.com/terraform-linters/tflint-ruleset-aws/0.50.0/tflint-ruleset-aws"
+reason = "Grype: GO-2026-7052. Concerns CPU use of an HTTP/2 server or reverse proxy that gets very many trailers. No release of the ruleset after 0.50.0 (2026-10-23) as of 2026-12-17. infra checks the sum of the plugin and does not start it."
+reviewed = 2026-12-17
+expires = 2027-01-14
+
+[[ignore]]
+id = "CVE-2026-97048"
+package = "stdlib"
+path = "/opt/tflint/plugins/github.com/terraform-linters/tflint-ruleset-aws/0.50.0/tflint-ruleset-aws"
+reason = "Grype: GO-2026-7037. Concerns memory use when a crafted Content-Type or Content-Disposition header of a form is parsed. No release of the ruleset after 0.50.0 (2026-10-23) as of 2026-12-17. infra checks the sum of the plugin and does not start it."
+reviewed = 2026-12-17
+expires = 2027-01-14
+
+[[ignore]]
+id = "CVE-2026-97050"
+package = "stdlib"
+path = "/opt/tflint/plugins/github.com/terraform-linters/tflint-ruleset-aws/0.50.0/tflint-ruleset-aws"
+reason = "Grype: GO-2026-7038. Concerns CPU and memory use when crafted JSON is decoded. No release of the ruleset after 0.50.0 (2026-10-23) as of 2026-12-17. infra checks the sum of the plugin and does not start it."
+reviewed = 2026-12-17
+expires = 2027-01-14
+
+[[ignore]]
+id = "CVE-2026-97044"
+package = "golang.org/x/net"
+path = "/usr/local/bin/tofu"
+reason = "Grype: GO-2026-7051. Concerns CPU use when a very long, invalid host name is converted to ASCII. The newest release, tofu 1.13.12 (2026-12-17), still has x/net 0.57.0; it fixes only the Go standard library. infra runs tofu only to read its version."
+reviewed = 2026-12-17
+expires = 2027-01-14
+
+[[ignore]]
+id = "CVE-2026-150246"
+package = "login.defs"
+path = "/var/lib/dpkg/status"
+reason = "Concerns usermod run by a privileged process with an argument that a local attacker controls; a public exploit exists. Fixed in Debian 1:4.17.5-0+deb13u1 (DSA-6714-1), but python:3.14.11-slim-trixie has no newer digest as of 2026-12-17. The image runs as uid 10001, and nothing in it calls usermod; the build calls useradd with fixed arguments."
+reviewed = 2026-12-17
+expires = 2027-01-14
+
+[[ignore]]
+id = "CVE-2026-150246"
+package = "passwd"
+path = "/var/lib/dpkg/status"
+reason = "Concerns usermod run by a privileged process with an argument that a local attacker controls; a public exploit exists. Fixed in Debian 1:4.17.5-0+deb13u1 (DSA-6714-1), but python:3.14.11-slim-trixie has no newer digest as of 2026-12-17. The image runs as uid 10001, and nothing in it calls usermod; the build calls useradd with fixed arguments."
+reviewed = 2026-12-17
 expires = 2027-01-14
