@@ -146,34 +146,34 @@ tools:
           sha256: "1a59756c60bac26dd36b61b666c71ea2d39d162186f22dfdf3ef3c29c1a6aa85"
   tofu:
     install: "archive"
-    version: "1.13.9"
-    release: "https://github.com/opentofu/opentofu/releases/tag/v1.13.9"
+    version: "1.13.12"
+    release: "https://github.com/opentofu/opentofu/releases/tag/v1.13.12"
     platforms:
       darwin_arm64:
         archive:
-          name: "tofu_1.13.9_darwin_arm64.tar.gz"
-          sha256: "496f4c3064b5c3bff79174b3dae4faaf65a66774eb8e2bf074f895412c5f124f"
+          name: "tofu_1.13.12_darwin_arm64.tar.gz"
+          sha256: "12f61c1179823f2026f62c98c47bbb1a877e6a0b31a895adb864ede393dab655"
         binary:
           member: "tofu"
-          sha256: "650a88f830c7e46975eb6aa8e36c0df7ff66e040a3a1914ba195ee722b0b913e"
+          sha256: "e8ac1f40c756887fe25a30b6c8235b092a59602ae7325c6986c3e675679ce9d7"
       linux_amd64:
         archive:
-          name: "tofu_1.13.9_linux_amd64.tar.gz"
-          sha256: "b34b327cc1ef07178207b6f2cd1f5276537d3e5b7be316500f6dac50d4c0a857"
+          name: "tofu_1.13.12_linux_amd64.tar.gz"
+          sha256: "febcebe26ebe2929634b30af516666aa37ca41a96d327c05282180e3f135eaa7"
         binary:
           member: "tofu"
-          sha256: "9ce9173bf161f6466ef57dab7edebe8f55089fdf81caa967415323c25d004990"
+          sha256: "0e6757950e66eabfb5cabbee62d23a0c4e87fdfd06c6c06396baa170e804e0f7"
       linux_arm64:
         archive:
-          name: "tofu_1.13.9_linux_arm64.tar.gz"
-          sha256: "5dc196dde75b667e4806d358310ec96742774cd0993c54c1237efee5644b69b8"
+          name: "tofu_1.13.12_linux_arm64.tar.gz"
+          sha256: "527353c62e14b9204064511e0b41edf01891e920f4ae916bf729513ac850ddc1"
         binary:
           member: "tofu"
-          sha256: "aeb19f94f41268f14bbb4771ece083e91ee871a77221b126048166864426d9d3"
+          sha256: "1b97265afd92a66b02d6d411a39f7a4326c58cb346ce27fd86ad2ffa36fffeb9"
       windows_amd64:
         archive:
-          name: "tofu_1.13.9_windows_amd64.zip"
-          sha256: "b23a811741911baa829aa7d3d3718626c549e8934546822b0e9b99b9fba75e4e"
+          name: "tofu_1.13.12_windows_amd64.zip"
+          sha256: "94cda459f6162a50fe1885dfc56ef38fd5407bccc61eea54bad82259d8397489"
         binary:
           member: "tofu.exe"
-          sha256: "7a71d4627b169710267f2b89c9be98e3d03fdf77b55b21714bffd7db1d321117"
+          sha256: "a1c52593f9819c86bda673198a9741559b73a0d524b167e880c4bf9dbf33d4bf"
