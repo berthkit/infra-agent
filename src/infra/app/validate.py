@@ -3,7 +3,8 @@
 The whole project, whatever the environment or stage of the directory (P5): the
 environments of project.yaml together with the directories of ``envs/`` (D2), in each the
 stages of ``stages/``, each file read and checked, then the rules of the environment
-(``stacks_in``). A file that cannot be read takes part as a check without a model, so a
+(``stacks_in``), then the names of every environment together (``project_names``, plan
+Z1.3.9b). A file that cannot be read takes part as a check without a model, so a
 reference to it is ``SPEC-REF-005``. ``stages/bootstrap*/spec.yaml`` is no stage, but its
 own check runs, so it always gets an error (D11). Every finding of every environment comes
 at once, unique and in canonical order; one error anywhere is ``Failed``. Only ``Failed``
@@ -26,7 +27,7 @@ from infra.domain.human_file import FileCheck, raise_findings
 from infra.domain.results import Failed, Finding, Location
 from infra.domain.spec.canonical import spec_hash
 from infra.domain.spec.check import check_stack_text
-from infra.domain.spec.environment import StageFile, stacks_in
+from infra.domain.spec.environment import StageFile, project_names, stacks_in
 from infra.domain.spec.layout import EnvironmentListing
 from infra.domain.spec.models import Stack
 from infra.domain.tenancy.check import Tenancy
@@ -73,7 +74,8 @@ class ValidateResult:
         return "".join(f"valid {s.path} {s.spec_hash}\n" for s in self.stages)
 
 
-def _check(reader: EnvironmentReader, stage: str, shown: str) -> FileCheck[Stack]:
+def check_stage(reader: EnvironmentReader, stage: str, shown: str) -> FileCheck[Stack]:
+    """The check of one file; a file that cannot be read is a check without a model."""
     try:
         return check_stack_text(reader.read(stage), shown)
     except Failed as exc:
@@ -86,27 +88,27 @@ def _environment(
     reader: EnvironmentReader,
     catalogs: Catalogs,
     today: dt.date,
-) -> tuple[list[ValidatedStage], list[Finding]]:
-    """The stages of one environment that pass, and every finding of the environment."""
+) -> tuple[list[ValidatedStage], list[StageFile], list[Finding]]:
+    """The stages of one environment that pass, its files and every finding of it."""
     try:
         listing = reader.entries()
     except Failed as exc:  # the path guard: the other environments still run (review r1, 3)
-        return [], list(exc.findings)
+        return [], [], list(exc.findings)
     base = f"{tenancy.project_dir}/envs/{environment}/stages"
     found = list(listing.findings)
     for stage in listing.reserved():  # D11: the file's own check, never a stage
-        found.extend(_check(reader, stage, f"{base}/{stage}/spec.yaml")[1])
+        found.extend(check_stage(reader, stage, f"{base}/{stage}/spec.yaml")[1])
     shown = [(stage, f"{base}/{stage}/spec.yaml") for stage in listing.stages()]
-    files = [StageFile(path, _check(reader, stage, path)) for stage, path in shown]
+    files = [StageFile(path, check_stage(reader, stage, path)) for stage, path in shown]
     try:
         validated = stacks_in(files, tenancy, catalogs, today=today)
     except Failed as exc:
-        return [], [*found, *exc.findings]
+        return [], files, [*found, *exc.findings]
     stages = [
         ValidatedStage(environment, stage, f"{base}/{stage}/spec.yaml", spec_hash(stack))
         for stage, stack in validated.value.items()
     ]
-    return stages, [*found, *validated.warnings]
+    return stages, files, [*found, *validated.warnings]
 
 
 def run_validate(
@@ -136,13 +138,17 @@ def run_validate(
         tenancy = repo.tenancy(project)
         listing = environments(project)
         stages: list[ValidatedStage] = []
+        files: list[StageFile] = []
         found = list(listing.findings)
         for environment in sorted({*tenancy.project.environments, *listing.names}):
-            passed, findings = _environment(
+            passed, read, findings = _environment(
                 tenancy, environment, readers(project, environment), catalogs, today
             )
             stages.extend(passed)
+            files.extend(read)
             found.extend(findings)
+        # From the files, not from the stages that pass: an error elsewhere hides no collision.
+        found.extend(project_names(files, tenancy, catalogs).findings)
         checked = raise_findings(found)
     except Failed as exc:
         raise Failed(*warnings, *exc.findings) from None
@@ -156,5 +162,6 @@ __all__ = [
     "ValidateRequest",
     "ValidateResult",
     "ValidatedStage",
+    "check_stage",
     "run_validate",
 ]

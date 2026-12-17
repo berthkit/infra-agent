@@ -21,12 +21,13 @@ Z1.3.4c, D6). A component with a problem takes no part in collisions until it is
 file has an error already.
 
 The rule of a stage is ``name_rule`` (``stack_findings``); the rule of an environment is
-``environment.name_findings`` (``stacks_in``; plan Z1.3.6, D6). Both give equal findings
-for a collision within a stage, which ``raise_findings`` merges. Messages hold fixed text
+``environment.name_findings`` (``stacks_in``; plan Z1.3.6, D6), and over every environment
+of the project in ``infra validate`` and ``infra blueprint expand`` (plan Z1.3.9b). They give
+equal findings for one collision, which ``raise_findings`` merges. Messages hold fixed text
 and the catalogue's data only (invariants 8 and 9).
 """
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from typing import Final
 
 from infra.domain.catalog.models import Catalog, Catalogs, PlannedSupport
@@ -52,16 +53,19 @@ NAME_PROBLEM: Final = "SPEC-NAME-002"
 COLLISION_MESSAGE: Final = (
     "A name of a resource of this component equals a name of a resource of another "
     "component on the same platform and in the same account or project, also after "
-    "shortening. The other component may be in this stage or in another stage of this "
-    "environment: a component identifier is unique within its environment and its account "
-    "or project (docs/formats/spec.md, Resource names). Choose another identifier for the "
+    "shortening. The other component may be in this stage, in another stage of this "
+    "environment or in another environment of the project: a name joins the identifiers "
+    "with hyphens, so environment a-b with component c and environment a with component b-c "
+    "give one name (docs/formats/spec.md, Resource names). Choose another identifier for the "
     "new component; never change the identifier of an existing one, because its resources "
     "would be replaced (ADR-021)."
 )
 _NO_BRANCH: Final = "a platform without the account of its section in the environment"
 
 type Members = tuple[str, str, str]  # client, project, environment
-type Owner = tuple[str, int, str]  # the stage's directory, the component's index and id
+# The place of the stage, the component's index and identifier. The place is one text for each
+# stage compared: its directory within one stage, the path of its file across environments.
+type Owner = tuple[str, int, str]
 type Named = tuple[list[tuple[int, ResourceName]], list[tuple[DataPath, NameProblem]]]
 
 _WHERE: Final[Mapping[str, DataPath]] = {"cloud": ("spec", "cloud"), "region": ("spec", "region")}
@@ -139,11 +143,16 @@ def stack_names(
     return stage_names(stack, *place, catalog)
 
 
-def collision_owners(entries: Iterable[tuple[Owner, ResourceName]]) -> list[Owner]:
+def collision_owners(
+    entries: Iterable[tuple[Owner, ResourceName]], within: Collection[str] | None = None
+) -> list[Owner]:
     """The owners of colliding names whose group has an owner of another pair (stage,
-    component identifier), once each, sorted (plan Z1.3.6, D5)."""
+    component identifier), once each, sorted (plan Z1.3.6, D5); with ``within``, only of the
+    groups with an owner in one of these stages (plan Z1.3.9b)."""
     owners: set[Owner] = set()
     for group in collisions(entries):
+        if within is not None and not any(stage in within for stage, _, _ in group):
+            continue
         if len({(stage, name) for stage, _, name in group}) > 1:
             owners.update(group)
     return sorted(owners)

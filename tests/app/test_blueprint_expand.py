@@ -62,6 +62,7 @@ def _run(
     return run_expand(
         request,
         found,
+        found.environments,
         files,
         load_blueprints(),
         load_catalogs(),

@@ -114,6 +114,23 @@ def test_criterion_3_a_second_data_in_json(run: Run) -> None:
     _nothing_shown(out, err)
 
 
+def test_an_error_in_another_environment_keeps_exit_code_zero(run: Run, repo: Path) -> None:
+    """Plan Z1.3.9b, T9: the files are written; the finding is in the envelope or on stderr."""
+    broken = repo / "projects/shop/envs/prod/stages/app/spec.yaml"
+    broken.parent.mkdir(parents=True)
+    broken.write_bytes(b"kind: [\n")
+    code, out, err = run("blueprint", "expand", "data", *SETS, *CLASS)
+    assert (code, out.splitlines()[0]) == (0, f"created {STAGES}")
+    assert err.startswith("Info: ") and "[BLUEPRINT-EXISTING-002]" in err
+    shutil.rmtree(repo / STAGES)
+    code, out, err = run("blueprint", "expand", "data", *SETS, *CLASS, "--json")
+    envelope = _envelope(out)
+    (finding,) = envelope["findings"]
+    assert (code, envelope["status"], len(envelope["data"]["stages"]), err) == (0, "ok", 2, "")
+    assert (finding["code"], finding["severity"]) == ("BLUEPRINT-EXISTING-002", "info")
+    assert finding["location"]["path"] == "projects/shop/envs/prod"
+
+
 def test_a_rejected_value_is_shown_nowhere(run: Run) -> None:
     """R7: a value the domain rejects is in neither stdout nor stderr."""
     bad = "Zz_Rejected"

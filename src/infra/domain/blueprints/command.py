@@ -28,6 +28,7 @@ SET = "BLUEPRINT-SET-001"
 STAGE_TAKEN = "BLUEPRINT-STAGE-002"
 EXISTING = "BLUEPRINT-EXISTING-001"
 NETWORK = "BLUEPRINT-NETWORK-001"
+OTHERS = "BLUEPRINT-EXISTING-002"
 # A whole number in decimal ASCII digits without a sign or leading zeros (condition R5).
 _DECIMAL = re.compile(r"0|[1-9][0-9]*", re.ASCII)
 _TAKEN = (
@@ -48,6 +49,11 @@ _EXISTING = (
     "findings with their files): fix them first, then expand again. A stage whose dependsOn "
     "or reference names a stage this expansion would create counts too: add that entry after "
     "the expansion."
+)
+OTHERS_MESSAGE = (
+    "The resource names of the new stages were not compared with every stage of the other "
+    "environments of the project: a file or a directory at this place cannot be read or has "
+    "errors. Run infra validate and fix its findings before the first apply of the new stages."
 )
 
 
@@ -154,14 +160,23 @@ def existing_failed() -> Finding:
     return _finding(EXISTING, _EXISTING, None, "info")
 
 
+def others_unchecked(place: str) -> Finding:
+    """``BLUEPRINT-EXISTING-002`` at the directory of another environment of project.yaml, or
+    at ``envs/``, whose names are not all known (plan Z1.3.9b, D4)."""
+    return _finding(OTHERS, OTHERS_MESSAGE, Location(path=place), "info")
+
+
 __all__ = [
     "EXISTING",
     "NAME",
     "NETWORK",
+    "OTHERS",
+    "OTHERS_MESSAGE",
     "SET",
     "STAGE_TAKEN",
     "existing_failed",
     "network_hint",
+    "others_unchecked",
     "parse_sets",
     "stage_collisions",
     "stage_taken",
