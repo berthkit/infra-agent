@@ -6,11 +6,12 @@ from pathlib import Path
 import pytest
 from jinja2 import nodes
 
+import infra
 from infra.adapters.templates import load_templates
 from infra.domain.render.hcl import HclText, literal
 from infra.domain.render.template import TEMPLATES, render_template, template_environment
 
-SRC = Path(__file__).parents[2] / "src" / "infra"
+SRC = Path(infra.__file__).resolve().parent  # also where the package is installed (image)
 
 
 class Sly(str):
