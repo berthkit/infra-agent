@@ -271,6 +271,7 @@ def build_app() -> typer.Typer:
         result = run_expand(
             ExpandRequest(context, name, tuple(sets or ())),
             found,
+            found.environments,
             found.environment_files,
             load_blueprints(),
             load_catalogs(),
