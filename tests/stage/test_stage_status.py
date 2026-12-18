@@ -33,10 +33,15 @@ def test_state_key_of_both_forms() -> None:
         ("Shop", "prod", "data"),
         ("shop", "prod", "../data"),
         ("shop", "prod", "x"),
+        # The pairs of the tags of a stage (plan Z1.5.3c, D7).
+        ("shop", "prod", "bootstrap-staging"),
+        ("shop", "prod", "bootstrapx"),
+        ("shop", "prod", "bootstrap-"),
+        ("shop", None, "bootstrap-prod"),
     ],
 )
 def test_state_key_rejects_input_that_names_no_stage(
     project: str, environment: str | None, stage: str
 ) -> None:
-    with pytest.raises(ValueError, match=r"must|environment"):
+    with pytest.raises(ValueError, match=r"must|environment|belongs|bootstrap"):
         state_key(project, environment, stage)

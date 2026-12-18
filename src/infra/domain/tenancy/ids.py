@@ -84,6 +84,30 @@ def env_problem(value: str) -> str | None:
     return problem
 
 
+def stage_pair_problem(environment: object, stage: str) -> str | None:
+    """Why the stage does not belong to the environment, or None (plan Z1.3.6d, DC2): one
+    rule for the tags of a stage and the key of its state (plan Z1.5.3c, D7).
+
+    ``bootstrap`` belongs to ``PROJECT_LEVEL``, ``bootstrap-<environment>`` to that
+    environment, no other stage starts with ``RESERVED_PREFIX``, and any other stage takes
+    an environment of ``env_problem``. The reason never repeats a value."""
+    if not isinstance(environment, str):
+        return "the environment must be an identifier"
+    if stage == RESERVED_PREFIX:
+        if environment != PROJECT_LEVEL:
+            return "the stage bootstrap belongs to the project level only"
+        return None
+    if stage.startswith(BOOTSTRAP_PREFIX):
+        if stage != BOOTSTRAP_PREFIX + environment or env_problem(environment) is not None:
+            return "a stage bootstrap-<environment> belongs to that environment only"
+        return None
+    if stage.startswith(RESERVED_PREFIX):
+        return "a stage starting with 'bootstrap' is bootstrap or bootstrap-<environment> only"
+    if env_problem(environment) is not None:
+        return "the environment must be an identifier of an environment"
+    return None
+
+
 def is_id(value: object) -> bool:
     return isinstance(value, str) and id_problem(value) is None
 

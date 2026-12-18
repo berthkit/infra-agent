@@ -130,7 +130,7 @@ uv run --locked infra doctor                     # expected exit code 0
 INFRA_REAL_TOOLS=1 uv run --locked pytest tests/tools/test_real_tools.py -q
 ```
 
-The second command runs the real binaries: it checks that they start in the limited environment `infra` gives them, that the probes understand their `--version` output, and on Linux also that the tflint probe starts no plugins from the home directory. In PowerShell on Windows: `$env:INFRA_REAL_TOOLS = "1"; uv run --locked pytest tests/tools/test_real_tools.py -q; Remove-Item Env:INFRA_REAL_TOOLS`.
+The second command runs the real binaries: it checks that they start in the limited environment `infra` gives them, that the probes understand their `--version` output, and on Linux also that the tflint probe starts no plugins from the home directory. It also runs `tofu init` of the generated `backend.tf` and `encryption.tf` in an environment without credentials or network (about 80 s). In PowerShell on Windows: `$env:INFRA_REAL_TOOLS = "1"; uv run --locked pytest tests/tools/test_real_tools.py -q; Remove-Item Env:INFRA_REAL_TOOLS`.
 
 **Without network:** disconnect the network and run `infra doctor` again. The result should be the same; the checkov probe shows whether checkov tries to connect. This was checked only in WSL2 (`unshare -rn`), with the same result and time as with network; it was not checked on Windows.
 

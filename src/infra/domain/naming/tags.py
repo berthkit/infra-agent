@@ -29,15 +29,13 @@ from types import MappingProxyType
 from typing import Final
 
 from infra.domain.tenancy.ids import (
-    BOOTSTRAP_PREFIX,
     ID_MAX,
     ID_MIN,
     OWNER_MAX,
-    PROJECT_LEVEL,
     RESERVED_PREFIX,
     STAGE_MAX,
-    env_problem,
     id_problem,
+    stage_pair_problem,
 )
 
 __all__ = [
@@ -109,25 +107,6 @@ def _fits(value: object, low: int, high: int) -> bool:
     return isinstance(value, str) and id_problem(value, low, high) is None
 
 
-def _pair_problem(environment: object, stage: str) -> str | None:
-    """Why the stage does not belong to the environment (DC2), or None."""
-    if not isinstance(environment, str):
-        return "the environment must be an identifier"
-    if stage == PROJECT_STAGE:
-        if environment != PROJECT_LEVEL:
-            return "the stage bootstrap belongs to the project level only"
-        return None
-    if stage.startswith(BOOTSTRAP_PREFIX):
-        if stage != BOOTSTRAP_PREFIX + environment or env_problem(environment) is not None:
-            return "a stage bootstrap-<environment> belongs to that environment only"
-        return None
-    if stage.startswith(RESERVED_PREFIX):
-        return "a stage starting with 'bootstrap' is bootstrap or bootstrap-<environment> only"
-    if env_problem(environment) is not None:
-        return "the environment must be an identifier of an environment"
-    return None
-
-
 def stack_tags(
     *, client: str, project: str, environment: str, stage: str, owner: str
 ) -> Mapping[str, str]:
@@ -146,7 +125,7 @@ def stack_tags(
     if not _fits(owner, ID_MIN, OWNER_MAX):
         msg = "the owner must be an identifier of the owner (OwnerId)"
         raise ValueError(msg)
-    problem = _pair_problem(environment, stage)
+    problem = stage_pair_problem(environment, stage)
     if problem is not None:
         raise ValueError(problem)
     members = (client, project, environment, stage)

@@ -1,0 +1,32 @@
+{# encrypted_metadata_alias is written into every encrypted state and plan: a change makes
+   them unreadable, so it is a constant here and never a value. The key of the project gets
+   the labels state_project and the alias infra-state-project; OpenTofu does not report one
+   alias in two methods, a test does. -#}
+# Written by infra. The key is the one of this environment. Never change
+# encrypted_metadata_alias: the state could not be read any more.
+terraform {
+  encryption {
+    key_provider "aws_kms" "state_environment" {
+      kms_key_id               = {{ key_arn }}
+      key_spec                 = "AES_256"
+      region                   = {{ region }}
+      {# Not counted as an account check; the S3 backend checks the account. #}
+      allowed_account_ids      = [{{ account }}]
+      encrypted_metadata_alias = "infra-state-environment"
+    }
+
+    method "aes_gcm" "state_environment" {
+      keys = key_provider.aws_kms.state_environment
+    }
+
+    state {
+      method   = method.aes_gcm.state_environment
+      enforced = true
+    }
+
+    plan {
+      method   = method.aes_gcm.state_environment
+      enforced = true
+    }
+  }
+}

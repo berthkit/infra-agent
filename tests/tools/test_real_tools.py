@@ -16,12 +16,15 @@ import sys
 from pathlib import Path
 
 import pytest
+from isolated_tofu import init, unexpected_errors, without_credentials
 from self_reported import SELF_REPORTED
 
+from infra.adapters.templates import load_templates
 from infra.adapters.tools import doctor
 from infra.adapters.tools.doctor import PROBES, Launch, check_tools
 from infra.adapters.tools.lock import ToolName, load_lock
 from infra.adapters.tools.runner import resolve_executable, run_tool
+from infra.domain.render.state import StateBackend, state_files
 
 pytestmark = pytest.mark.skipif(
     os.environ.get("INFRA_REAL_TOOLS") != "1",
@@ -52,6 +55,11 @@ def test_the_installed_package_ships_the_checkov_lock() -> None:
     lock = importlib.resources.files("infra.adapters.tools").joinpath("checkov.requirements.txt")
     assert lock.is_file()
     assert "--hash=sha256:" in lock.read_text(encoding="utf-8")
+
+
+def test_the_installed_package_ships_the_templates() -> None:
+    # The same proof for the templates of the generated files (plan Z1.5.3c, T12).
+    assert list(load_templates()) == ["backend.tf", "encryption.tf"]
 
 
 def test_checkov_with_the_locked_asteval_matches_the_recorded_results(tmp_path: Path) -> None:
@@ -226,3 +234,95 @@ def test_tflint_probe_never_starts_plugins_from_the_home_directory(
     assert failure is None, failure
     assert version == load_lock().tools["tflint"].version
     assert not marker.exists()
+
+
+# --- backend.tf and encryption.tf without credentials (plan Z1.5.3c, T7-T10, D8) ---------
+
+_STATE = StateBackend(
+    "acme-shop-project-state-012345678901-eu-central-1-an",
+    "shop/dev/files.tfstate",
+    "acme-shop-dev-state",
+    "012345678901",
+    "eu-central-1",
+    "123456789012",
+)
+_BACKEND_ONLY, _BOTH = ("backend.tf",), ("backend.tf", "encryption.tf")
+_INVENTED = {"AWS_ACCESS_KEY_ID": "AKIAIOSFODNN7EXAMPLE", "AWS_SECRET_ACCESS_KEY": "x" * 40}
+
+
+def _stage(
+    tmp_path: Path, names: tuple[str, ...], edit: tuple[str, str, str] = ("", "", "")
+) -> Path:
+    """A new directory with only the files infra rendered, ``edit`` applied to one of them."""
+    directory = tmp_path / "stage"
+    directory.mkdir()
+    for name, text in state_files(_STATE, load_templates()).items():
+        if name in names:
+            if name == edit[0]:
+                assert edit[1] in text, "the change does not apply"
+                text = text.replace(edit[1], edit[2])
+            (directory / name).write_text(text, encoding="utf-8", newline="\n")
+    return directory
+
+
+# encryption.tf stops init before the backend, so the backend also runs alone (research F5).
+@pytest.mark.parametrize("names", [_BACKEND_ONLY, _BOTH])
+def test_the_state_files_stop_at_the_credentials_only(
+    tmp_path: Path, names: tuple[str, ...]
+) -> None:
+    code, output = init(_stage(tmp_path, names), tmp_path / "home")
+    assert code == 1 and without_credentials(output, backend=names == _BACKEND_ONLY), output
+
+
+@pytest.mark.parametrize("names", [_BACKEND_ONLY, _BOTH])
+def test_a_credential_that_gets_in_fails_the_check(tmp_path: Path, names: tuple[str, ...]) -> None:
+    # The proof that the check stops (T9): invented keys reach only 127.0.0.1:1.
+    code, output = init(_stage(tmp_path, names), tmp_path / "home", _INVENTED)
+    assert code == 1 and not without_credentials(output, backend=names == _BACKEND_ONLY), output
+
+
+def test_the_shell_and_the_home_directory_do_not_reach_tofu(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # T10: the home of the tests is a temporary one, never the real one.
+    parent = tmp_path / "parent"
+    (parent / ".aws").mkdir(parents=True)
+    keys = "[default]\naws_access_key_id = AKIAIOSFODNN7EXAMPLE\naws_secret_access_key = x\n"
+    (parent / ".aws" / "credentials").write_text(keys, encoding="utf-8")
+    for name, value in {**_INVENTED, "AWS_PROFILE": "default"}.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setenv("HOME", str(parent))
+    monkeypatch.setenv("USERPROFILE", str(parent))
+    home = tmp_path / "home"
+    code, output = init(_stage(tmp_path, _BACKEND_ONLY), home)
+    assert code == 1 and without_credentials(output), output
+    assert home != parent and not (home / ".aws").exists()
+
+
+# T8: one of each kind of mistake of P5; each case names the error it must give.
+_BROKEN = [
+    ("backend.tf", "use_lockfile ", "use_lock_file", '"use_lock_file" is not expected'),
+    ("backend.tf", "    bucket  ", "    # bucket", "Invalid bucket value"),
+    ("backend.tf", "    key  ", "    # key", '"key" attribute value must not be empty'),
+    ("backend.tf", '"eu-central-1"', '"eu-centrl-1"', "Invalid region value"),
+    ("backend.tf", '"shop/', '"/shop/', 'must not start or end with "/"'),
+    ("backend.tf", "= true", '= "maybe"', '"use_lockfile": a bool is required'),
+    ("backend.tf", '["123456789012"]', '"123456789012"', '"allowed_account_ids": set of'),
+    ("encryption.tf", "      key_spec  ", "      # key_spec", '"key_spec" is required'),
+    ("encryption.tf", "AES_256", "AES_257", "invalid key_spec AES_257"),
+    ("encryption.tf", "      region  ", "      # region", 'the "region" attribute'),
+    ("encryption.tf", "_alias ", "_aliaz ", '"encrypted_metadata_aliaz" is not expected'),
+    ("encryption.tf", '"aws_kms" "state', '"aws_kmz" "state', "undeclared key provider"),
+    ("encryption.tf", "aws_kms.state_environment", "aws_kms.other", '"aws_kms" "other" block'),
+    ("encryption.tf", "enforced", "enforcd", '"enforcd" is not expected'),
+]
+
+
+@pytest.mark.parametrize(("name", "old", "new", "error"), _BROKEN)
+def test_a_broken_file_stops_before_the_credentials(
+    tmp_path: Path, name: str, old: str, new: str, error: str
+) -> None:
+    names = _BOTH if name == "encryption.tf" else _BACKEND_ONLY
+    code, output = init(_stage(tmp_path, names, (name, old, new)), tmp_path / "home")
+    # Positive: an error outside the allowed list, the one of this case (plan, A1).
+    assert code == 1 and any(error in found for found in unexpected_errors(output)), output

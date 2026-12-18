@@ -5,8 +5,14 @@ One source for the rule (plan Z1.11.7a, D18): the decision log checks the field
 imports it instead of keeping a second copy.
 """
 
-from infra.domain.bootstrap.spec import BOOTSTRAP
-from infra.domain.tenancy.ids import ID_MIN, STAGE_MAX, env_problem, id_problem
+from infra.domain.tenancy.ids import (
+    ID_MIN,
+    PROJECT_LEVEL,
+    STAGE_MAX,
+    env_problem,
+    id_problem,
+    stage_pair_problem,
+)
 
 BOOTSTRAP_STATE_SEGMENT = "_bootstrap"
 
@@ -24,9 +30,9 @@ def stage_problem(project: str, environment: str | None, stage: str) -> str | No
     for name, problem in checks:
         if problem is not None:
             return f"{name} {problem}"
-    if (environment is None) != (stage == BOOTSTRAP):
-        return "the environment must be absent for the stage bootstrap and present otherwise"
-    return None
+    # The pairs of the tags of a stage (plan Z1.5.3c, D7): bootstrap-<environment> only in
+    # its environment, no other stage starting with bootstrap.
+    return stage_pair_problem(PROJECT_LEVEL if environment is None else environment, stage)
 
 
 def state_key(project: str, environment: str | None, stage: str) -> str:
