@@ -441,6 +441,100 @@ def test_a_reserved_prefix_from_the_client_identifier() -> None:
     assert "another component identifier does not help" in found[0].message
 
 
+# --- between the environments of one project (plan Z1.3.9b) ---------------------------------
+
+BACKEND = "012345678901"
+
+
+def _with_backend_environments(own: Tenancy, *ids: str) -> Tenancy:
+    """``own`` with more environments in the account of the backend, the only AWS account
+    that may hold two (ADR-036)."""
+    section = {"account": BACKEND, "region": "eu-central-1"}
+    budget = {"amount": 10, "currency": "USD"}
+    environment = Environment.model_validate(
+        {"production": False, "aws": section, "budget": budget}
+    )
+    environments = {**own.project.environments, **dict.fromkeys(ids, environment)}
+    project = own.project.model_copy(update={"environments": environments})
+    return dataclasses.replace(own, project=project)
+
+
+def _shortened(env: str, name: str) -> str:
+    """The identifier in an environment eu1 whose bucket has the shortened name of ``name``."""
+    place = Placement("aws", BACKEND, "eu-central-1")
+    named = component_names("bucket", LogicalName("acme", "shop", env, name), place, AWS)
+    assert isinstance(named, tuple)
+    (short,) = [n.name for n in named if n.kind == "bucket" and n.shortened]
+    return short.removeprefix("acme-shop-eu1-").removesuffix(f"-{BACKEND}-eu-central-1-an")
+
+
+@pytest.mark.parametrize(
+    ("west", "data", "eu", "other"),
+    [
+        ("eu-west", "data", "eu", "west-data"),
+        ("eu1-west", LONG, "eu1", _shortened("eu1-west", LONG)),  # equal only after shortening
+    ],
+)
+def test_one_name_in_two_environments(west: str, data: str, eu: str, other: str) -> None:
+    own = _with_backend_environments(tenancy(), west, eu)
+    files = [stage_file("aa", bucket(data), env=west), stage_file("aa", bucket(other), env=eu)]
+    for order in (files, files[::-1]):
+        result = environment.project_names(order, own, catalogs())
+        assert result.unnamed == ()
+        assert [f.location and (f.location.path, f.location.field) for f in result.findings] == [
+            (path, FIELD.format(0)) for path in sorted(file.shown for file in files)
+        ]
+        assert {f.code for f in result.findings} == {NAME_COLLISION}
+        for file in files:
+            same = environment.project_names(order, own, catalogs(), within={file.shown})
+            assert same == result
+        assert environment.project_names(order, own, catalogs(), within=()).findings == ()
+
+
+def test_a_file_with_a_component_without_a_name_is_unnamed() -> None:
+    """Every reason, next to a component that has a name where one file allows it (K2)."""
+    own = _with_eu(_with_backend_environments(tenancy(), "qa", "qb"))
+    eu = {"env": "eu", "cloud": "scaleway", "region": "fr-par"}
+    good = stage_file("aa", bucket("up"), env="qa")
+    planned = stage_file("ab", bucket("up"), network("web"), **eu)
+    other = shown("ac", "qa")
+    no_names = [
+        StageFile(shown("ad", "qa"), check_stack_text("kind: [", shown("ad", "qa"))),  # no model
+        StageFile(other, check_stack_text(stage_text("zz", bucket("a"), env="qa"), other)),
+        stage_file("ae", bucket("b"), env="unknown"),  # not in project.yaml
+        stage_file("af", bucket("c"), env="qb", cloud="scaleway", region="fr-par"),  # no section
+        stage_file("ag", bucket("d"), env="qa", region="me-south-1"),  # SPEC-NAME-002
+        planned,
+    ]
+    result = environment.project_names([good, *no_names], own, catalogs())
+    assert result.findings == ()
+    assert result.unnamed == tuple(sorted(file.shown for file in no_names))
+    eu_bucket = stage_file("ab", bucket("up"), **eu)
+    for cats, unnamed in ((catalogs(), ()), ({"aws": AWS}, (eu_bucket.shown,))):  # no catalogue
+        assert environment.project_names([good, eu_bucket], own, cats).unnamed == unnamed
+
+
+@pytest.mark.parametrize(
+    ("paths", "project", "within", "message"),
+    [
+        (["projects/shop/envs/prod/spec.yaml"], "shop", None, "outside the layout"),
+        ([shown("aa"), shown("aa")], "shop", None, "two files of one stage"),
+        ([shown("aa")], "zq", None, "another project"),
+        ([shown("aa")], "shop", {"aa"}, "within names a file that is not given"),
+    ],
+)
+def test_bugs_of_the_caller_of_project_names(
+    paths: list[str], project: str, within: set[str] | None, message: str
+) -> None:
+    check = stage_file("aa", bucket("uploads")).check
+    own = dataclasses.replace(tenancy(), project_dir=f"projects/{project}")
+    with pytest.raises(ValueError, match=message) as caught:
+        environment.project_names(
+            [StageFile(path, check) for path in paths], own, catalogs(), within=within
+        )
+    assert not [value for value in ("aa", "shop", "zq") if value in str(caught.value)]
+
+
 # --- no value of a file in a message (invariants 8 and 9) ----------------------------------
 
 
@@ -456,8 +550,9 @@ def test_no_value_of_a_file_in_a_message() -> None:
         for value in ("zq", "acme", "shop", "prod", "111122223333", "me-south-1", "eu-central"):
             assert value not in finding.message, (finding.code, value)
     assert "another stage of this environment" in names.COLLISION_MESSAGE  # condition 3
+    assert "another environment of the project" in names.COLLISION_MESSAGE  # plan Z1.3.9b, D7
     # Plan Z1.3.4c, D7: one text for an AWS account and a project of the EU provider.
-    assert names.COLLISION_MESSAGE.count("account or project") == 2
+    assert "account or project" in names.COLLISION_MESSAGE
 
 
 # --- the eval scenarios of Z1.12.3 ----------------------------------------------------------

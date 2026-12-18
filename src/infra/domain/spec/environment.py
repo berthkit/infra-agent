@@ -10,7 +10,8 @@ names are compared as written.
 no stage (``SPEC-DEPENDS-002``), cycles in ``dependsOn`` (``SPEC-DEPENDS-003``) and the
 target of each ``stage.…`` reference, and networks of different stages whose blocks
 overlap (``SPEC-NETWORK-001``, plan Z1.3.5, D8). ``name_findings`` adds equal names of
-resources between stages (``SPEC-NAME-001``, plan Z1.3.6, D6). A reference that a rule of one file
+resources between stages (``SPEC-NAME-001``, plan Z1.3.6, D6), and ``project_names`` the same
+between the environments of one project (plan Z1.3.9b). A reference that a rule of one file
 rejected is not looked at again, so a reference gives one finding at most (condition 6). A
 file without a model gives no edges and no findings of its own here; a reference to it
 gives ``SPEC-REF-005``.
@@ -20,7 +21,7 @@ Findings come in canonical order (``Finding.sort_key``), whatever the order of t
 """
 
 import datetime as dt
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from types import MappingProxyType
 
@@ -46,6 +47,7 @@ from infra.domain.spec.rules import (
     OVERLAP_MESSAGE,
     REF_UNCHECKED,
     SOURCE,
+    StageDirs,
     network_blocks,
     own_stages,
     ref_place_problem,
@@ -65,7 +67,6 @@ _CYCLE = (
     "This entry is part of a cycle in dependsOn: stages are applied in the order of "
     "dependsOn, so a cycle has none. Remove one entry of the cycle."
 )
-_UNREACHABLE = "a file outside a stage's layout passed _stages"
 _UNCHECKED = (
     "The spec.yaml of the referenced stage does not validate: fix that stage first, then "
     "this reference is checked."
@@ -89,15 +90,28 @@ class _Stage:
     own: frozenset[str]
 
 
+def _stage(file: StageFile) -> tuple[StageDirs, _Stage]:
+    """The place of one file and its stage; ``ValueError`` for a bug of the caller."""
+    dirs = stage_dirs(file.shown)
+    if dirs is None:
+        msg = "a file outside the layout of a stage's spec.yaml"
+        raise ValueError(msg)
+    stack, _, parsed = file.check
+    if parsed is not None and parsed.path != file.shown:
+        msg = "the check belongs to another file"
+        raise ValueError(msg)
+    if stack is None or parsed is None:
+        return dirs, _Stage(dirs.stage, None, None, frozenset({dirs.stage}))
+    locate = human_file.locator(parsed, SPEC)
+    return dirs, _Stage(dirs.stage, stack, locate, own_stages(stack, file.shown))
+
+
 def _stages(files: Sequence[StageFile]) -> dict[str, _Stage]:
     """The stages by their directory; ``ValueError`` for a bug of the caller."""
     stages: dict[str, _Stage] = {}
     places: set[tuple[str, str]] = set()
     for file in files:
-        dirs = stage_dirs(file.shown)
-        if dirs is None:
-            msg = "a file outside the layout of a stage's spec.yaml"
-            raise ValueError(msg)
+        dirs, stage = _stage(file)
         places.add((dirs.project, dirs.environment))
         if len(places) > 1:
             msg = "the files belong to more than one project or environment"
@@ -105,19 +119,7 @@ def _stages(files: Sequence[StageFile]) -> dict[str, _Stage]:
         if dirs.stage in stages:
             msg = "two files of one stage"
             raise ValueError(msg)
-        stack, _, parsed = file.check
-        if parsed is not None and parsed.path != file.shown:
-            msg = "the check belongs to another file"
-            raise ValueError(msg)
-        if stack is not None and parsed is not None:
-            stages[dirs.stage] = _Stage(
-                name=dirs.stage,
-                stack=stack,
-                locate=human_file.locator(parsed, SPEC),
-                own=own_stages(stack, file.shown),
-            )
-        else:
-            stages[dirs.stage] = _Stage(dirs.stage, None, None, frozenset({dirs.stage}))
+        stages[dirs.stage] = stage
     return stages
 
 
@@ -261,34 +263,67 @@ def environment_rules(files: Sequence[StageFile]) -> list[Finding]:
     return sorted(found, key=Finding.sort_key)
 
 
+@dataclass(frozen=True)
+class ProjectNames:
+    """The result of ``project_names``: ``SPEC-NAME-001`` at every component of a collision,
+    and the paths of the files with a component without a name, which took no part."""
+
+    findings: tuple[Finding, ...]
+    unnamed: tuple[str, ...]
+
+
+def project_names(
+    files: Sequence[StageFile],
+    tenancy: Tenancy,
+    catalogs: Catalogs,
+    *,
+    within: Collection[str] | None = None,
+) -> ProjectNames:
+    """The names of the stages of any environments of one project compared together, in the
+    scope of each name (plan Z1.3.9b): the owner of a name is its file, so one stage and
+    component in two environments are two owners. ``within``: only collisions with one of
+    these files. A file without a model or without a place of names takes no part
+    (``names.name_place``). ``ValueError`` for a bug of the caller, as in ``_stages``, for a
+    tenancy of another project, as in ``stack_findings``, and for a place in ``within`` that
+    is no file given, which would pass as "no collision"."""
+    entries: list[tuple[Owner, ResourceName]] = []
+    locates: dict[str, Locate] = {}
+    given: set[str] = set()
+    unnamed: list[str] = []
+    for file in files:
+        dirs, stage = _stage(file)
+        if dirs.project_dir != tenancy.project_dir:
+            msg = "the tenancy belongs to another project than the spec.yaml"
+            raise ValueError(msg)
+        if file.shown in given:
+            msg = "two files of one stage"
+            raise ValueError(msg)
+        given.add(file.shown)
+        if stage.stack is None or stage.locate is None:
+            unnamed.append(file.shown)
+            continue
+        locates[file.shown] = stage.locate
+        named, _ = stack_names(stage.stack, tenancy, catalogs, dirs)
+        entries.extend(stage_entries(file.shown, stage.stack, named))
+        if len({index for index, _ in named}) < len(stage.stack.spec.components):
+            unnamed.append(file.shown)
+    if not given.issuperset(within or ()):
+        msg = "within names a file that is not given"
+        raise ValueError(msg)
+    found = {
+        collision_finding(locates[shown], index)
+        for shown, index, _ in collision_owners(entries, within)
+    }
+    return ProjectNames(tuple(sorted(found, key=Finding.sort_key)), tuple(sorted(unnamed)))
+
+
 def name_findings(
     files: Sequence[StageFile], tenancy: Tenancy, catalogs: Catalogs
 ) -> list[Finding]:
     """SPEC-NAME-001 over every stage of one environment together (plan Z1.3.6, D6), in
     canonical order: a collision within a stage gives the finding of ``stack_findings`` once
-    more, equal to it. A stage without a model or without a place of names takes no part
-    (``names.name_place``). ``ValueError`` as in ``environment_rules``, and for a tenancy
-    of another project, as in ``stack_findings``."""
-    stages = _stages(files)
-    entries: list[tuple[Owner, ResourceName]] = []
-    locates: dict[str, Locate] = {}
-    for file in files:
-        dirs = stage_dirs(file.shown)
-        if dirs is None:  # _stages refused it
-            raise RuntimeError(_UNREACHABLE)
-        if dirs.project_dir != tenancy.project_dir:
-            msg = "the tenancy belongs to another project than the spec.yaml"
-            raise ValueError(msg)
-        stage = stages[dirs.stage]
-        if stage.stack is None or stage.locate is None:
-            continue
-        named, _ = stack_names(stage.stack, tenancy, catalogs, dirs)
-        entries.extend(stage_entries(dirs.stage, stage.stack, named))
-        locates[dirs.stage] = stage.locate
-    found = {
-        collision_finding(locates[stage], index) for stage, index, _ in collision_owners(entries)
-    }
-    return sorted(found, key=Finding.sort_key)
+    more, equal to it."""
+    return list(project_names(files, tenancy, catalogs).findings)
 
 
 def stacks_in(
@@ -315,4 +350,11 @@ def stacks_in(
     return Validated(MappingProxyType(stacks), warnings)
 
 
-__all__ = ["StageFile", "environment_rules", "name_findings", "stacks_in"]
+__all__ = [
+    "ProjectNames",
+    "StageFile",
+    "environment_rules",
+    "name_findings",
+    "project_names",
+    "stacks_in",
+]

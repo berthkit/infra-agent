@@ -7,7 +7,7 @@ import pytest
 
 from infra.adapters.fs.files import load_human_yaml, read_text
 from infra.adapters.fs.paths import RepoRoot
-from infra.domain.results import Failed
+from infra.domain.results import Failed, Location
 from infra.domain.yaml_input import MAX_BYTES, parse
 
 REL = PurePosixPath("client.yaml")
@@ -150,6 +150,16 @@ def test_deep_nesting_is_rejected_before_composing() -> None:
     parsed = parse(text, "client.yaml")
     assert [f.code for f in parsed.findings] == ["INPUT-YAML-001"]
     assert "nest" in parsed.findings[0].message
+
+
+def test_reading_stops_at_the_first_level_too_deep() -> None:
+    # The scanner is quadratic in the depth: no second finding from the end of the file means
+    # that the rest was not read (plan Z1.3.9b, D8).
+    (only,) = parse("[" * 40, "client.yaml").findings
+    assert (only.code, only.location) == (
+        "INPUT-YAML-001",
+        Location(path="client.yaml", line=1, column=33),
+    )
 
 
 def test_nesting_up_to_the_limit_loads() -> None:

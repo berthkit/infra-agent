@@ -1,6 +1,6 @@
 # infra validate
 
-Checks every `spec.yaml` of the project: the model of the file, its place in the repository, the rules against `client.yaml` and `project.yaml`, the platform catalogue of the stage, the resource names, and the rules between stages of one environment (`dependsOn`, `stage.…` references, overlapping networks, `SPEC-NAME-001`). It works locally, without a cloud and without network, and writes nothing. The `--json` result is also meant as feedback for a model: every finding has a code and a place, and messages contain no values from the files.
+Checks every `spec.yaml` of the project: the model of the file, its place in the repository, the rules against `client.yaml` and `project.yaml`, the platform catalogue of the stage, the rules between stages of one environment (`dependsOn`, `stage.…` references, overlapping networks), and the resource names of all environments together (`SPEC-NAME-001`). It works locally, without a cloud and without network, and writes nothing. The `--json` result is also meant as feedback for a model: every finding has a code and a place, and messages contain no values from the files.
 
 ```text
 infra validate [--repo PATH] [--client ID] [--project ID] [--env ID] [--aws-profile NAME] [--scw-profile NAME] [--json]
@@ -21,14 +21,15 @@ The command needs a project, from the current directory or from `--project`, and
 - A file `spec.yaml` (in any letter case) in another place of the project tree, for example `envs/dev/net/spec.yaml` without `stages/`, gives `SPEC-CONTEXT-001` without reading its content, and a directory of the project that cannot be listed `INPUT-READ-001`; the command does not enter links. No `spec.yaml` in the project tree is skipped silently.
 - A directory `stages/bootstrap*/` with a `spec.yaml` is not a stage (the tool computes the bootstrap stages from `project.yaml`), but the file always gets an error: `SPEC-STAGE-001` when `metadata.stage` has the prefix `bootstrap`, otherwise `SPEC-CONTEXT-001`. Move the file to a stage directory without the prefix `bootstrap` (for example `stages/db/`) with the same `metadata.stage`; such a directory was never a stage, so the warning against renaming a stage directory does not apply to it. A directory `bootstrap*` without `spec.yaml` gives no finding.
 - A file that cannot be read gives `INPUT-READ-001` or `INPUT-PATH-001`, and a reference to it from another stage `SPEC-REF-005`.
+- The resource names of all environments are compared together, also when another file has an error. A file without a valid model, or in the wrong place, takes no part until it is fixed, and it always has its own error. Two branches can each pass and collide after the merge, so run `infra validate` after a merge.
 - A broken `project.yaml` of another project also gives exit code 1: the rules for accounts and organizations read all projects of the repository (fail-closed).
 - The findings of all environments come together, without repetitions, in a fixed order; warnings of the context come first.
 
 What the command does not check:
 
-- that resource names are unique **between environments** of the project and against the names of the bootstrap; the rules between stages work inside one environment;
+- that resource names are unique against the names of the bootstrap, for example the state bucket;
 - that names are unique in the whole client repository. The rules for accounts and organizations (`TENANCY-ACCOUNT-001`, `TENANCY-ORGANIZATION-003`) and the account or project identifier in a bucket name exclude collisions between projects; the rest of the risk stays;
-- `names.lock.yaml`.
+- the frozen names in `names.lock.yaml`: the command compares only the names that follow from the identifiers.
 
 The command does not use `--aws-profile` and `--scw-profile` and does not start the account guard. A profile name from `--aws-profile`, `AWS_PROFILE`, `--scw-profile` or `SCW_PROFILE` that cannot be a profile name still gives `CONTEXT-PROFILE-002`.
 

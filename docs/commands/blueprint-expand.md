@@ -8,7 +8,7 @@ infra blueprint expand NAME [--set NAME=VALUE]... [--repo PATH] [--client ID] [-
 
 | Exit code | Meaning |
 | --- | --- |
-| 0 | files written; warnings (for example `SPEC-VERSION-002`, `CONTEXT-PROFILE-001`) do not change the code |
+| 0 | files written; warnings (for example `SPEC-VERSION-002`, `CONTEXT-PROFILE-001`) and `BLUEPRINT-EXISTING-002` (`info`) do not change the code |
 | 1 | error: context, blueprint name, `--set`, parameters, availability on the platform, stage collision, validation, writing; nothing was written except the entries in `BLUEPRINT-CLEANUP-001` |
 | 2 | blocked: `--client` differs from the client of the repository (`CONTEXT-CLIENT-001`), before the files of the project are read |
 
@@ -38,7 +38,7 @@ Values from `--set` appear neither in messages nor in the result. The identifier
 3. Expansion: parameters, availability on the platform (`BLUEPRINT-PLATFORM-001`) and the own checks of the files, as for a file written by hand. An error in a new file has the place `stages.<stage>.<field>`, without a path, line and column, because the file does not exist yet.
 4. The list of `stages/` and collisions (below).
 5. The stages already in the environment, on their own. An error in them gives their findings with path, line and column and `BLUEPRINT-EXISTING-001` (`info`), and ends the command.
-6. The existing stages together with the new files: rules between stages (`dependsOn`, `stage.…` references, `SPEC-NETWORK-001`, `SPEC-NAME-001`) and rules of the client (for example a region not in `client.yaml`, `SPEC-REGION-001`). An error here comes from the expansion, so there is no `BLUEPRINT-EXISTING-001`, even when the finding is in an existing file. When networks overlap (`SPEC-NETWORK-001`) and no resource name collides, the result also has the hint `BLUEPRINT-NETWORK-001` (`info`) at `parameters.cidr`.
+6. The existing stages together with the new files: rules between stages (`dependsOn`, `stage.…` references, `SPEC-NETWORK-001`, `SPEC-NAME-001`) and rules of the client (for example a region not in `client.yaml`, `SPEC-REGION-001`). An error here comes from the expansion, so there is no `BLUEPRINT-EXISTING-001`, even when the finding is in an existing file. When networks overlap (`SPEC-NETWORK-001`) and no resource name collides, the result also has the hint `BLUEPRINT-NETWORK-001` (`info`) at `parameters.cidr`. The resource names of the new stages are also compared with the other environments of the project ([below](#other-environments)).
 7. Writing.
 
 Steps 1–6 only read. A warning appears in the result once.
@@ -46,6 +46,12 @@ Steps 1–6 only read. A warning appears in the result once.
 **An existing stage that depends on a new one.** A stage that already has a `dependsOn` entry or a reference to a stage only this expansion creates does not pass step 5 (`SPEC-DEPENDS-002` in its file and `BLUEPRINT-EXISTING-001`). Remove that entry, expand the blueprint, then add the `dependsOn` entry and the reference back.
 
 **A second expansion of the same blueprint** on the same platform and account gives `SPEC-NAME-001` when a component identifier repeats. The blueprints [bucket](../../src/infra/blueprints/bucket/README.md#next-bucket-in-the-same-environment) and [bucket-scratch](../../src/infra/blueprints/bucket-scratch/README.md#next-bucket-in-the-same-environment) take the identifier as the parameter `component`: give the next bucket `--set stage=<stage> --set component=<identifier>`, both new. The component identifiers of `data` are fixed; the workaround is in [its README](../../src/infra/blueprints/data/README.md#second-expansion-in-the-same-environment).
+
+## Other environments
+
+Two environments in one account can give one resource name: `eu-west` with the component `data` and `eu` with `west-data`. When a new stage takes part in such a collision, the command writes nothing and gives `SPEC-NAME-001` at the new component (`stages.<stage>.spec.components[i].name`) and at the component in the file of the other environment. A collision without a new stage is not reported here; `infra validate` reports it.
+
+An error in another environment does not stop the command. When it leaves a resource name unknown, the command gives `BLUEPRINT-EXISTING-002` (`info`) at the directory of that environment, or at `envs/` when the directory is not an environment of `project.yaml` or a `spec.yaml` lies outside a stage. Exit code 0 with `BLUEPRINT-EXISTING-002` is not a result of the check of names: run [`infra validate`](validate.md) and fix its findings before the first apply of the new stages. A result without `BLUEPRINT-EXISTING-002` does not mean that the other environments pass `infra validate`: an error that leaves the names known (for example in `dependsOn`) and a `spec.yaml` in `stages/bootstrap*` give no `info`. The command compares the files as they are when it runs, so run `infra validate` again after a merge of branches.
 
 ## Collision
 
