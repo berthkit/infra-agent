@@ -66,6 +66,7 @@ __all__ = [
     "Placement",
     "ResourceName",
     "component_names",
+    "frozen_form",
     "logical_limits",
     "name_hash",
     "resource_name",
@@ -337,6 +338,11 @@ _PROJECT_PLACE: Final = (
 )
 
 
+def frozen_form(kind: NameKind, name: str) -> bool:
+    """Whether ``name`` has the alphabet of a frozen name of ``kind`` (D9)."""
+    return _FROZEN["bucket" if kind == "bucket" else "other"].fullmatch(name) is not None
+
+
 def _lock_problem(message: str) -> LockProblem:
     return LockProblem(LOCK_PLACE, message)
 
@@ -358,8 +364,7 @@ def _frozen(
     if frozen.kind != kind:
         msg = "a frozen name of another kind than the call's"
         raise ValueError(msg)
-    pattern = _FROZEN["bucket" if kind == "bucket" else "other"]
-    if not pattern.fullmatch(frozen.name):
+    if not frozen_form(kind, frozen.name):
         return _lock_problem(
             "A name in generated/names.lock.yaml is outside the alphabet of its kind on this "
             "platform." + RESTORE_LOCK

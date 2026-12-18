@@ -89,6 +89,7 @@ EXPECTED_IMPORTLINTER = {
                 "infra.adapters.catalog",
                 "infra.adapters.fs",
                 "infra.adapters.scaleway",
+                "infra.adapters.templates",
                 "infra.adapters.terminal",
                 "infra.adapters.tools",
                 "infra.app",

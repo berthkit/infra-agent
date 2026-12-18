@@ -16,7 +16,7 @@ from aws_guard_fixtures import valid_tenancy
 from fs_links import hardlink
 from infra.adapters.catalog import load_catalogs
 from infra.adapters.fs.discovery import discover
-from infra.app import log_bucket as module
+from infra.app import bootstrap_names as module
 from infra.app.log_backend import log_target
 from infra.app.log_bucket import log_bucket
 from infra.cli.exit_codes import exit_code_for
