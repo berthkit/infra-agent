@@ -1,7 +1,8 @@
 """A checked stage as calls of modules (plan Z1.5.2a, D4-D7, D11; ADR-021, ADR-045).
 
 The checks run in a fixed order and each one ends the mapping, so a stage never gives a part
-of a result: the platform and the types (``RENDER-SUPPORT-001``, all at once), the frozen
+of a result: the platform, its rules of tags, the types and ``dependsOn``
+(``RENDER-SUPPORT-001``, all at once; plan Z1.5.3a, D6), the frozen
 names (``NAMES-LOCK-001``), collisions in the stage (``SPEC-NAME-001``), names of another
 component (``NAMES-LOCK-001``), then the values against the contract of the module.
 
@@ -48,7 +49,14 @@ from infra.domain.spec.rules import StageDirs
 from infra.domain.tenancy.check import Tenancy
 from infra.domain.yaml_input import DataPath
 
-__all__ = ["MAPPINGS", "SOURCE", "UNSUPPORTED", "ComponentMapping", "stage_mapping"]
+__all__ = [
+    "MAPPINGS",
+    "NO_PACKAGE",
+    "SOURCE",
+    "UNSUPPORTED",
+    "ComponentMapping",
+    "stage_mapping",
+]
 
 SOURCE: Final = "render"
 UNSUPPORTED: Final = "RENDER-SUPPORT-001"
@@ -59,6 +67,17 @@ _ADVICE: Final = (
 _PLATFORM: Final = "This version of infra cannot render the platform of this stage."
 _TYPE: Final = "This version of infra cannot render this type of component on this platform."
 _MOVE: Final = ", or move the component to another stage if it was never applied"
+_TAGS: Final = (
+    "This version of infra has no rules of tags for the platform of this stage, and it never "
+    "renders a stage without its tags infra:*."
+)
+_DEPENDS: Final = "This version of infra cannot render a stage that reads other stages."
+# Raised by infra.domain.render.stack: the lock of modules lies in the package of infra
+# (ADR-005), so a later version is the advice here too (plan Z1.5.3a, D5).
+NO_PACKAGE: Final = (
+    "This version of infra has no package of the module of this type of component."
+    + _ADVICE.format(other="")
+)
 _NAMESPACE: Final = LockProblem(
     LOCK_PLACE,
     "A bucket in generated/names.lock.yaml is outside the account-regional namespace, the only "
@@ -96,18 +115,21 @@ class _Named:
     name: ResourceName
 
 
-def _unsupported(stack: Stack, locate: Locate) -> Iterator[Finding]:
-    places: list[DataPath] = []
+def _unsupported(stack: Stack, catalogs: Catalogs, locate: Locate) -> Iterator[Finding]:
+    places: list[tuple[DataPath, str]] = []
     platform = stack.spec.cloud
     if platform not in {known for known, _ in MAPPINGS}:
-        message = _PLATFORM + _ADVICE.format(other="")
-        places.append(("spec", "cloud"))
+        places.append((("spec", "cloud"), _PLATFORM + _ADVICE.format(other="")))
+    elif catalogs[platform].tags is None:  # never a stage without its tags (deferral 513)
+        places.append((("spec", "cloud"), _TAGS + _ADVICE.format(other="")))
     else:
-        message = _TYPE + _ADVICE.format(other=_MOVE)
         for index, component in enumerate(stack.spec.components):
             if (platform, component.type) not in MAPPINGS:
-                places.append(("spec", "components", index, "type"))
-    for place in places:
+                at: DataPath = ("spec", "components", index, "type")
+                places.append((at, _TYPE + _ADVICE.format(other=_MOVE)))
+    if stack.spec.depends_on:  # remote_state.tf comes with Z1.5.4a
+        places.append((("spec", "dependsOn"), _DEPENDS + _ADVICE.format(other="")))
+    for place, message in places:
         yield Finding(
             source=SOURCE,
             severity="blocked",
@@ -229,10 +251,11 @@ def stage_mapping(
     ``human_file.locator``. ``lock`` is the result of ``read_names_lock`` for the file at
     ``lock_path``, and None means that there is no file, never one that cannot be read.
 
-    Raises ``Blocked`` for a platform or a type this version cannot render and for a frozen
-    name that does not belong to its entry, ``Failed`` for equal names in the stage.
+    Raises ``Blocked`` for a platform, its tags, a type or ``dependsOn`` this version cannot
+    render and for a frozen name that does not belong to its entry, ``Failed`` for equal
+    names in the stage.
     """
-    unsupported = tuple(_unsupported(stack, locate))
+    unsupported = tuple(_unsupported(stack, catalogs, locate))
     if unsupported:
         raise Blocked(*unsupported)
     components = stack.spec.components

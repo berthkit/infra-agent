@@ -12,7 +12,7 @@ The files in the client repository and their contracts. Every YAML file has `api
 | `projects/<project>/envs/<environment>/stages/<stage>/spec.yaml` | human; `infra blueprint expand` creates it for a new stage | YAML, `kind: Stack` | specification of the stage ([spec.md](spec.md)) |
 | `…/stages/<stage>/approvals.yaml` | human | YAML | approvals of decisions that need a separate approval (a later version) |
 | `…/stages/<stage>/stage.yaml` | `infra` | YAML, `kind: Stage` | status of the stage, history of transitions, copy of `dependsOn` from `spec.yaml` (a later version) |
-| `…/stages/<stage>/generated/` | `infra` | HCL, `names.lock.yaml` ([names-lock.md](names-lock.md)), `modules.yaml` | result of the renderer; all of it is in `render_hash` (a later version) |
+| `…/stages/<stage>/generated/` | `infra` | HCL and `inputs.auto.tfvars.json` ([generated.md](generated.md)), `names.lock.yaml` ([names-lock.md](names-lock.md)), `modules.yaml` | result of the renderer; all of it is in `render_hash` (a later version) |
 | `…/stages/<stage>/package/<hash>/` | `infra` | directory of the package | execution package without `plan.bin` (a later version) |
 | `.infra/log/<environment>/<stage>.jsonl` | `infra` | JSON Lines | mirror of the decision log from the backend of the project (a later version) |
 | `.infra/state-registry.yaml` | `infra` | YAML | cache of states; the source is the log in the backend (a later version) |

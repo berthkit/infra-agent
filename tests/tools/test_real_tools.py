@@ -25,6 +25,7 @@ from infra.adapters.tools.doctor import PROBES, Launch, check_tools
 from infra.adapters.tools.lock import ToolName, load_lock
 from infra.adapters.tools.runner import resolve_executable, run_tool
 from infra.domain.render.state import StateBackend, state_files
+from infra.domain.render.template import TEMPLATES
 
 pytestmark = pytest.mark.skipif(
     os.environ.get("INFRA_REAL_TOOLS") != "1",
@@ -58,8 +59,8 @@ def test_the_installed_package_ships_the_checkov_lock() -> None:
 
 
 def test_the_installed_package_ships_the_templates() -> None:
-    # The same proof for the templates of the generated files (plan Z1.5.3c, T12).
-    assert list(load_templates()) == ["backend.tf", "encryption.tf"]
+    # The same proof for the templates of the generated files (plan Z1.5.3c, T12; Z1.5.3a).
+    assert list(load_templates()) == list(TEMPLATES)
 
 
 def test_checkov_with_the_locked_asteval_matches_the_recorded_results(tmp_path: Path) -> None:

@@ -6,12 +6,11 @@ import re
 from pathlib import Path
 
 import pytest
-from jinja2 import meta
 
 from infra.adapters.templates import load_templates
-from infra.domain.render.hcl import literal
 from infra.domain.render.state import StateBackend, state_files
-from infra.domain.render.template import TEMPLATES, render_template, template_environment
+from infra.domain.render.template import TEMPLATES
+from render.stack_data import example_files
 from render.state_data import DEV
 
 GOLDEN = Path(__file__).parents[1] / "golden" / "render"
@@ -108,10 +107,9 @@ def test_the_arn_of_the_key_is_in_the_partition_of_the_region(region: str, parti
 
 @pytest.mark.parametrize("name", TEMPLATES)
 def test_every_template_has_fixed_aliases_of_the_metadata_each_once(name: str) -> None:
-    templates = load_templates()
-    # What it prints, every value "x": a comment of Jinja2 cannot split a word (W1).
-    names = meta.find_undeclared_variables(template_environment({}).parse(templates[name]))
-    text = render_template(templates, name, dict.fromkeys(names, literal("x")))
+    # What it prints with the values of the tests: a comment of Jinja2 cannot split a word
+    # (W1). The loops of plan Z1.5.3a take pairs, so no longer the value "x" everywhere.
+    text = example_files()[name]
     aliases = re.findall(r"^\s*encrypted_metadata_alias\s*=\s*(.*)$", text, re.MULTILINE)
     assert all(re.fullmatch(r'"[a-z-]+"', alias) for alias in aliases), aliases
     found = [alias.strip('"') for alias in aliases]
