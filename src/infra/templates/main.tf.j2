@@ -1,0 +1,12 @@
+# Written by infra. One module per component, labelled with its identifier; every input
+# comes from the variable of the component.
+{% for name, source, inputs in modules %}
+
+module {{ name }} {
+  source = {{ source }}
+
+{% for field, value in inputs %}
+  {{ field }} = {{ value }}
+{% endfor %}
+}
+{% endfor %}

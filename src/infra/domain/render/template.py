@@ -8,8 +8,9 @@ takes its place: an expression of a template gives text only for ``HclText``, wh
 string, a number or a missing value ends the render, so a template cannot skip the check.
 
 A template could still build text of its own (a filter block, an include, a call of a
-method); a test keeps every template of ``TEMPLATES`` to text, comments and bare names, and
-parses them with ``template_environment``, so a change of its syntax reaches the test too.
+method); a test keeps every template of ``TEMPLATES`` to text, comments, bare names and loops
+without logic over tuples of pairs (plan Z1.5.3a, D8), and parses them with
+``template_environment``, so a change of its syntax reaches the test too.
 """
 
 from collections.abc import Mapping
@@ -21,7 +22,10 @@ from infra.domain.render.hcl import HclText
 
 __all__ = ["TEMPLATES", "HclValue", "render_template", "template_environment"]
 
-TEMPLATES: Final = ("backend.tf", "encryption.tf")  # sorted; one <name>.j2 each
+TEMPLATES: Final = (  # sorted; one <name>.j2 each
+    *("backend.tf", "encryption.tf", "main.tf", "outputs.tf"),
+    *("providers.tf", "variables.tf", "versions.tf"),
+)
 
 # What a template gets: checked text, also inside the sequences and mappings a loop walks.
 type HclValue = HclText | tuple[HclValue, ...] | Mapping[str, HclValue]

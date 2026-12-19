@@ -1,13 +1,25 @@
-"""Identifiers, module calls and the contract of inputs (plan Z1.5.2a, T4, T5)."""
+"""Identifiers, module calls and the contract of inputs (plan Z1.5.2a, T4, T5); the labels,
+names, references, types and sources of the files of a stage (plan Z1.5.3a, T6, T8)."""
 
 import re
-from typing import Any
+from typing import Any, get_args
 
 import pytest
 
 from infra.domain.render import InputField, ModuleCall
-from infra.domain.render.calls import contract_values
-from infra.domain.render.hcl import component_variable, hcl_identifier
+from infra.domain.render.calls import InputType, contract_values
+from infra.domain.render.hcl import (
+    INPUT_TYPES,
+    HclText,
+    attribute_names,
+    component_variable,
+    hcl_identifier,
+    input_reference,
+    input_type,
+    label,
+    module_source,
+    variable_label,
+)
 
 # Names OpenTofu reserves for a variable (research F11), then words of HCL and of OpenTofu
 # (plan-rv-security, trial B): all of them are valid identifiers of a component.
@@ -142,3 +154,106 @@ def test_values_outside_the_contract_are_refused(values: dict[str, Any]) -> None
     with pytest.raises(ValueError, match="of its contract") as caught:
         contract_values(CONTRACT, values)
     assert MARK not in str(caught.value)
+
+
+# --- the labels, names, references and types of plan Z1.5.3a (T8) ---------------------------
+
+
+@pytest.mark.parametrize("word", ["assets", "for-each", "in", "logs-archive"])
+def test_the_labels_and_the_reference_of_a_component(word: str) -> None:
+    assert label(word) == HclText(f'"{word}"')
+    assert variable_label(word) == HclText(f'"component_{word}"')
+    assert input_reference(word, "bucket_name") == HclText(f"var.component_{word}.bucket_name")
+
+
+@pytest.mark.parametrize("value", NOT_IDENTIFIERS)
+def test_a_label_takes_only_an_identifier(value: str) -> None:
+    for make in (label, variable_label, lambda v: input_reference(v, "base_name")):
+        with pytest.raises(ValueError, match="must be an identifier") as caught:
+            make(value)
+        assert not value or value not in str(caught.value)
+
+
+def test_the_names_of_attributes_are_padded_to_one_width() -> None:
+    found = attribute_names(("a", "abc", "ab_c1"))
+    assert found == (HclText("a    "), HclText("abc  "), HclText("ab_c1"))
+    assert attribute_names(()) == ()
+
+
+NOT_NAMES = ("A", "a-b", "a b", "_a", "1a", "", "a\n", "a.b", "a=b", '"a"', Sly("ab"))
+QUOTED = ('a"b', "a${b}")  # past the first letter too (Security D2, impl-rv r1)
+
+
+@pytest.mark.parametrize("value", (*NOT_NAMES, *QUOTED))
+def test_a_name_of_an_attribute_is_checked_without_its_value(value: str) -> None:
+    for make in (lambda v: attribute_names(("ok", v)), lambda v: input_reference("assets", v)):
+        with pytest.raises(ValueError, match="outside its pattern") as caught:
+            make(value)
+        assert not value or value not in str(caught.value)
+
+
+def test_the_names_of_attributes_are_a_tuple() -> None:
+    with pytest.raises(ValueError, match="must be a tuple"):
+        attribute_names(["a"])  # type: ignore[arg-type]
+
+
+def test_the_types_of_inputs_are_those_of_the_calls() -> None:
+    assert set(get_args(InputType)) == INPUT_TYPES
+    for name in sorted(INPUT_TYPES):
+        assert input_type(name) == HclText(name)
+
+
+@pytest.mark.parametrize(
+    "value", ["map(string)", "any", "string\n", "object({})", "", Sly("string"), None]
+)
+def test_any_other_type_is_refused(value: str) -> None:
+    with pytest.raises(ValueError, match="no type of the generated code") as caught:
+        input_type(value)
+    assert not value or str(value) not in str(caught.value)
+
+
+# --- the source of a module (T6; ADR-005) ---------------------------------------------------
+
+DIGEST = "sha256:" + "a" * 64
+SOURCE = f"oci://ghcr.io/example/infra-modules//aws/s3-bucket?digest={DIGEST}"
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        SOURCE,
+        f"oci://registry.example:5000/a/b.c/d_e//aws/s3-bucket?digest={DIGEST}",
+        f"oci://localhost/x//scaleway/object-bucket?digest={DIGEST}",
+    ],
+)
+def test_a_source_of_a_package_pinned_by_its_digest(value: str) -> None:
+    assert module_source(value) == HclText(f'"{value}"')
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        SOURCE.replace("a" * 64, "A" * 64),
+        SOURCE.replace("a" * 64, "a" * 63),
+        SOURCE.replace("a" * 64, "a" * 65),
+        SOURCE.split("?")[0],
+        SOURCE.replace("sha256", "sha512"),
+        SOURCE.replace("ghcr.io", "GHCR.io"),
+        SOURCE.replace("oci://", "git::https://"),
+        "git::https://github.com/x/infra-modules//aws/s3-bucket?ref=v1",
+        "../modules/aws/s3-bucket",
+        "./aws/s3-bucket",
+        SOURCE.replace("/example/", "/../"),
+        SOURCE.replace("example", 'exa"mple'),
+        SOURCE.replace("example", "exa${x}mple"),
+        SOURCE + "\n",
+        SOURCE + "&x=1",
+        SOURCE.replace("//aws", "/aws"),
+        SOURCE.replace("aws/s3-bucket", "aws/s3-bucket/x"),
+        Sly(SOURCE),
+    ],
+)
+def test_any_other_source_is_refused_without_its_value(value: str) -> None:
+    with pytest.raises(ValueError, match="pinned by its digest") as caught:
+        module_source(value)
+    assert value not in str(caught.value) and "example" not in str(caught.value)

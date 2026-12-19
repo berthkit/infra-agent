@@ -1,0 +1,61 @@
+# generated/
+
+The OpenTofu code of a stage, in `generated/` of the directory of the stage. Only `infra` writes these files: a human reads them, reviews them in a pull request and commits them, but does not edit them; a later render replaces them. No command in this version writes them yet.
+
+## Files
+
+| File | Content |
+| --- | --- |
+| `backend.tf` | the S3 backend of the state: bucket, key, region and account of the backend of the project |
+| `encryption.tf` | the encryption of the state and the plan with the key of the environment |
+| `versions.tf` | the provider `hashicorp/aws` at exactly one version, the same for every stage of one release of `infra` |
+| `providers.tf` | the block `provider "aws"`: region, allowed account and tags, all from variables |
+| `variables.tf` | one variable for each value the `.tf` files need |
+| `main.tf` | one block `module "<id>"` for each component |
+| `outputs.tf` | outputs of the components (none yet: the file has a comment only) |
+| `inputs.auto.tfvars.json` | the value of every variable |
+| `names.lock.yaml` | the names of the resources ([names-lock.md](names-lock.md)) |
+
+Every file is UTF-8 with LF, ends with one line break and has no time stamp, so the same inputs give the same bytes. Each `.tf` file starts with a comment `# Written by infra.`
+
+## Values only in the file of inputs
+
+Every value from `spec.yaml`, `project.yaml` and `client.yaml` that `providers.tf`, `variables.tf` and `main.tf` need is in `inputs.auto.tfvars.json`. Those three files and `versions.tf` and `outputs.tf` hold structure only: labels made from identifiers, references `var.…`, types, the sources of modules and constants of `infra`. Two stages that differ in values only have the same `.tf` files. OpenTofu reads the JSON file as data, so a value such as `${file("x")}` stays that text and is never evaluated.
+
+A backend takes no variables, so `backend.tf` and `encryption.tf` hold their values as literals; they come from `project.yaml` and from the lock of names of the bootstrap stages, never from `spec.yaml`.
+
+`inputs.auto.tfvars.json` is JSON with sorted keys, an indent of two spaces and `": "` after a key, UTF-8 without escapes of non-ASCII characters.
+
+## Variables
+
+| Variable | Type | Value |
+| --- | --- | --- |
+| `allowed_account_ids` | `tuple([string])` | the AWS account of the environment from `project.yaml`, exactly one; an empty list fails the plan |
+| `default_tags` | `map(string)` | the tags `infra:*` of the stage |
+| `region` | `string` | `spec.region` |
+| `component_<id>` | `object({…})` | the inputs of the module of the component `<id>` |
+
+The variables of `infra` come first, sorted, then one `component_<id>` for each component, sorted by `<id>`. No variable of `infra` starts with `component_`, and an identifier of a component has no `_`, so the names never collide. Every variable has `nullable = false` and no default: each one has its value in the file of inputs.
+
+An attribute of an `object({…})` in OpenTofu always takes `null`. So the type does not stop a `null` input: `infra` checks, before it writes the file, that an input is `null` only where the module of the component takes `null` (such as `expire_after_days`).
+
+## Modules
+
+```hcl
+module "assets" {
+  source = "oci://<registry>/<repository>//aws/s3-bucket?digest=sha256:<64 hex digits>"
+
+  base_name  = var.component_assets.base_name
+  versioning = var.component_assets.versioning
+}
+```
+
+The label of the block is the identifier of the component, so the addresses of its resources do not depend on the order of the components. The source is always a package of the module by its digest, from the lock of modules in the package of `infra`; never a local path or a branch. A type whose module has no package in that lock stops the render with [`RENDER-SUPPORT-001`](../codes.md#render-codes).
+
+## Encryption aliases
+
+`encryption.tf` names the metadata of the encrypted state with a fixed alias: `infra-state-environment` for the key of the environment and `infra-state-project` for the key of the project (a later version). The alias is written into every encrypted state and plan. After the first state it cannot change: a state written with another alias can no longer be read.
+
+## What stops the render
+
+`infra` never renders a stage without its tags `infra:*`. What this version cannot render stops the render of the whole stage with [`RENDER-SUPPORT-001`](../codes.md#render-codes); that code lists the cases.

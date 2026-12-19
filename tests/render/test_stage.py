@@ -8,7 +8,7 @@ import pytest
 from infra.adapters.catalog import load_catalogs
 from infra.cli.exit_codes import exit_code_for
 from infra.domain.catalog.models import PLATFORMS, ModuleSupport
-from infra.domain.render import StageMapping
+from infra.domain.render import StageMapping, stage_mapping
 from infra.domain.render.mapping.stage import MAPPINGS
 from infra.domain.results import Blocked
 from infra.domain.serialization import dumps_json
@@ -18,12 +18,14 @@ from render.render_data import (
     ACCOUNT,
     OTHER,
     OTHER_REGION,
+    PATH,
     REGION,
     Checked,
     bucket,
     checked,
     other_stage,
     stage,
+    stage_text,
 )
 from spec.eu_data import eu_stage, eu_tenancy, shown
 from spec.spec_repo import DATA_SHOWN, DATA_TEXT, tenancy
@@ -92,13 +94,67 @@ def test_unsupported_types_block_the_whole_stage() -> None:
 
 
 def test_a_stage_with_postgres_and_a_bucket_gives_nothing_for_the_bucket() -> None:
-    assert blocked_at(checked(DATA_TEXT, DATA_SHOWN, tenancy())) == ["spec.components[0].type"]
+    """The stage data reads the stage net, so dependsOn blocks it too (plan Z1.5.3a, P6)."""
+    found = blocked_at(checked(DATA_TEXT, DATA_SHOWN, tenancy()))
+    assert found == ["spec.components[0].type", "spec.dependsOn"]
 
 
 def test_postgres_alone_is_blocked() -> None:
     """The stage data of the fixture without its bucket."""
     text = DATA_TEXT[: DATA_TEXT.index('    - type: "bucket"')]
-    assert blocked_at(checked(text, DATA_SHOWN, tenancy())) == ["spec.components[0].type"]
+    found = blocked_at(checked(text, DATA_SHOWN, tenancy()))
+    assert found == ["spec.components[0].type", "spec.dependsOn"]
+
+
+# Plan Z1.5.3a, D6 and T7: remote_state.tf comes with Z1.5.4a, and a stage never goes out
+# without its tags infra:* (deferral 513).
+DEPENDS = '  dependsOn: ["net"]\n  components:\n'
+MESSAGES = {
+    "spec.dependsOn": "cannot render a stage that reads other stages",
+    "spec.cloud": "has no rules of tags for the platform of this stage",
+}
+
+
+def test_a_stage_that_reads_another_stage_is_blocked() -> None:
+    text = stage_text(bucket("assets")).replace("  components:\n", DEPENDS)
+    case = checked(text, PATH, tenancy())
+    assert blocked_at(case) == ["spec.dependsOn"]
+    with pytest.raises(Blocked) as caught:
+        case.mapping()
+    (finding,) = caught.value.findings
+    assert MESSAGES["spec.dependsOn"] in finding.message and "net" not in finding.message
+    assert stage(bucket("assets")).mapping().calls  # the same stage without dependsOn
+
+
+def test_a_platform_without_rules_of_tags_is_blocked_at_the_cloud() -> None:
+    """Only a changed catalogue has tags: null for a platform with a mapping (research F29)."""
+    catalogs = load_catalogs()
+    untagged = {**catalogs, "aws": catalogs["aws"].model_copy(update={"tags": None})}
+    for case, at in (
+        (stage(bucket("assets"), network("main", "10.0.0.0/20")), ["spec.cloud"]),
+        (
+            checked(
+                stage_text(bucket("assets")).replace("  components:\n", DEPENDS), PATH, tenancy()
+            ),
+            ["spec.cloud", "spec.dependsOn"],
+        ),
+    ):
+        with pytest.raises(Blocked) as caught:
+            stage_mapping(
+                case.stack,
+                case.tenancy,
+                untagged,
+                case.dirs,
+                lock=None,
+                lock_path="generated/names.lock.yaml",
+                locate=case.locate,
+            )
+        findings = caught.value.findings
+        assert [f.location.field for f in findings if f.location is not None] == at
+        assert {f.code for f in findings} == {"RENDER-SUPPORT-001"}
+        assert exit_code_for(findings) == 2
+        assert MESSAGES["spec.cloud"] in findings[0].message
+        assert "keep it and render the stage with a later version" in findings[0].message
 
 
 def test_the_eu_provider_is_blocked_once_at_the_cloud() -> None:

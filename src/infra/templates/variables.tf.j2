@@ -1,0 +1,28 @@
+{# Pairs only, never mappings: a template gets tuples of checked text (plan Z1.5.3a, D8). -#}
+# Written by infra. Every value is in inputs.auto.tfvars.json; infra checks that no input of
+# a component is null unless its module takes null.
+variable "allowed_account_ids" {
+  type     = tuple([string])
+  nullable = false
+}
+
+variable "default_tags" {
+  type     = map(string)
+  nullable = false
+}
+
+variable "region" {
+  type     = string
+  nullable = false
+}
+{% for name, fields in components %}
+
+variable {{ name }} {
+  type = object({
+{% for field, type in fields %}
+    {{ field }} = {{ type }}
+{% endfor %}
+  })
+  nullable = false
+}
+{% endfor %}

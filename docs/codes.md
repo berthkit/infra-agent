@@ -179,7 +179,7 @@ Rendering a stage. Severity `blocked`, exit code 2, `source` `render`.
 
 | Code | When | What to do |
 | --- | --- | --- |
-| `RENDER-SUPPORT-001` | this version cannot render the platform of the stage (at `spec.cloud`) or a type of component on it (at `spec.components[i].type`); nothing of the stage is rendered, also not its other components | the specification is valid: keep it and render the stage with a later version of `infra`, or move the component to another stage if it was never applied |
+| `RENDER-SUPPORT-001` | this version cannot render the platform of the stage (at `spec.cloud`) or a type of component on it (at `spec.components[i].type`); nothing of the stage is rendered, also not its other components; also a stage with `dependsOn` (at `spec.dependsOn`), a platform whose catalogue has no rules of tags (at `spec.cloud`), because `infra` never renders a stage without its tags `infra:*`, and a type whose module has no package in the lock of modules of this version of `infra` (at `spec.components[i].type`) | the specification is valid: keep it and render the stage with a later version of `infra`, or move the component to another stage if it was never applied |
 
 ## CONTEXT codes
 
