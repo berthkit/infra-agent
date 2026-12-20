@@ -20,6 +20,12 @@ from fs_links import symlink
 from infra.adapters.tools.doctor import Launch
 from infra.adapters.tools.lock import current_platform
 from infra.adapters.tools.runner import ALWAYS_SET, BASE_ENV, build_env
+from infra.domain.render.providers import (
+    AWS_PROVIDER,
+    PROVIDER_LOCK_FILE,
+    ProviderLock,
+    lock_file,
+)
 from infra.domain.render.stack import INPUTS_FILE
 from render.stack_data import example_files
 
@@ -201,7 +207,9 @@ def test_one_change_of_broken_reaches_tofu(tmp_path: Path, monkeypatch: pytest.M
 
 _STUB = Path(__file__).resolve().parents[1] / "fixtures" / "modules" / "aws" / "s3-bucket"
 _ALL = tuple(sorted(example_files()))
-_NO_PROVIDER = tuple(name for name in _ALL if name not in {"providers.tf", "versions.tf"})
+_NO_PROVIDER = tuple(
+    name for name in _ALL if name not in {"providers.tf", "versions.tf", PROVIDER_LOCK_FILE}
+)
 _CONSOLE = ("variables.tf", INPUTS_FILE)
 _NULLABLE = ("variables.tf", "nullable = false", "nullable = true")
 
@@ -322,7 +330,8 @@ def test_each_run_gets_exactly_its_isolation_its_commands_and_its_files(
     isolated_tofu.console(_write(tmp_path / "console", _CONSOLE), homes[2], "var.region")
     with pytest.raises(ValueError, match="signature"):  # the recorder prints nothing
         isolated_tofu.provider_mirror(tmp_path / "new", homes[3])
-    check = ["fmt", "-check", "-no-color"], ["init", "-backend=false", "-input=false", "-no-color"]
+    readonly = ["init", "-backend=false", "-input=false", "-no-color", "-lockfile=readonly"]
+    check = ["fmt", "-check", "-no-color"], readonly
     platform = f"-platform={current_platform()}"
     assert [call["args"] for call in calls] == [
         *(*check, ["validate", "-no-color"]) * 2,
@@ -342,6 +351,11 @@ def test_each_run_gets_exactly_its_isolation_its_commands_and_its_files(
         )
         main = (home / "stage" / "main.tf").read_text(encoding="utf-8")
         assert main.count('  source = "../module"\n') == 2 and "oci://" not in main
+    # T10 of plan Z1.5.7: the lock of the render reaches init; none without the provider.
+    lock = (homes[0] / "stage" / PROVIDER_LOCK_FILE).read_text(encoding="utf-8")
+    assert (
+        lock == lock_file(AWS_PROVIDER) and not (homes[1] / "stage" / PROVIDER_LOCK_FILE).exists()
+    )
     assert (homes[2] / "tofurc").read_text(encoding="utf-8") == ""
     assert (homes[3] / "tofurc").read_text(encoding="utf-8") == ""
     assert [path.name for path in (homes[3] / "synthetic").iterdir()] == ["versions.tf"]
@@ -363,10 +377,16 @@ def _mirror(directory: Path, *platforms: str) -> Path:
     return directory
 
 
+def _locked(monkeypatch: pytest.MonkeyPatch, kind: str = "zh:") -> None:
+    """For this test, the lock of the provider holds the sum of ``b"archive"`` as ``kind``."""
+    found = kind + hashlib.sha256(b"archive").hexdigest()
+    lock = ProviderLock("6.74.0", tuple(sorted(("zh:" + "0" * 64, found))))
+    monkeypatch.setattr(isolated_tofu, "PROVIDER_LOCKS", {AWS_PROVIDER: lock})
+
+
 def _pinned(directory: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """A mirror whose archive for this platform is, for this test, the pinned one."""
-    pinned = hashlib.sha256(b"archive").hexdigest()
-    monkeypatch.setitem(isolated_tofu.PROVIDER_ARCHIVES, current_platform(), pinned)
+    """A mirror whose archive for this platform is, for this test, a pinned one."""
+    _locked(monkeypatch)
     return _mirror(directory, current_platform())
 
 
@@ -376,8 +396,11 @@ def test_the_mirror_needs_the_line_of_a_signed_package_and_the_pinned_archive(
     check, mirror = isolated_tofu.checked_mirror, _mirror(tmp_path / "one", "linux_amd64")
     with pytest.raises(ValueError, match="not the pinned one"):
         check(mirror, _SIGNED, "linux_amd64")
-    pinned = hashlib.sha256(b"archive").hexdigest()
-    monkeypatch.setitem(isolated_tofu.PROVIDER_ARCHIVES, "linux_amd64", pinned)
+    # T9 of plan Z1.5.7 (C5): the sum counts only as a zh: of the lock, not as other text.
+    _locked(monkeypatch, "h1:")
+    with pytest.raises(ValueError, match="not the pinned one"):
+        check(mirror, _SIGNED, "linux_amd64")
+    _locked(monkeypatch)
     check(mirror, _SIGNED, "linux_amd64")
     for output in (
         "Providers are signed by their developers.\n",
@@ -388,8 +411,17 @@ def test_the_mirror_needs_the_line_of_a_signed_package_and_the_pinned_archive(
         with pytest.raises(ValueError, match="signature"):
             check(mirror, output, "linux_amd64")
     for found, platform in (
-        (_mirror(tmp_path / "two", "freebsd_amd64"), "freebsd_amd64"),
+        (_mirror(tmp_path / "two", "freebsd_amd64"), "linux_amd64"),
         (_mirror(tmp_path / "three", "linux_amd64", "windows_amd64"), "linux_amd64"),
     ):
         with pytest.raises(ValueError, match="alone"):
             check(found, _SIGNED, platform)
+
+
+@pytest.mark.parametrize("warning", ["Warning: x", "  Warning: Provider lock file not updated"])
+def test_a_warning_alone_makes_the_runs_not_valid(warning: str) -> None:
+    # C3 of plan Z1.5.7 without the network: every code 0 and a success, only the warning.
+    done = ("validate", 0, "Success! The configuration is valid.\n")
+    assert isolated_tofu.valid([("fmt", 0, ""), ("init", 0, "ok\n"), done])
+    assert not isolated_tofu.valid([("fmt", 0, ""), ("init", 0, f"ok\n{warning}\n"), done])
+    assert not isolated_tofu.valid([("fmt", 0, ""), ("init", 0, "ok\n"), (*done[:2], "")])

@@ -100,6 +100,7 @@ The workflows and the scripts of the gate come from the branch of the PR, so a P
 - **`.github/`,** above all `ci.yml`, `ci_ok.py` and `changes.py`: they decide what runs and what counts as green.
 - **`src/infra/adapters/tools/_lockgen/`:** a PR that changes a trust anchor and the lock file together passes every check of the lock.
 - **The loaders of the lock files with their tests:** a PR that changes both can make the tool read another file.
+- **`src/infra/domain/render/providers.py` and every golden `.terraform.lock.hcl`:** the sums of a provider lock belong to no platform, so one swapped sum admits another archive on every platform, and a PR that changes the constant and its golden file together passes every check. The reviewer makes the lock again as described in [docs/tools-lock.md](docs/tools-lock.md#the-provider-lock-of-a-stage) and compares its sha256.
 - **`.gitleaks.toml` and `.gitleaksignore`:** they change what the secret scan reports. A comment `gitleaks:allow` silences nothing; only an entry in `.gitleaksignore` with its commit and reason does.
 
 The job `test` installs the tools of the PR's lock file in parallel with `lockgen`, so a binary that was not verified yet can run on the runner. There are no secrets there, and the token can only read.

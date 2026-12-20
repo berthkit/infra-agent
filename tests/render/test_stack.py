@@ -17,6 +17,7 @@ from infra.cli.exit_codes import exit_code_for
 from infra.domain.naming.tags import TAG_VALUE_PUNCTUATION, stack_tags
 from infra.domain.render import InputField, ModuleCall, StageMapping
 from infra.domain.render.hcl import VARIABLE_PREFIX, HclText
+from infra.domain.render.providers import PROVIDER_LOCK_FILE
 from infra.domain.render.stack import (
     AWS_PROVIDER_VERSION,
     INPUTS_FILE,
@@ -47,11 +48,11 @@ def sources(case: Checked) -> dict[str, object]:
 
 
 def test_the_files_of_a_stage() -> None:
-    assert sorted(files()) == sorted((INPUTS_FILE, *TF))
+    assert sorted(files()) == sorted((INPUTS_FILE, PROVIDER_LOCK_FILE, *TF))
     assert sorted(path.name for path in GOLDEN.iterdir()) == sorted(files())
 
 
-@pytest.mark.parametrize("name", sorted((INPUTS_FILE, *TF)))
+@pytest.mark.parametrize("name", sorted((INPUTS_FILE, PROVIDER_LOCK_FILE, *TF)))
 def test_golden(name: str) -> None:
     text = files()[name]
     assert text.encode("utf-8") == (GOLDEN / name).read_bytes()
