@@ -4,7 +4,8 @@ its own.
 
 The corpus runs over every key of ``GRAMMAR``, so a file that Z1.5.7 or Z1.5.3b adds gets it
 without a change here. The writings p1-p9 are the ones of plan-rv-security Z1.5.9a, which
-``tofu`` 1.13.12 takes as calls of ``file``, blocks or types."""
+``tofu`` 1.13.12 takes as calls of ``file``, blocks or types; n1 is the one of impl-rv-security
+Z1.5.9a, a comment between the name of a function and its parenthesis."""
 
 from pathlib import Path
 
@@ -34,11 +35,12 @@ P = {
         'resource "terraform_data" "x" {\n  /* c */ provisioner "local-exec" {\n'
         '    command = "echo hi"\n  }\n}\n'
     ),
+    "n1": 'output "a" {\n  value = [file # c\n  ("nope.txt")]\n}\n',
 }
 # The lines of each writing the list must find; the other lines are harmless on their own.
 P_LINES = {
     "p1": [2], "p2": [2], "p3": [2, 3], "p4": [2], "p4b": [2],
-    "p5": [1, 2], "p6": [3], "p7": [2], "p8": [2], "p9": [1, 2],
+    "p5": [1, 2], "p6": [3], "p7": [2], "p8": [2], "p9": [1, 2], "n1": [2],
 }  # fmt: skip
 # research F8: the functions of files and templates of tofu 1.13.12.
 FUNCTIONS = (
@@ -60,6 +62,9 @@ def test_the_list_alone_finds_every_writing_of_the_review(case: str) -> None:
         '  value = {} ("x")',
         '  value = core::{}("x")',
         "  value = [{}",
+        "  value = [{} # c",
+        "  value = ({}#c",
+        "  value = core::{} #",
         '  value = "{}("',
         "# {}(",
         "# a comment that ends in {}",
@@ -139,6 +144,7 @@ def test_every_file_tofu_loads_has_a_grammar() -> None:
 CODE_LINES = (
     'value = file ("x")',
     "value = [file",
+    "value = [file # c",
     'value = core :: file("x")',
     "value = core::file(",
     "resource terraform_data x {",
@@ -189,3 +195,15 @@ def test_the_grammar_of_every_file_refuses_every_hostile_line(name: str, line: s
 def test_the_list_refuses_a_hostile_comment_in_every_tf_file(name: str, line: str) -> None:
     assert shape_problems(name, line + "\n") == []
     assert forbidden_problems(name, line + "\n") == [1]
+
+
+@pytest.mark.parametrize("name", sorted(GRAMMAR))
+@pytest.mark.parametrize(
+    "text", ["\ufeff# x\n", "# \u202e\n", "# \x00\n", "# \x7f\n", "# x"], ids=repr
+)
+def test_every_file_refuses_a_character_outside_printable_ascii(name: str, text: str) -> None:
+    # Security 5: a BOM, a mark of direction, NUL and DEL, also in a comment, and no LF.
+    assert shape_problems(name, "# x\n") == []
+    assert shape_problems(name, text) == [
+        f"{name}: a character outside printable ASCII and LF, or no LF at the end"
+    ]

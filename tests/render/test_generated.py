@@ -164,3 +164,19 @@ def test_a_file_of_infra_without_a_grammar_ends_the_render(
     grammar = {name: rules for name, rules in shape.GRAMMAR.items() if name != "outputs.tf"}
     monkeypatch.setattr(shape, "GRAMMAR", grammar)
     assert problems(example_files()) == ["outputs.tf: not a .tf file of infra"]
+
+
+@pytest.mark.parametrize(
+    "name", sorted(GENERATED_FILES - {"inputs.auto.tfvars.json", "names.lock.yaml"})
+)
+def test_every_file_meets_each_of_its_checks(name: str) -> None:
+    # Security 1, S-3: a line only the grammar refuses, in every file and in the lock of
+    # providers too; a comment only the list finds, in every .tf file.
+    texts = example_files()
+    end = texts[name].count("\n")
+    expected = [f"{name}:{end + 1}: outside the grammar of the file"]
+    texts[name] += "locals {\n"
+    if name.endswith(".tf"):
+        texts[name] += '# file("x")\n'
+        expected.append(f"{name}:{end + 2}: a forbidden token, block, function or type")
+    assert problems(texts) == expected

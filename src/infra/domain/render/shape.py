@@ -147,8 +147,8 @@ def shape_problems(name: str, text: str) -> list[str]:
 _TOKENS: Final = ("<<", "/*", "*/", "${", "%{", "\\")
 _OUTSIDE_STRINGS: Final = ("//", "::")
 # Every function named file*, templatefile and templatestring, alone or as core::<name>
-# (research F8), as a whole word before a parenthesis or the end of the line.
-_FUNCTION: Final = re.compile(r"\b(?:file\w*|templatefile|templatestring)\s*(?:\(|$)")
+# (research F8), as a whole word before a parenthesis, a comment # or the end of the line.
+_FUNCTION: Final = re.compile(r"\b(?:file\w*|templatefile|templatestring)\s*(?:\(|#|$)")
 FORBIDDEN_BLOCKS: Final = frozenset({"connection", "dynamic", "provisioner"})
 _MODES: Final[dict[str, TypeMode]] = {
     "data": "data",
