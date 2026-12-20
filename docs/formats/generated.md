@@ -9,6 +9,7 @@ The OpenTofu code of a stage, in `generated/` of the directory of the stage. Onl
 | `backend.tf` | the S3 backend of the state: bucket, key, region and account of the backend of the project |
 | `encryption.tf` | the encryption of the state and the plan with the key of the environment |
 | `versions.tf` | the provider `hashicorp/aws` at exactly one version, the same for every stage of one release of `infra` |
+| `.terraform.lock.hcl` | the sums of the package of each provider of the stage, as `tofu providers lock` writes them ([Provider lock](#provider-lock)) |
 | `providers.tf` | the block `provider "aws"`: region, allowed account and tags, all from variables |
 | `variables.tf` | one variable for each value the `.tf` files need |
 | `main.tf` | one block `module "<id>"` for each component |
@@ -38,6 +39,12 @@ A backend takes no variables, so `backend.tf` and `encryption.tf` hold their val
 The variables of `infra` come first, sorted, then one `component_<id>` for each component, sorted by `<id>`. No variable of `infra` starts with `component_`, and an identifier of a component has no `_`, so the names never collide. Every variable has `nullable = false` and no default: each one has its value in the file of inputs.
 
 An attribute of an `object({…})` in OpenTofu always takes `null`. So the type does not stop a `null` input: `infra` checks, before it writes the file, that an input is `null` only where the module of the component takes `null` (such as `expire_after_days`).
+
+## Provider lock
+
+`.terraform.lock.hcl` has one block for each provider of `versions.tf` and no other: OpenTofu refuses a lock with one more provider under `-lockfile=readonly`. The block holds the version, the same version as its constraint, and the sums of the package. There is one `h1:` for each platform of `infra` (`darwin_arm64`, `linux_amd64`, `linux_arm64`, `windows_amd64`) and a `zh:` for every archive of the release that the publisher signed. The file is the one `tofu providers lock` writes, so `tofu init` changes nothing in it on those four platforms. On another platform `tofu init -lockfile=readonly` warns `Provider lock file not updated`, and a plain `tofu init` adds its `h1:`.
+
+The sums are those of the registry of OpenTofu. For `hashicorp/aws` they belong to the archives that OpenTofu rebuilt, which differ from `releases.hashicorp.com`. A mirror or a cache of the client must serve the archives of the registry of OpenTofu; with other archives `tofu init` stops at a sum that does not match. The sums belong to no platform, so review a change of this file like a change of code.
 
 ## Modules
 
