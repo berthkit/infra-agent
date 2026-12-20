@@ -24,6 +24,7 @@ from isolated_tofu import (
     provider_mirror,
     synthetic_versions,
     unexpected_errors,
+    valid,
     validate,
     validate_without_provider,
     without_credentials,
@@ -35,6 +36,14 @@ from infra.adapters.tools import doctor
 from infra.adapters.tools.doctor import PROBES, Launch, check_tools
 from infra.adapters.tools.lock import ToolName, load_lock
 from infra.adapters.tools.runner import resolve_executable, run_tool
+from infra.domain.render import providers
+from infra.domain.render.providers import (
+    AWS_PROVIDER,
+    AWS_PROVIDER_VERSION,
+    PROVIDER_LOCK_FILE,
+    PROVIDER_LOCKS,
+    ProviderLock,
+)
 from infra.domain.render.state import StateBackend, state_files
 from infra.domain.render.template import TEMPLATES
 from render.render_data import bucket, stage
@@ -353,7 +362,6 @@ def test_every_broken_file_of_the_helper_is_a_case_here() -> None:
 # --- the stage with buckets under tofu validate (plan Z1.5.3a, part d, T10-T13, T16) ---------
 
 _STUB = Path(__file__).resolve().parents[1] / "fixtures" / "modules" / "aws" / "s3-bucket"
-_VALID = [("fmt", 0), ("init", 0), ("validate", 0)]
 
 
 @pytest.fixture(scope="session")
@@ -373,7 +381,9 @@ def _written(directory: Path, found: dict[str, str], *names: str) -> Path:
 
 
 def _no_provider(found: dict[str, str]) -> tuple[str, ...]:
-    return tuple(name for name in found if name not in {"providers.tf", "versions.tf"})
+    return tuple(
+        name for name in found if name not in {"providers.tf", "versions.tf", PROVIDER_LOCK_FILE}
+    )
 
 
 def _with_outputs(found: dict[str, str], *words: str) -> dict[str, str]:
@@ -384,12 +394,6 @@ def _with_outputs(found: dict[str, str], *words: str) -> dict[str, str]:
         for name in ("bucket_name", "bucket_arn")
     )
     return found
-
-
-def _valid(runs: list[tuple[str, int, str]]) -> bool:
-    return [run[:2] for run in runs] == _VALID and "Success! The configuration is valid." in runs[
-        -1
-    ][2]
 
 
 @pytest.mark.parametrize("real", [False, True], ids=["stub", "real-module"])
@@ -404,7 +408,7 @@ def test_the_stage_with_buckets_is_valid_with_its_module(
     found = _with_outputs(example_files(), "assets", "logs-archive")
     assert found["versions.tf"] == synthetic_versions()  # the mirror has the provider of the stage
     runs = validate(_written(tmp_path / "stage", found), module, tmp_path / "home", mirror)
-    assert _valid(runs), runs
+    assert valid(runs), runs
 
 
 def test_validate_checks_the_inputs_against_the_module(tmp_path: Path) -> None:
@@ -424,7 +428,7 @@ def test_every_word_of_hcl_names_a_module_its_variable_and_its_output(tmp_path: 
     # T13: the identifiers of T5 of plan Z1.5.2a, as labels and in module.<id>.<output>.
     found = _with_outputs(files(stage(*(bucket(word) for word in WORDS))), *WORDS)
     stage_dir = _written(tmp_path / "stage", found, *_no_provider(found))
-    assert _valid(validate_without_provider(stage_dir, _STUB, tmp_path / "home"))
+    assert valid(validate_without_provider(stage_dir, _STUB, tmp_path / "home"))
 
 
 def test_a_value_of_the_file_of_inputs_is_a_literal_for_tofu(tmp_path: Path) -> None:
@@ -439,12 +443,56 @@ def test_a_value_of_the_file_of_inputs_is_a_literal_for_tofu(tmp_path: Path) -> 
     assert code == 0 and output.strip() == '"' + HOSTILE.replace('"', '\\"') + '"', output
 
 
+# --- the lock of the render under init -lockfile=readonly (plan Z1.5.7, T7, T8) -----------
+
+
+_SUMS = PROVIDER_LOCKS[AWS_PROVIDER].hashes
+
+
+def _locked(path: Path, sums: list[str], monkeypatch: pytest.MonkeyPatch) -> Path:
+    """The stage of T10 in ``path``, its lock with ``sums`` written as infra writes a lock."""
+    found = example_files()
+    lock = ProviderLock(AWS_PROVIDER_VERSION, tuple(sorted(sums)))
+    monkeypatch.setattr(providers, "PROVIDER_LOCKS", {AWS_PROVIDER: lock})
+    found[PROVIDER_LOCK_FILE] = providers.lock_file(AWS_PROVIDER)
+    return _written(path, found)
+
+
+def test_a_lock_without_the_sum_of_the_package_warns_and_is_not_valid(
+    tmp_path: Path, mirror: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # T7 (W3, C2): no h1: at all; the zh: of the archive admits it, so init gives 0 and the
+    # warning, which a plain init would answer by writing the file (research F12-F14).
+    stage = _locked(tmp_path / "stage", [s for s in _SUMS if s[:3] != "h1:"], monkeypatch)
+    runs = validate(stage, _STUB, tmp_path / "home", mirror)
+    assert runs[1][:2] == ("init", 0), runs
+    assert "Provider lock file not updated" in runs[1][2], runs
+    assert not valid(runs)
+
+
+def test_a_lock_with_other_sums_of_the_package_stops_init(
+    tmp_path: Path, mirror: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # T8 (W3): every h1: and the zh: of the archive of the mirror changed by one character.
+    (archive,) = mirror.rglob("*.zip")
+    pinned = "zh:" + hashlib.sha256(archive.read_bytes()).hexdigest()
+    assert pinned in _SUMS
+    changed = {s: s[:-2] + ("0" if s[-2] != "0" else "1") + s[-1] for s in _SUMS}
+    sums = [changed[s] if s[:3] == "h1:" or s == pinned else s for s in _SUMS]
+    stage = _locked(tmp_path / "stage", sums, monkeypatch)
+    runs = validate(stage, _STUB, tmp_path / "home", mirror)
+    shown = " ".join(runs[-1][2].split())
+    assert [run[:2] for run in runs] == [("fmt", 0), ("init", 1)], runs
+    assert "doesn't match any of the checksums previously recorded" in shown, runs
+
+
 @pytest.mark.parametrize("real", [False, True], ids=["stub", "real-module"])
 def test_the_render_of_a_stage_with_buckets_is_valid_for_tofu(
     tmp_path: Path, mirror: Path, real: bool
 ) -> None:
     # T10 of plan Z1.5.9a, the show: from the repository through render_stage to tofu
-    # validate. Every file of the result but the lock of names, which tofu does not read (W1).
+    # validate. Every file of the result but the lock of names, which tofu does not read (W1),
+    # so also the lock of providers: init -lockfile=readonly gives no warning (S-4).
     modules = os.environ.get("INFRA_MODULES_PATH", "")
     if real and not modules:
         pytest.skip("the render was not checked with aws/s3-bucket: set INFRA_MODULES_PATH")
@@ -456,4 +504,4 @@ def test_the_render_of_a_stage_with_buckets_is_valid_for_tofu(
         if name != "names.lock.yaml":
             (stage_dir / name).write_bytes(data)
     runs = validate(stage_dir, module, tmp_path / "home", mirror)
-    assert _valid(runs), runs
+    assert valid(runs), runs

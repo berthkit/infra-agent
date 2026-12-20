@@ -19,6 +19,7 @@ from typing import Final
 
 from infra.domain.naming import LOCK_PATH, read_names_lock
 from infra.domain.render.mapping.stage import SOURCE
+from infra.domain.render.providers import PROVIDER_LOCK_FILE
 from infra.domain.render.shape import forbidden_problems, shape_problems
 from infra.domain.render.stack import INPUTS_FILE
 from infra.domain.results import Failed, Finding
@@ -27,10 +28,11 @@ __all__ = ["CODE", "GENERATED_FILES", "LOCK_FILE", "generated_files"]
 
 CODE: Final = "RENDER-CODE-001"
 LOCK_FILE: Final = LOCK_PATH.rsplit("/", 1)[1]
-# Every file a render writes into generated/ of a stage; Z1.5.7 adds the lock of providers
-# and Z1.5.3b the files of the EU and of remote_state.tf.
+# Every file a render writes into generated/ of a stage; Z1.5.3b adds the files of the EU
+# and of remote_state.tf.
 GENERATED_FILES: Final = frozenset(
     {
+        PROVIDER_LOCK_FILE,
         "backend.tf",
         "encryption.tf",
         INPUTS_FILE,

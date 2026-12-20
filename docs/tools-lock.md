@@ -88,6 +88,38 @@ A client who runs an execution package with their own `tofu` needs at least the 
 
 When you bump `tofu`, look at the newest patches of both lines (`gh release list -R opentofu/opentofu`) and update this table in the same commit.
 
+## The provider lock of a stage
+
+`PROVIDER_LOCKS` in `src/infra/domain/render/providers.py` holds the sums that the render writes into `.terraform.lock.hcl` of a stage. The golden file `tests/golden/render/stack/.terraform.lock.hcl` is the output of `tofu providers lock`, not of the render. A maintainer makes it when the version of a provider or of `tofu` changes. An external PR that changes it is not taken unless a maintainer repeats the steps. The version of `hashicorp/aws` must be the one of `providers.lock.hcl` in `infra-modules`.
+
+1. In an empty directory, write a `versions.tf` that requires the provider at `AWS_PROVIDER_VERSION` and nothing else. Put the `tofu` of `tools.lock.yaml` first on `PATH`: the first command must print the `binary` sum of your platform there. Run it without credentials, with an empty home, in an environment that keeps only `PATH`, a temporary directory and `SYSTEMROOT`, which `tofu` needs on Windows. The commands run as written in bash on Linux and in Git Bash on Windows:
+
+   ```bash
+   sha256sum "$(command -v tofu)"
+   mkdir home tmp && : > home/tofurc
+   env -i PATH="$PATH" SYSTEMROOT="$SYSTEMROOT" TEMP="$PWD/tmp" TMP="$PWD/tmp" TMPDIR="$PWD/tmp" \
+     HOME="$PWD/home" TF_CLI_CONFIG_FILE="$PWD/home/tofurc" OPENTOFU_ENFORCE_GPG_VALIDATION=true \
+     tofu providers lock -platform=linux_amd64 -platform=linux_arm64 -platform=windows_amd64 -platform=darwin_arm64
+   sha256sum .terraform.lock.hcl
+   ```
+
+   Each platform must be reported `signed`. Without the variable, `tofu` also writes the `h1:` sums of the other platforms, which the registry reports and nobody checked. The test then finds more than four `h1:`.
+2. Download `terraform-provider-aws_<version>_SHA256SUMS` and its `.sig` from the release that the registry of OpenTofu names (`opentofu/terraform-provider-aws`, not `releases.hashicorp.com`). Check them with `gpgv` and the key file of `TOFU_KEY` in `src/infra/adapters/tools/_lockgen/sources.py`, which `gpgv` reads only after `gpg --dearmor`. The key in the line `using RSA key` must be the whole fingerprint of that pin, not only the 16 characters of the `signed` line. The set of `zh:` sums of the lock must equal the sums of the file, so `diff` prints nothing. In the same directory, with `AGENT` set to your clone of this repository:
+
+   ```bash
+   AGENT=~/infra-agent
+   V="$(sed -n 's/^  version *= "\(.*\)"$/\1/p' .terraform.lock.hcl)"
+   F="terraform-provider-aws_${V}_SHA256SUMS"
+   curl -fsSLO "https://github.com/opentofu/terraform-provider-aws/releases/download/v$V/$F"
+   curl -fsSLO "https://github.com/opentofu/terraform-provider-aws/releases/download/v$V/$F.sig"
+   gpg --dearmor < "$AGENT/src/infra/adapters/tools/_lockgen/keys/opentofu.asc" > key.gpg
+   gpgv --keyring ./key.gpg "$F.sig" "$F"
+   diff <(grep -o 'zh:[0-9a-f]*' .terraform.lock.hcl | cut -c4- | sort) <(cut -d' ' -f1 "$F" | sort)
+   ```
+3. Copy the lock to the golden file. Put its sums into `PROVIDER_LOCKS`, and write the command, the version of `tofu`, the key, the sha256 of the file and the date in the comment above the constant.
+4. The reviewer repeats steps 1 and 2 and compares the sha256 of the result with the golden file. Nobody can check a sum by eye, and the tests of a PR bind only the sums of `linux_amd64` and `windows_amd64` to a signed archive ([CONTRIBUTING.md](../CONTRIBUTING.md#what-ci-ok-does-not-protect)).
+5. A change of `providers.py` does not start `test-macos`, so start it by hand on the branch of the PR before the merge. The first weekly run after the merge confirms `linux_arm64` (`image-arm64`).
+
 ## In a pull request
 
 A PR that changes anything in `src/infra/adapters/tools/` or `docker/Dockerfile` runs `--check --fail-on-stale` in the job `lockgen`, which `ci-ok` requires. A sum or a repository changed by hand therefore makes the PR red. In other PRs the steps of the job are skipped. `ci.yml` does not start after a merge, so the weekly run checks the lock files on `main`.
