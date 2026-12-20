@@ -17,18 +17,31 @@ the station. ``without_credentials`` accepts a run only when it stopped at the m
 credentials (for the backend, with its STS call refused at ``127.0.0.1:1``): a credential
 that gets in changes the outcome and fails the test (T9).
 
-``tofu`` runs only through ``init``, only on a directory with the files of infra (by name):
-an ``encryption`` block with ``key_provider "external"`` runs a command at ``init``.
+``tofu`` runs only through the functions here, only on a directory with the files of infra,
+each in the grammar of its lines (``render.hcl_shape``; plan Z1.5.3a, D10): an
+``encryption`` block with ``key_provider "external"`` runs a command at ``init``. The check
+comes before the home and before ``check_tools``; ``_OTHER_PROVIDER`` stays as a second net.
+
+One run has the network (plan Z1.5.3a, D11): ``provider_mirror`` fetches the provider of
+``synthetic_versions()`` from the registry of OpenTofu, its signature required, and refuses
+an archive whose sha256 is not in ``PROVIDER_ARCHIVES``, before any ``init`` runs it.
+``validate`` and ``console`` run with the network closed, the provider from that mirror.
 """
 
+import hashlib
 import re
+import shutil
 import sys
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Final
 
 from infra.adapters.tools.doctor import check_tools
+from infra.adapters.tools.lock import current_platform
 from infra.adapters.tools.runner import run_tool
+from infra.domain.render.hcl import MODULE_SOURCE
+from infra.domain.render.stack import AWS_PROVIDER_VERSION, INPUTS_FILE
+from render.hcl_shape import shape_problems
 
 CLOSED: Final = "http://127.0.0.1:1"  # nobody should listen on port 1
 _ENDPOINTS: Final = ("", "_STS", "_KMS", "_S3", "_IAM", "_DYNAMODB")
@@ -38,6 +51,54 @@ LEAKS: Final = frozenset({"AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SES
 NO_CREDENTIALS: Final = "No valid credential sources found"
 # aws_kmz: the unknown type of T8, which tofu refuses before any key provider runs.
 _OTHER_PROVIDER: Final = re.compile(r'key_provider(?! "aws_km[sz]" "|\.aws_kms\.)')
+# T8 of Z1.5.3c: the only changes of a file of infra a test may hand to init (file, old,
+# new). The grammar sees the text with the change taken back (plan Z1.5.3a, D10, C11).
+BROKEN: Final = frozenset(
+    {
+        ("backend.tf", "use_lockfile ", "use_lock_file"),
+        ("backend.tf", "    bucket  ", "    # bucket"),
+        ("backend.tf", "    key  ", "    # key"),
+        ("backend.tf", '"eu-central-1"', '"eu-centrl-1"'),
+        ("backend.tf", '"shop/', '"/shop/'),
+        ("backend.tf", "= true", '= "maybe"'),
+        ("backend.tf", '["123456789012"]', '"123456789012"'),
+        ("encryption.tf", "      key_spec  ", "      # key_spec"),
+        ("encryption.tf", "AES_256", "AES_257"),
+        ("encryption.tf", "      region  ", "      # region"),
+        ("encryption.tf", "_alias ", "_aliaz "),
+        ("encryption.tf", '"aws_kms" "state', '"aws_kmz" "state'),
+        ("encryption.tf", "aws_kms.state_environment", "aws_kms.other"),
+        ("encryption.tf", "enforced", "enforcd"),
+    }
+)
+_NEW: Final = re.compile(r'[A-Za-z0-9_ ."#=/-]+')  # no {, } or new line
+_OLD: Final = re.compile(r'[A-Za-z0-9_ ."#=/\[\]-]+')  # and the brackets of the account
+_STATE_FILES: Final = frozenset({"backend.tf", "encryption.tf"})
+_PROVIDER_FILES: Final = frozenset({"providers.tf", "versions.tf"})
+_STAGE_FILES: Final = (
+    _STATE_FILES | _PROVIDER_FILES | {INPUTS_FILE, "main.tf", "outputs.tf", "variables.tf"}
+)
+_CONSOLE_FILES: Final = frozenset({"variables.tf", INPUTS_FILE})
+# hashicorp/aws from the registry of OpenTofu: the sha256 of the archives of the release
+# opentofu/terraform-provider-aws v6.74.0 (terraform-provider-aws_6.74.0_SHA256SUMS, sha256
+# 435bf883...57cf3), read 2026-12-18 and again 2026-12-19. Not releases.hashicorp.com, whose
+# archives differ (plan Z1.5.3a, R5, R6, C19). A bump of the provider brings new sums.
+PROVIDER_ARCHIVES: Final = {
+    "darwin_arm64": "2193260fb7c15d3cd9d32c81764d0afd451d3fba14de19bf8d9e5602db1614c3",
+    "linux_amd64": "f57d083ad3499cc2560fccfc13d1f223326ce31a8675a48bba9f94f0102888b1",
+    "linux_arm64": "979d96500604bbc348902b45c62cb899a517d0fbbacb5e623edfe806f27d1e37",
+    "windows_amd64": "52526cb83ef1d88628dcd9c34c2885c23f6d1b42d9d36cc083ef1be3e2e5e251",
+}
+SIGNED: Final = "- Package authenticated: signed"  # the whole line, not "signed" in a line
+VALIDATE: Final = (
+    ("fmt", "-check", "-no-color"),
+    ("init", "-backend=false", "-input=false", "-no-color"),
+    ("validate", "-no-color"),
+)
+CONSOLE: Final = ("console", "-no-color")
+_EXPRESSION: Final = re.compile(r"var\.[a-z][a-z0-9_-]*(\.[a-z][a-z0-9_]*)*")
+_SOURCE: Final = re.compile(rf'^( *source += )"{MODULE_SOURCE.pattern}"$', re.MULTILINE)
+_MODULE: Final = re.compile(r'^ *module "', re.MULTILINE)
 _STS_REFUSED: Final = re.compile(
     r'Error: Retrieving AWS account details: .*"http://127\.0\.0\.1:1/"'
 )
@@ -74,41 +135,223 @@ def isolated_env(home: Path) -> dict[str, str]:
     }
 
 
-def init(directory: Path, home: Path, leak: Mapping[str, str] = {}) -> tuple[int, str]:
-    """``tofu init`` of ``directory`` with ``home`` as its home: exit code and output.
+def mirror_env(home: Path) -> dict[str, str]:
+    """The run with the network: ``isolated_env`` without the proxies, a signature required
+    (C7; OpenTofu reads the variable only when it is exactly ``true``, plan R7)."""
+    env = {k: v for k, v in isolated_env(home).items() if k not in {"HTTPS_PROXY", "HTTP_PROXY"}}
+    return env | {"OPENTOFU_ENFORCE_GPG_VALIDATION": "true"}
 
-    ``leak`` adds invented keys, only for the test that proves the check stops.
-    """
-    if not set(leak) <= LEAKS:
-        msg = "leak takes only invented AWS keys"
-        raise ValueError(msg)
+
+def _own_home(home: Path, env: Mapping[str, str]) -> None:
     if home.resolve() == Path.home().resolve():
         msg = "the child must not get the home of the tests"
         raise ValueError(msg)
-    env = isolated_env(home) | dict(leak)
     homes = [env.get(name) for name in ("HOME", "USERPROFILE")]
     if (home.exists() and any(home.iterdir())) or homes != [str(home)] * 2:
         msg = "the child must get an empty home of its own"
         raise ValueError(msg)
+
+
+def _checked(
+    directory: Path, names: frozenset[str], broken: tuple[str, str, str] | None = None
+) -> dict[str, str]:
+    """Refuse ``directory`` unless its files are some of ``names``, each in the grammar of
+    infra with ``broken`` taken back, and none has another key provider (D10, C6, C11)."""
     paths = list(directory.iterdir())
-    names = {path.name for path in paths} - {"backend.tf", "encryption.tf"}
-    if names or any(_OTHER_PROVIDER.search(path.read_text(encoding="utf-8")) for path in paths):
+    if not {path.name for path in paths} <= names or not all(map(Path.is_file, paths)):
         msg = "tofu runs only on the files infra wrote"
         raise ValueError(msg)
+    texts = {path.name: path.read_bytes().decode("utf-8") for path in paths}
+    shown = dict(texts)
+    if broken is not None:
+        name, old, new = broken
+        text = texts.get(name, "")
+        shown[name] = text.replace(new, old)
+        if (
+            broken not in BROKEN
+            or not (_OLD.fullmatch(old) and _NEW.fullmatch(new))
+            or text.count(new) != 1
+            or shown[name].replace(old, new, 1) != text
+        ):
+            msg = "broken takes one change of BROKEN, once"
+            raise ValueError(msg)
+    problems = [
+        found
+        for name, text in sorted(shown.items())
+        if name != INPUTS_FILE  # data, not HCL
+        for found in shape_problems(name, text)
+    ]
+    if problems or any(_OTHER_PROVIDER.search(text) for text in texts.values()):
+        msg = "tofu runs only on the files infra wrote: " + "; ".join(problems)
+        raise ValueError(msg)
+    return texts
+
+
+def _run(
+    args: tuple[str, ...],
+    cwd: Path,
+    home: Path,
+    env: Mapping[str, str],
+    tofurc: str = "",
+    *,
+    timeout: float = 180.0,
+    stdin: bytes | None = None,
+) -> tuple[int, str]:
+    """``tofu args`` in ``cwd``, after every check: the home and its ``tofurc`` only now."""
     home.mkdir(exist_ok=True)
-    (home / "tofurc").write_text("", encoding="utf-8")
+    (home / "tofurc").write_text(tofurc, encoding="utf-8", newline="\n")
     (check,) = check_tools(names=["tofu"])
     assert check.launch is not None, check.finding
     run = run_tool(
         check.launch.executable,
-        [*check.launch.prefix, "init", "-input=false", "-no-color"],
-        cwd=directory,
-        timeout=180.0,
+        [*check.launch.prefix, *args],
+        cwd=cwd,
+        timeout=timeout,
         inherit=(),
         base_env=("SYSTEMROOT",) if sys.platform == "win32" else (),
-        set_env=env,
+        set_env=dict(env),
+        stdin_data=stdin,
     )
     return run.returncode, run.stdout_text() + run.stderr_text()
+
+
+def init(
+    directory: Path,
+    home: Path,
+    leak: Mapping[str, str] = {},
+    *,
+    broken: tuple[str, str, str] | None = None,
+) -> tuple[int, str]:
+    """``tofu init`` of ``directory`` with ``home`` as its home: exit code and output.
+
+    ``leak`` adds invented keys, only for the test that proves the check stops; ``broken``
+    is the one change of ``BROKEN`` the directory holds (T8).
+    """
+    if not set(leak) <= LEAKS:
+        msg = "leak takes only invented AWS keys"
+        raise ValueError(msg)
+    env = isolated_env(home) | dict(leak)
+    _own_home(home, env)
+    _checked(directory, _STATE_FILES, broken)
+    return _run(("init", "-input=false", "-no-color"), directory, home, env)
+
+
+def synthetic_versions() -> str:
+    """``versions.tf`` of every stage, from the constants alone: the run with the network
+    never reads a text from outside (D11; Security W2 (d))."""
+    return (
+        "# Written by infra. One version of the provider for each release of infra.\n"
+        "terraform {\n  required_providers {\n    aws = {\n"
+        f'      source  = "hashicorp/aws"\n      version = "{AWS_PROVIDER_VERSION}"\n'
+        "    }\n  }\n}\n"
+    )
+
+
+def checked_mirror(mirror: Path, output: str, platform: str) -> None:
+    """Refuse a mirror without the exact line of a signed package, or whose one archive is
+    not the pinned archive of ``platform`` (C9)."""
+    if SIGNED not in (line.strip() for line in output.splitlines()):
+        msg = "the run did not authenticate the package of the provider by its signature"
+        raise ValueError(msg)
+    pinned_mirror(mirror, platform)
+
+
+def pinned_mirror(mirror: Path, platform: str) -> None:
+    """Refuse a mirror whose one archive is not the pinned archive of ``platform`` (C9): also
+    before ``validate`` runs a provider from it (impl-rv-security, D1)."""
+    name = f"terraform-provider-aws_{AWS_PROVIDER_VERSION}_{platform}.zip"
+    archive = mirror / "registry.opentofu.org" / "hashicorp" / "aws" / name
+    if list(mirror.rglob("*.zip")) != [archive] or platform not in PROVIDER_ARCHIVES:
+        msg = f"the mirror has no archive of the provider for {platform} alone"
+        raise ValueError(msg)
+    with archive.open("rb") as file:
+        if hashlib.file_digest(file, "sha256").hexdigest() != PROVIDER_ARCHIVES[platform]:
+            msg = f"the archive of the provider for {platform} is not the pinned one"
+            raise ValueError(msg)
+
+
+def provider_mirror(mirror: Path, home: Path) -> None:
+    """Fetch the provider of ``synthetic_versions()`` into the new directory ``mirror``: the
+    one run with the network, refused unless signed and pinned (D11, C7, C9)."""
+    env = mirror_env(home)
+    _own_home(home, env)
+    if mirror.exists():
+        msg = "the mirror must be a new directory"
+        raise ValueError(msg)
+    platform = current_platform()
+    config = home / "synthetic"
+    config.mkdir(parents=True)
+    (config / "versions.tf").write_text(synthetic_versions(), encoding="utf-8", newline="\n")
+    args = ("providers", "mirror", f"-platform={platform}", str(mirror))
+    code, output = _run(args, config, home, env, timeout=900.0)
+    if code != 0:
+        msg = f"tofu providers mirror failed:\n{output}"
+        raise ValueError(msg)
+    checked_mirror(mirror, output, platform)
+
+
+def validate(stage: Path, module: Path, home: Path, mirror: Path) -> list[tuple[str, int, str]]:
+    """``VALIDATE`` on a copy of the files of ``stage``, each source of a module swapped for
+    a copy of ``module``, the provider from ``mirror`` only: (command, code, output) of
+    each run up to the first that fails (D12, C8, C10, C18). ``module`` is trusted code: only
+    its links are checked, not its text, and an error of ``tofu`` may show what it reads."""
+    return _validate(stage, module, home, mirror, _STAGE_FILES)
+
+
+def validate_without_provider(stage: Path, module: Path, home: Path) -> list[tuple[str, int, str]]:
+    """``validate`` of a stage without ``versions.tf`` and ``providers.tf``, with an empty
+    mirror: for a module without resources (T12, T13)."""
+    return _validate(stage, module, home, home / "no-providers", _STAGE_FILES - _PROVIDER_FILES)
+
+
+def _validate(
+    stage: Path, module: Path, home: Path, mirror: Path, names: frozenset[str]
+) -> list[tuple[str, int, str]]:
+    env = isolated_env(home)
+    _own_home(home, env)
+    texts = _checked(stage, names)  # the text of the render, before the swap (C10)
+    copied = [p for p in module.rglob("*") if ".terraform" not in p.relative_to(module).parts]
+    if any(path.is_symlink() or path.is_junction() for path in (module, *copied)):
+        msg = "the module must have no links"
+        raise ValueError(msg)
+    main = texts.get("main.tf", "")
+    local, swaps = _SOURCE.subn(r'\1"../module"', main)
+    if swaps != len(_MODULE.findall(main)):
+        msg = "each module of main.tf must have a source of infra"
+        raise ValueError(msg)
+    if names >= _PROVIDER_FILES:
+        pinned_mirror(mirror, current_platform())
+    texts["main.tf"] = local
+    found = f'path = "{mirror.as_posix()}"'
+    tofurc = f"provider_installation {{\n  filesystem_mirror {{\n    {found}\n  }}\n}}\n"
+    work = home / "stage"
+    work.mkdir(parents=True)
+    mirror.mkdir(exist_ok=True)
+    shutil.copytree(module, home / "module", ignore=shutil.ignore_patterns(".terraform"))
+    for name, text in texts.items():
+        (work / name).write_text(text, encoding="utf-8", newline="\n")
+    runs: list[tuple[str, int, str]] = []
+    for args in VALIDATE:
+        code, output = _run(args, work, home, env, tofurc)
+        runs.append((args[0], code, output))
+        if code != 0:
+            break
+    return runs
+
+
+def console(directory: Path, home: Path, expression: str) -> tuple[int, str]:
+    """``tofu console`` of ``expression`` in ``directory``, which holds ``variables.tf`` and the
+    file of inputs alone: no ``init``, provider or network (D14, C20)."""
+    env = isolated_env(home)
+    _own_home(home, env)
+    if {path.name for path in directory.iterdir()} != _CONSOLE_FILES:
+        msg = "console runs on variables.tf and the file of inputs alone"
+        raise ValueError(msg)
+    if not _EXPRESSION.fullmatch(expression):
+        msg = "console takes a variable or one of its fields"
+        raise ValueError(msg)
+    _checked(directory, _CONSOLE_FILES)
+    return _run(CONSOLE, directory, home, env, stdin=f"{expression}\n".encode())
 
 
 def unexpected_errors(output: str) -> list[str]:

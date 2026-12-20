@@ -6,6 +6,7 @@ with the runner's reduced environment and that the probes parse the real output.
 """
 
 import base64
+import dataclasses
 import hashlib
 import importlib.resources
 import json
@@ -16,7 +17,17 @@ import sys
 from pathlib import Path
 
 import pytest
-from isolated_tofu import init, unexpected_errors, without_credentials
+from isolated_tofu import (
+    BROKEN,
+    console,
+    init,
+    provider_mirror,
+    synthetic_versions,
+    unexpected_errors,
+    validate,
+    validate_without_provider,
+    without_credentials,
+)
 from self_reported import SELF_REPORTED
 
 from infra.adapters.templates import load_templates
@@ -26,6 +37,10 @@ from infra.adapters.tools.lock import ToolName, load_lock
 from infra.adapters.tools.runner import resolve_executable, run_tool
 from infra.domain.render.state import StateBackend, state_files
 from infra.domain.render.template import TEMPLATES
+from render.render_data import bucket, stage
+from render.stack_data import example_files, files
+from render.test_hcl import WORDS
+from render.test_stack import HOSTILE, render
 
 pytestmark = pytest.mark.skipif(
     os.environ.get("INFRA_REAL_TOOLS") != "1",
@@ -261,7 +276,7 @@ def _stage(
         if name in names:
             if name == edit[0]:
                 assert edit[1] in text, "the change does not apply"
-                text = text.replace(edit[1], edit[2])
+                text = text.replace(edit[1], edit[2], 1)
             (directory / name).write_text(text, encoding="utf-8", newline="\n")
     return directory
 
@@ -324,6 +339,100 @@ def test_a_broken_file_stops_before_the_credentials(
     tmp_path: Path, name: str, old: str, new: str, error: str
 ) -> None:
     names = _BOTH if name == "encryption.tf" else _BACKEND_ONLY
-    code, output = init(_stage(tmp_path, names, (name, old, new)), tmp_path / "home")
+    stage = _stage(tmp_path, names, (name, old, new))
+    code, output = init(stage, tmp_path / "home", broken=(name, old, new))
     # Positive: an error outside the allowed list, the one of this case (plan, A1).
     assert code == 1 and any(error in found for found in unexpected_errors(output)), output
+
+
+def test_every_broken_file_of_the_helper_is_a_case_here() -> None:
+    assert {case[:3] for case in _BROKEN} == BROKEN
+
+
+# --- the stage with buckets under tofu validate (plan Z1.5.3a, part d, T10-T13, T16) ---------
+
+_STUB = Path(__file__).resolve().parents[1] / "fixtures" / "modules" / "aws" / "s3-bucket"
+_VALID = [("fmt", 0), ("init", 0), ("validate", 0)]
+
+
+@pytest.fixture(scope="session")
+def mirror(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """The provider, fetched once, signed and pinned, before any init (D11, C9)."""
+    root = tmp_path_factory.mktemp("provider")
+    provider_mirror(root / "mirror", root / "home")
+    return root / "mirror"
+
+
+def _written(directory: Path, found: dict[str, str], *names: str) -> Path:
+    """``names`` of ``found``, every file when none, written into the new ``directory``."""
+    directory.mkdir()
+    for name in names or tuple(found):
+        (directory / name).write_text(found[name], encoding="utf-8", newline="\n")
+    return directory
+
+
+def _no_provider(found: dict[str, str]) -> tuple[str, ...]:
+    return tuple(name for name in found if name not in {"providers.tf", "versions.tf"})
+
+
+def _with_outputs(found: dict[str, str], *words: str) -> dict[str, str]:
+    """Both outputs of the contract of each module ``words`` as outputs of the stage."""
+    found["outputs.tf"] += "".join(
+        f'\noutput "{word}_{name}" {{\n  value = module.{word}.{name}\n}}\n'
+        for word in words
+        for name in ("bucket_name", "bucket_arn")
+    )
+    return found
+
+
+def _valid(runs: list[tuple[str, int, str]]) -> bool:
+    return [run[:2] for run in runs] == _VALID and "Success! The configuration is valid." in runs[
+        -1
+    ][2]
+
+
+@pytest.mark.parametrize("real", [False, True], ids=["stub", "real-module"])
+def test_the_stage_with_buckets_is_valid_with_its_module(
+    tmp_path: Path, mirror: Path, real: bool
+) -> None:
+    # T10 with the stub module; T11 with the real one when INFRA_MODULES_PATH is set.
+    modules = os.environ.get("INFRA_MODULES_PATH", "")
+    if real and not modules:
+        pytest.skip("the stage was not checked with aws/s3-bucket: set INFRA_MODULES_PATH")
+    module = Path(modules) / "aws" / "s3-bucket" if real else _STUB
+    found = _with_outputs(example_files(), "assets", "logs-archive")
+    assert found["versions.tf"] == synthetic_versions()  # the mirror has the provider of the stage
+    runs = validate(_written(tmp_path / "stage", found), module, tmp_path / "home", mirror)
+    assert _valid(runs), runs
+
+
+def test_validate_checks_the_inputs_against_the_module(tmp_path: Path) -> None:
+    # T12: without one input in the module, validate fails, so it checks the contract.
+    module = tmp_path / "module"
+    module.mkdir()
+    lines = (_STUB / "main.tf").read_text(encoding="utf-8").splitlines(keepends=True)
+    (module / "main.tf").write_text("".join(x for x in lines if '"versioning"' not in x), "utf-8")
+    found = example_files()
+    stage_dir = _written(tmp_path / "stage", found, *_no_provider(found))
+    runs = validate_without_provider(stage_dir, module, tmp_path / "home")
+    assert [run[:2] for run in runs] == [("fmt", 0), ("init", 0), ("validate", 1)], runs
+    assert 'An argument named "versioning" is not expected here.' in runs[-1][2], runs
+
+
+def test_every_word_of_hcl_names_a_module_its_variable_and_its_output(tmp_path: Path) -> None:
+    # T13: the identifiers of T5 of plan Z1.5.2a, as labels and in module.<id>.<output>.
+    found = _with_outputs(files(stage(*(bucket(word) for word in WORDS))), *WORDS)
+    stage_dir = _written(tmp_path / "stage", found, *_no_provider(found))
+    assert _valid(validate_without_provider(stage_dir, _STUB, tmp_path / "home"))
+
+
+def test_a_value_of_the_file_of_inputs_is_a_literal_for_tofu(tmp_path: Path) -> None:
+    # T16 (ADR-045, assumptions): the value of T5 comes back as the shown form of the same
+    # text, no file read and no template run (C20).
+    case = stage(bucket("assets"))
+    mapping = case.mapping()
+    inputs = {"component_assets": {**mapping.inputs["component_assets"], "base_name": HOSTILE}}
+    found = render(dataclasses.replace(mapping, inputs=inputs), case)
+    directory = _written(tmp_path / "stage", found, "variables.tf", "inputs.auto.tfvars.json")
+    code, output = console(directory, tmp_path / "home", "var.component_assets.base_name")
+    assert code == 0 and output.strip() == '"' + HOSTILE.replace('"', '\\"') + '"', output
