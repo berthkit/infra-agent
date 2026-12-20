@@ -175,11 +175,12 @@ Names frozen in `generated/names.lock.yaml` ([names-lock.md](formats/names-lock.
 
 ## RENDER codes
 
-Rendering a stage. Severity `blocked`, exit code 2, `source` `render`.
+Rendering a stage. `source` `render`.
 
-| Code | When | What to do |
-| --- | --- | --- |
-| `RENDER-SUPPORT-001` | this version cannot render the platform of the stage (at `spec.cloud`) or a type of component on it (at `spec.components[i].type`); nothing of the stage is rendered, also not its other components; also a stage with `dependsOn` (at `spec.dependsOn`), a platform whose catalogue has no rules of tags (at `spec.cloud`), because `infra` never renders a stage without its tags `infra:*`, and a type whose module has no package in the lock of modules of this version of `infra` (at `spec.components[i].type`) | the specification is valid: keep it and render the stage with a later version of `infra`, or move the component to another stage if it was never applied |
+| Code | Severity | When | What to do |
+| --- | --- | --- | --- |
+| `RENDER-CODE-001` | `error` | a file infra rendered for the stage is outside its own checks: a line outside the grammar of its file, a forbidden token, block, function or type, a variable without a value in the file of inputs, or a file that is not one of infra; the message names the file and the line, never its text; nothing of the stage was rendered | reinstall infra from a release and do not run `tofu` on files of this installation, which may have been changed; if it stays, report a bug with the file and the line from the message |
+| `RENDER-SUPPORT-001` | `blocked` | this version cannot render the platform of the stage (at `spec.cloud`) or a type of component on it (at `spec.components[i].type`); nothing of the stage is rendered, also not its other components; also a stage with `dependsOn` (at `spec.dependsOn`), a platform whose catalogue has no rules of tags (at `spec.cloud`), because `infra` never renders a stage without its tags `infra:*`, and a type whose module has no package in the lock of modules of this version of `infra` (at `spec.components[i].type`) | the specification is valid: keep it and render the stage with a later version of `infra`, or move the component to another stage if it was never applied |
 
 ## CONTEXT codes
 
@@ -197,6 +198,7 @@ Finding the context of a call ([context.md](commands/context.md)). Messages cont
 | `CONTEXT-PROJECT-001` | `error` | `--env` without a project; `infra spec show`, `infra log verify` and `infra validate` without a project | give `--project` or change to the directory of the project |
 | `CONTEXT-ENV-001` | `error` | the environment is not a key of `environments` in `project.yaml`, also the directory `envs/project` (a reserved identifier) | add the environment or correct the name |
 | `CONTEXT-ENV-002` | `error` | the command works in an environment (`infra blueprint expand`) and the context gives no project or no environment, also in the `bootstrap` directory of the project | change to `projects/<project>/envs/<environment>/` or give `--project` and `--env` |
+| `CONTEXT-STAGE-001` | `error` | a local command of one stage (from `infra render`) without a stage: no stage given and the current directory is not one, or the stage is not a stage of an environment of the project that passed its check (also `bootstrap*`); unlike `GUARD-CONTEXT-001`, which stops the cloud commands | give the stage, or change to `projects/<project>/envs/<environment>/stages/<stage>/` |
 | `CONTEXT-PROFILE-001` | `warning` in local commands; `blocked` in commands that call AWS | `AWS_DEFAULT_PROFILE` is present (also empty) and differs from the chosen AWS profile | unset `AWS_DEFAULT_PROFILE` or give it the same value as the profile |
 | `CONTEXT-PROFILE-002` | `error` | a profile name from `--aws-profile`, `AWS_PROFILE`, `--scw-profile` or `SCW_PROFILE` (the variable is checked also when the flag is given) is empty, longer than 128 characters, starts or ends with white space, or has a control or formatting character, a tab, a line break, `[` or `]` | correct the profile name or unset the empty variable |
 
