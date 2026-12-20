@@ -1,12 +1,9 @@
 """``render_stage``: from a stage of the fixture repository to its files (plan Z1.5.9a, T1-T7;
-W4, W5, W7; conditions Security 6). The repository is ``valid/s3`` copied to ``tmp_path``,
-with the stage ``files`` of two buckets in dev and the lock of the bootstrap; the lock of
-modules is the one of the tests until Z1.5.1."""
+W4, W5, W7; conditions Security 6). The repository is the one of ``render.render_repo``."""
 
 import dataclasses
 import datetime as dt
 import os
-import shutil
 import sys
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -18,31 +15,23 @@ from infra.adapters.catalog import load_catalogs
 from infra.adapters.fs.discovery import discover
 from infra.adapters.templates import load_templates
 from infra.app import render
-from infra.app.render import NO_MODULES, RenderedStage, RenderRequest, render_stage
+from infra.app.render import NO_MODULES
 from infra.app.validate import ValidateRequest, run_validate
 from infra.domain.context import ContextRequest
 from infra.domain.naming import merged_lock, names_lock_bytes
 from infra.domain.render import GENERATED_FILES, stage_mapping
 from infra.domain.results import Blocked, Failed, Finding
-from render.render_data import bucket, stage, stage_text
-from render.stack_data import LOCK, TWO, example_files
+from render.render_data import bucket, stage
+from render.render_repo import BOOTSTRAP, FILES, TODAY, copied, put, run
+from render.stack_data import TWO, example_files
 from render.state_data import lock
 
-VALID = Path(__file__).resolve().parents[1] / "fixtures" / "tenancy" / "valid"
-TODAY = dt.date(2026, 12, 4)
-FILES = "projects/shop/envs/dev/stages/files"
 NAMES = f"{FILES}/generated/names.lock.yaml"
-BOOTSTRAP = "projects/shop/bootstrap/generated/names.lock.yaml"
 
 
 @pytest.fixture
 def repo(tmp_path: Path) -> Path:
-    root = tmp_path / "repo"
-    shutil.copytree(VALID / "s3", root)
-    shutil.rmtree(root / "projects/shop/envs/dev/stages/data")  # its bucket assets is ours
-    put(root, f"{FILES}/spec.yaml", stage_text(*TWO).encode())
-    put(root, BOOTSTRAP, names_lock_bytes(lock()))
-    return root
+    return copied(tmp_path)
 
 
 @pytest.fixture
@@ -57,35 +46,6 @@ def mapped(monkeypatch: pytest.MonkeyPatch) -> list[object]:
     real = stage_mapping
     monkeypatch.setattr(render, "stage_mapping", counted)
     return calls
-
-
-def put(repo: Path, rel: str, data: bytes) -> None:
-    (repo / rel).parent.mkdir(parents=True, exist_ok=True)
-    (repo / rel).write_bytes(data)
-
-
-def run(
-    repo: Path,
-    stage: str | None = "files",
-    *,
-    env: str | None = "dev",
-    start: Path | None = None,
-    templates: dict[str, str] | None = None,
-    modules: Any = LOCK,
-    today: dt.date = TODAY,
-) -> RenderedStage:
-    found = discover(start or repo, None)
-    return render_stage(
-        RenderRequest(ContextRequest(project="shop", environment=env), stage),
-        found,
-        found.environments,
-        found.environment_reader,
-        found,
-        load_catalogs(),
-        templates or load_templates(),
-        modules,
-        today=today,
-    )
 
 
 def raised(kind: type[Failed | Blocked], repo: Path, *args: Any, **kw: Any) -> list[Finding]:

@@ -38,6 +38,7 @@ from infra.adapters.tools.runner import resolve_executable, run_tool
 from infra.domain.render.state import StateBackend, state_files
 from infra.domain.render.template import TEMPLATES
 from render.render_data import bucket, stage
+from render.render_repo import copied, run
 from render.stack_data import example_files, files
 from render.test_hcl import WORDS
 from render.test_stack import HOSTILE, render
@@ -436,3 +437,23 @@ def test_a_value_of_the_file_of_inputs_is_a_literal_for_tofu(tmp_path: Path) -> 
     directory = _written(tmp_path / "stage", found, "variables.tf", "inputs.auto.tfvars.json")
     code, output = console(directory, tmp_path / "home", "var.component_assets.base_name")
     assert code == 0 and output.strip() == '"' + HOSTILE.replace('"', '\\"') + '"', output
+
+
+@pytest.mark.parametrize("real", [False, True], ids=["stub", "real-module"])
+def test_the_render_of_a_stage_with_buckets_is_valid_for_tofu(
+    tmp_path: Path, mirror: Path, real: bool
+) -> None:
+    # T10 of plan Z1.5.9a, the show: from the repository through render_stage to tofu
+    # validate. Every file of the result but the lock of names, which tofu does not read (W1).
+    modules = os.environ.get("INFRA_MODULES_PATH", "")
+    if real and not modules:
+        pytest.skip("the render was not checked with aws/s3-bucket: set INFRA_MODULES_PATH")
+    module = Path(modules) / "aws" / "s3-bucket" if real else _STUB
+    rendered = run(copied(tmp_path))
+    stage_dir = tmp_path / "generated"
+    stage_dir.mkdir()
+    for name, data in rendered.files.items():
+        if name != "names.lock.yaml":
+            (stage_dir / name).write_bytes(data)
+    runs = validate(stage_dir, module, tmp_path / "home", mirror)
+    assert _valid(runs), runs

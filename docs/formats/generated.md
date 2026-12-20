@@ -58,4 +58,4 @@ The label of the block is the identifier of the component, so the addresses of i
 
 ## What stops the render
 
-`infra` never renders a stage without its tags `infra:*`. What this version cannot render stops the render of the whole stage with [`RENDER-SUPPORT-001`](../codes.md#render-codes); that code lists the cases.
+`infra` never renders a stage without its tags `infra:*`. What this version cannot render stops the render of the whole stage with [`RENDER-SUPPORT-001`](../codes.md#render-codes); that code lists the cases. Before it gives the files away, the render checks each of them against rules that never come from the files: the closed set of names, the grammar of the lines of each file OpenTofu loads, a list of forbidden tokens, blocks, functions and types on every line of each `.tf` file, the keys of `inputs.auto.tfvars.json` against the variables, and the lock of names read back. Any problem stops the whole stage with [`RENDER-CODE-001`](../codes.md#render-codes).
