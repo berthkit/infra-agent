@@ -1,0 +1,274 @@
+"""``render_stage``: from a stage of the fixture repository to its files (plan Z1.5.9a, T1-T7;
+W4, W5, W7; conditions Security 6). The repository is ``valid/s3`` copied to ``tmp_path``,
+with the stage ``files`` of two buckets in dev and the lock of the bootstrap; the lock of
+modules is the one of the tests until Z1.5.1."""
+
+import dataclasses
+import datetime as dt
+import os
+import shutil
+import sys
+from pathlib import Path, PurePosixPath
+from typing import Any
+
+import pytest
+
+from fs_links import symlink
+from infra.adapters.catalog import load_catalogs
+from infra.adapters.fs.discovery import discover
+from infra.adapters.templates import load_templates
+from infra.app import render
+from infra.app.render import NO_MODULES, RenderedStage, RenderRequest, render_stage
+from infra.app.validate import ValidateRequest, run_validate
+from infra.domain.context import ContextRequest
+from infra.domain.naming import merged_lock, names_lock_bytes
+from infra.domain.render import GENERATED_FILES, stage_mapping
+from infra.domain.results import Blocked, Failed, Finding
+from render.render_data import bucket, stage, stage_text
+from render.stack_data import LOCK, TWO, example_files
+from render.state_data import lock
+
+VALID = Path(__file__).resolve().parents[1] / "fixtures" / "tenancy" / "valid"
+TODAY = dt.date(2026, 12, 4)
+FILES = "projects/shop/envs/dev/stages/files"
+NAMES = f"{FILES}/generated/names.lock.yaml"
+BOOTSTRAP = "projects/shop/bootstrap/generated/names.lock.yaml"
+
+
+@pytest.fixture
+def repo(tmp_path: Path) -> Path:
+    root = tmp_path / "repo"
+    shutil.copytree(VALID / "s3", root)
+    shutil.rmtree(root / "projects/shop/envs/dev/stages/data")  # its bucket assets is ours
+    put(root, f"{FILES}/spec.yaml", stage_text(*TWO).encode())
+    put(root, BOOTSTRAP, names_lock_bytes(lock()))
+    return root
+
+
+@pytest.fixture
+def mapped(monkeypatch: pytest.MonkeyPatch) -> list[object]:
+    """The calls of the mapping of a stage (Security 6)."""
+    calls: list[object] = []
+
+    def counted(*args: Any, **kw: Any) -> Any:
+        calls.append(args)
+        return real(*args, **kw)
+
+    real = stage_mapping
+    monkeypatch.setattr(render, "stage_mapping", counted)
+    return calls
+
+
+def put(repo: Path, rel: str, data: bytes) -> None:
+    (repo / rel).parent.mkdir(parents=True, exist_ok=True)
+    (repo / rel).write_bytes(data)
+
+
+def run(
+    repo: Path,
+    stage: str | None = "files",
+    *,
+    env: str | None = "dev",
+    start: Path | None = None,
+    templates: dict[str, str] | None = None,
+    modules: Any = LOCK,
+    today: dt.date = TODAY,
+) -> RenderedStage:
+    found = discover(start or repo, None)
+    return render_stage(
+        RenderRequest(ContextRequest(project="shop", environment=env), stage),
+        found,
+        found.environments,
+        found.environment_reader,
+        found,
+        load_catalogs(),
+        templates or load_templates(),
+        modules,
+        today=today,
+    )
+
+
+def raised(kind: type[Failed | Blocked], repo: Path, *args: Any, **kw: Any) -> list[Finding]:
+    with pytest.raises((Failed, Blocked)) as caught:
+        run(repo, *args, **kw)
+    assert isinstance(caught.value, kind)
+    return list(caught.value.findings)
+
+
+def codes(found: list[Finding]) -> list[tuple[str, str | None]]:
+    return [(f.code, f.location.field if f.location else None) for f in found]
+
+
+def test_a_stage_with_buckets_gives_every_file_of_generated(repo: Path) -> None:
+    # T1: the files are the ones of stack_files and state_files for the same stage.
+    rendered = run(repo)
+    assert (rendered.project, rendered.environment, rendered.stage) == ("shop", "dev", "files")
+    assert rendered.directory == PurePosixPath(f"{FILES}/generated")
+    assert list(rendered.files) == sorted(GENERATED_FILES)
+    names = names_lock_bytes(merged_lock(None, "acme", "shop", stage(*TWO).mapping().names))
+    expected = {k: v.encode() for k, v in example_files().items()} | {"names.lock.yaml": names}
+    assert dict(rendered.files) == expected
+    assert not any(b"\r" in data for data in rendered.files.values())
+    assert rendered.lock_before is None and rendered.findings == ()
+
+
+def test_a_second_render_gives_the_same_bytes_and_keeps_the_lock(repo: Path) -> None:
+    # T2, W7, Security 6: also on another day; the day reaches no file.
+    first = run(repo)
+    put(repo, NAMES, first.files["names.lock.yaml"])
+    second = run(repo, today=TODAY + dt.timedelta(days=40))
+    assert second.files == first.files
+    assert second.lock_before == first.files["names.lock.yaml"]
+
+
+def test_a_frozen_name_wins_and_a_new_component_gets_its_entry(repo: Path) -> None:
+    # T6
+    old = [
+        (env, comp, dataclasses.replace(name, name="acme-shop-dev-assets-old"))
+        if name.kind == "base"
+        else (env, comp, name)
+        for env, comp, name in stage(bucket("assets")).mapping().names
+    ]
+    put(repo, NAMES, names_lock_bytes(merged_lock(None, "acme", "shop", old)))
+    rendered = run(repo)
+    assert b'"base_name": "acme-shop-dev-assets-old"' in rendered.files["inputs.auto.tfvars.json"]
+    written = rendered.files["names.lock.yaml"]
+    assert b"acme-shop-dev-assets-old" in written and b"logs-archive" in written
+    assert rendered.lock_before is not None and rendered.lock_before != written
+
+
+def broken(repo: Path, rel: str) -> None:
+    text = (repo / rel).read_text(encoding="utf-8")
+    put(repo, rel, text.replace('owner: "platform-team"', 'owner: "Platform Team"').encode())
+
+
+@pytest.mark.parametrize(
+    "rel",
+    [
+        f"{FILES}/spec.yaml",
+        "projects/shop/envs/dev/stages/net/spec.yaml",
+        "projects/shop/envs/prod/stages/net/spec.yaml",
+    ],
+    ids=["the-stage", "another-stage", "another-environment"],
+)
+def test_an_error_anywhere_in_the_project_renders_nothing(
+    repo: Path, mapped: list[object], rel: str
+) -> None:
+    # T3: the findings of infra validate, nothing else.
+    if not (repo / rel).exists():
+        net = (repo / "projects/shop/envs/dev/stages/net/spec.yaml").read_text("utf-8")
+        prod = net.replace('environment: "dev"', 'environment: "prod"')
+        put(repo, rel, prod.replace('region: "eu-west-1"', 'region: "eu-central-1"').encode())
+    run(repo)  # passes before the change
+    broken(repo, rel)
+    found = raised(Failed, repo)
+    with pytest.raises(Failed) as validated:
+        run_validate(
+            ValidateRequest(ContextRequest(project="shop")),
+            discover(repo, None),
+            discover(repo, None).environments,
+            discover(repo, None).environment_reader,
+            load_catalogs(),
+            today=TODAY,
+        )
+    assert found == list(validated.value.findings) and found
+    assert len(mapped) == 1  # only the render before the change
+
+
+def test_a_stage_that_is_not_there_is_no_stage_even_with_errors(repo: Path) -> None:
+    # W4, D8
+    broken(repo, "projects/shop/envs/dev/stages/net/spec.yaml")
+    assert codes(raised(Failed, repo, "nothing")) == [("CONTEXT-STAGE-001", "STAGE")]
+    assert codes(raised(Failed, repo, "../files")) == [("CONTEXT-STAGE-001", "STAGE")]
+
+
+@pytest.mark.parametrize(
+    ("args", "kw"),
+    [
+        ((None,), {}),
+        (("files",), {"env": None}),
+        (("bootstrap",), {}),
+        (("bootstrap-dev",), {}),
+    ],
+    ids=["no-stage", "no-environment", "bootstrap", "bootstrap-dev"],
+)
+def test_without_one_stage_of_an_environment_nothing_is_rendered(
+    repo: Path, args: tuple[Any, ...], kw: dict[str, Any]
+) -> None:
+    assert codes(raised(Failed, repo, *args, **kw)) == [("CONTEXT-STAGE-001", "STAGE")]
+
+
+def test_the_stage_of_the_directory_and_another_one_given(repo: Path) -> None:
+    start = repo / FILES
+    assert run(repo, None, env=None, start=start).stage == "files"
+    assert codes(raised(Failed, repo, "net", env=None, start=start)) == [
+        ("CONTEXT-MISMATCH-001", "STAGE")
+    ]
+
+
+def test_without_modules_every_block_comes_at_once(repo: Path, mapped: list[object]) -> None:
+    # T4, D5: no package of a module and no lock of the bootstrap, in one Blocked.
+    found = raised(Blocked, repo, modules=NO_MODULES)
+    assert [(f.code, f.location.field if f.location else None) for f in found] == [
+        ("RENDER-SUPPORT-001", "spec.components[0].type"),
+        ("RENDER-SUPPORT-001", "spec.components[1].type"),
+    ]
+    (repo / BOOTSTRAP).unlink()
+    assert sorted(f.code for f in raised(Blocked, repo, modules=NO_MODULES)) == [
+        "NAMES-LOCK-004",
+        "RENDER-SUPPORT-001",
+        "RENDER-SUPPORT-001",
+    ]
+
+
+def foreign_lock() -> bytes:
+    return names_lock_bytes(merged_lock(None, "acme", "crm", stage(*TWO).mapping().names))
+
+
+@pytest.mark.parametrize(
+    ("content", "kind"),
+    [
+        (b"x" * (1024 * 1024 + 1), Failed),
+        (b"names: [\n", Failed),
+        (b'apiVersion: "infra/v0"\nkind: "NamesLock"\n', Failed),
+        (names_lock_bytes(lock()) + b"# a comment\n", Blocked),
+        (foreign_lock(), Blocked),
+    ],
+    ids=["too-large", "no-yaml", "another-schema", "not-of-infra", "another-project"],
+)
+def test_a_lock_of_the_stage_that_does_not_read_stops_before_the_mapping(
+    repo: Path, mapped: list[object], content: bytes, kind: type[Failed | Blocked]
+) -> None:
+    # T5, D4, Security 6: never names computed in place of the frozen ones.
+    put(repo, NAMES, content)
+    assert raised(kind, repo) and mapped == []
+
+
+def test_a_link_or_a_directory_in_place_of_the_lock(repo: Path, mapped: list[object]) -> None:
+    (repo / NAMES).mkdir(parents=True)
+    assert raised(Failed, repo) and mapped == []
+    (repo / NAMES).rmdir()
+    put(repo, "elsewhere.yaml", names_lock_bytes(lock()))
+    symlink(repo / NAMES, repo / "elsewhere.yaml")
+    assert raised(Failed, repo) and mapped == []
+
+
+@pytest.mark.skipif(
+    sys.platform == "win32" or os.geteuid() == 0, reason="POSIX permissions, which root ignores"
+)
+def test_a_lock_without_read_permission(repo: Path, mapped: list[object]) -> None:
+    put(repo, NAMES, names_lock_bytes(lock()))
+    (repo / NAMES).chmod(0)
+    try:
+        assert raised(Failed, repo) and mapped == []
+    finally:
+        (repo / NAMES).chmod(0o600)
+
+
+def test_a_template_outside_the_checks_ends_the_render(repo: Path) -> None:
+    # T7 through the use case; the cases are in tests/render/test_generated.py.
+    templates = dict(load_templates())
+    templates["outputs.tf"] += 'data "external" "x" {\n  program = ["calc"]\n}\n'
+    found = raised(Failed, repo, templates=templates)
+    assert {f.code for f in found} == {"RENDER-CODE-001"}
+    assert all(f.message.startswith("outputs.tf:") and "calc" not in f.message for f in found)
