@@ -5,7 +5,7 @@ A condition passes only on the value it asks for (``is True`` / ``is False``); a
 needs and does not have is a ValueError of the caller, never a pass or a silent miss.
 """
 
-from typing import Any, get_args
+from typing import get_args
 
 import pytest
 from pydantic import ValidationError
@@ -18,69 +18,7 @@ from infra.domain.stage import (
     stage_kind,
 )
 from infra.domain.stage.transitions import Condition
-from stage_facts import UNKNOWN, B, facts
-
-PROVEN = {"plan_empty": True, "has_state": True, "verification_ok": True, "retirement_spec": False}
-RETIRING = {"has_state": True, "retirement_spec": True, "plan_empty": True}
-
-# condition: (facts that hit, facts that miss, the facts it needs on the way to the hit)
-CASES: dict[str, tuple[dict[str, Any], dict[str, Any] | None, tuple[str, ...]]] = {
-    "always": ({}, None, ()),
-    "bootstrap-stage": ({"kind": "bootstrap"}, {"kind": "stage"}, ()),
-    "approval-confirmed": (
-        {"approval_confirmed": True},
-        {"approval_confirmed": False},
-        ("approval_confirmed",),
-    ),
-    "plan-to-package": (
-        {"plan_empty": False, "checks_green": True},
-        {"plan_empty": False, "checks_green": False},
-        ("plan_empty", "checks_green"),
-    ),
-    "empty-plan-verified": (PROVEN, PROVEN | {"retirement_spec": True}, tuple(PROVEN)),
-    "execution-proved": (
-        {"state_serial": 8, "manifest_serial": 7, "lineage_matches": True},
-        {"state_serial": 7, "manifest_serial": 7, "lineage_matches": True},
-        ("lineage_matches",),
-    ),
-    "verification-ok": (
-        {"verification_ok": True, "retirement_spec": False},
-        {"verification_ok": False, "retirement_spec": False},
-        ("verification_ok", "retirement_spec"),
-    ),
-    "drift": (
-        {"plan_empty": True, "verification_ok": False},
-        {"plan_empty": True, "verification_ok": True},
-        ("plan_empty", "verification_ok"),
-    ),
-    "planned-first": ({}, None, ()),
-    "spec-hash-changed": ({"recorded_spec_hash": B}, {}, ()),
-    "hold-hash-matches": (
-        {"before_hold": "applied"},
-        {"before_hold": "applied", "spec_hash": B},
-        (),
-    ),
-    "hold-hash-differs": (
-        {"before_hold": "applied", "spec_hash": B},
-        {"before_hold": "applied"},
-        (),
-    ),
-    "retirement-verified": (
-        {"retirement_spec": True, "retirement_checks_ok": True},
-        {"retirement_spec": True, "retirement_checks_ok": False},
-        ("retirement_spec", "retirement_checks_ok"),
-    ),
-    "never-had-state": (
-        {"has_state": False, "approval_confirmed": True},
-        {"has_state": False, "approval_confirmed": False},
-        ("has_state", "approval_confirmed"),
-    ),
-    "retirement-plan-empty": (
-        RETIRING | {"retirement_checks_ok": True},
-        RETIRING | {"plan_empty": False, "retirement_checks_ok": True},
-        ("has_state", "retirement_spec", "plan_empty", "retirement_checks_ok"),
-    ),
-}
+from stage_facts import CASES, UNKNOWN, facts
 
 
 def test_every_condition_has_a_case() -> None:

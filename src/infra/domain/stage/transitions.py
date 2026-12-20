@@ -11,6 +11,7 @@ takes pairs of statuses, not entries (plan, D1).
 """
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Annotated, Final, Literal, NamedTuple, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, field_validator
@@ -306,3 +307,156 @@ _PREDICATES: Final[dict[Condition, Callable[[StageFacts], bool]]] = {
 def condition_holds(condition: Condition, facts: StageFacts) -> bool:
     """Whether the condition of a row holds; ValueError when it needs an unknown fact."""
     return _PREDICATES[condition](facts)
+
+
+HashSource = Literal["recorded", "current"]
+RefusalKind = Literal["no-edge", "condition", "held", "retired", "bootstrap-retire", "spec-changed"]
+StayReason = Literal["no-change", "not-applied", "use-retire", "nothing-to-record"]
+
+
+@dataclass(frozen=True, slots=True)
+class Step:
+    """One entry to write. ``recorded``: the ``spec_hash`` of the last status entry;
+    ``current``: the hash of the current spec, only for ``-> expanded`` and for
+    ``expanded -> spec-approved`` (D14). The caller never chooses the hash itself."""
+
+    source: Status
+    target: Status
+    spec_hash_source: HashSource
+
+
+@dataclass(frozen=True, slots=True)
+class Moved:
+    """Write these entries, in this order (one or two)."""
+
+    entries: tuple[Step, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class Stayed:
+    """Nothing to write, and the command did what it should."""
+
+    reason: StayReason
+
+
+@dataclass(frozen=True, slots=True)
+class Refused:
+    """The command may not change the status here; its code belongs to the command."""
+
+    kind: RefusalKind
+
+
+Outcome = Moved | Stayed | Refused
+
+
+class Refusal(NamedTuple):
+    """A refusal as data, checked before the rows of the pair (D8)."""
+
+    source: Status
+    command: Command
+    condition: Condition
+    kind: RefusalKind
+
+
+REFUSALS: Final[tuple[Refusal, ...]] = (
+    # ADR-035: infra retire of the stages bootstrap* ends with code 2.
+    *(Refusal(source, "retire", "bootstrap-stage", "bootstrap-retire") for source in ACTIVE),
+    # A changed spec is approved first: retire never carries a status onto it (ADR-043).
+    Refusal("spec-approved", "retire", "spec-hash-changed", "spec-changed"),
+    Refusal("package-ready", "retire", "spec-hash-changed", "spec-changed"),
+)
+_SPEC_CHANGE_CONDITIONS: Final = ("planned-first", "spec-hash-changed")
+
+
+def _rows(status: Status, command: Command, *, spec_change: bool) -> tuple[Edge, ...]:
+    return tuple(
+        edge
+        for edge in TRANSITIONS
+        if (edge.source, edge.command) == (status, command)
+        and (edge.condition in _SPEC_CHANGE_CONDITIONS) is spec_change
+    )
+
+
+def _step(edge: Edge, facts: StageFacts) -> Step:
+    target = facts.before_hold if edge.target == BEFORE_HOLD else edge.target
+    if target is None:
+        raise ValueError("before_hold is needed to resume")
+    confirm = (edge.source, target) == ("expanded", "spec-approved")
+    return Step(edge.source, target, "current" if target == "expanded" or confirm else "recorded")
+
+
+def _check(status: Status, facts: StageFacts) -> None:
+    if status == "held":
+        if facts.before_hold is None:
+            raise ValueError("a held stage needs before_hold")
+        if facts.recorded_spec_hash is None and facts.before_hold != "planned":
+            raise ValueError("recorded_spec_hash is unknown only after a hold from planned")
+    elif facts.before_hold is not None:
+        raise ValueError("before_hold belongs only to a held stage")
+    elif facts.recorded_spec_hash is None and status != "planned":
+        raise ValueError("recorded_spec_hash is unknown only in planned")
+
+
+def decide(status: Status, command: Command, facts: StageFacts) -> Outcome:
+    """The outcome of ``command`` on a stage in ``status``: the only place of the rules.
+
+    The steps are fixed, the rows are data (plan, D2): (0) ``retired`` and ``held`` refuse
+    every command but ``stage-resume``, then ``REFUSALS``; (1) ``verify`` in
+    ``package-ready`` settles the package first (proof -> ``applied``, ADR-013:33);
+    (2) the row of a changed ``spec_hash`` records ``-> expanded`` (in ``planned`` always,
+    D3; in ``expanded`` without an entry, D5); (3) the first own row of the status reached
+    whose condition holds. Never more than two entries. Facts that do not fit the status,
+    or a fact a row needs and the caller left unknown, are a ValueError, never a move.
+    """
+    if status == "retired":
+        return Refused("retired")
+    _check(status, facts)
+    if status == "held" and command != "stage-resume":
+        return Refused("held")
+    for refusal in REFUSALS:
+        if (refusal.source, refusal.command) == (status, command) and condition_holds(
+            refusal.condition, facts
+        ):
+            return Refused(refusal.kind)
+    entries: list[Step] = []
+    current = status
+    if (
+        command == "verify"
+        and current == "package-ready"
+        and condition_holds("execution-proved", facts)
+    ):
+        entries.append(Step("package-ready", "applied", "recorded"))
+        current = "applied"
+    for edge in _rows(current, command, spec_change=True):
+        if current != "expanded" and condition_holds(edge.condition, facts):
+            entries.append(_step(edge, facts))
+            current = "expanded"
+    own = _rows(current, command, spec_change=False)
+    for edge in own:
+        if condition_holds(edge.condition, facts):
+            entries.append(_step(edge, facts))
+            break
+    if entries:
+        return Moved(tuple(entries))
+    return _no_move(status, command, facts, own)
+
+
+def _no_move(status: Status, command: Command, facts: StageFacts, own: tuple[Edge, ...]) -> Outcome:
+    """Why nothing is written: the closed lists of D10."""
+    if command in ("plan", "guard"):
+        return Stayed("nothing-to-record")
+    if not own:
+        return Refused("no-edge")
+    if command == "package" and facts.plan_empty is True:
+        return Stayed("no-change")
+    if command == "verify":
+        verified_but_retiring = (
+            facts.retirement_spec is True
+            and (facts.plan_empty, facts.has_state, facts.verification_ok) == (True, True, True)
+            and any(edge.condition == "empty-plan-verified" for edge in own)
+        )
+        if verified_but_retiring:
+            return Stayed("use-retire")
+        if status == "package-ready" and facts.plan_empty is False:
+            return Stayed("not-applied")
+    return Refused("condition")
