@@ -3,11 +3,13 @@
 The golden files pass; every hostile text of plan-rv-security (S1-S11) and every weakening
 of a template written together with its golden file (m1-m5) does not."""
 
+import re
 from pathlib import Path
 
 import pytest
 
 from infra.adapters.templates import load_templates
+from infra.domain.render.providers import PROVIDER_LOCK_FILE
 from render.hcl_shape import GRAMMAR, shape_problems
 from render.stack_data import call_lines, files, module_lines
 
@@ -27,9 +29,9 @@ def after(name: str, line: str, extra: str) -> str:
     return text[:end] + extra + text[end:]
 
 
-def test_the_grammar_has_the_seven_files_of_a_stage() -> None:
-    assert sorted(GRAMMAR) == sorted(load_templates())
-    assert {path.name for path in GOLDEN.rglob("*.tf")} == set(GRAMMAR)
+def test_the_grammar_has_the_seven_files_of_a_stage_and_the_lock() -> None:
+    assert sorted(GRAMMAR) == sorted((*load_templates(), PROVIDER_LOCK_FILE))
+    assert {path.name for path in GOLDEN.rglob("*.tf")} == set(GRAMMAR) - {PROVIDER_LOCK_FILE}
 
 
 @pytest.mark.parametrize("name", sorted(GRAMMAR))
@@ -188,3 +190,45 @@ def test_a_weakened_template_leaves_the_grammar(case: str) -> None:
         assert shape_problems(name, text) == [] and module_lines(text) != call_lines()
     else:
         assert shape_problems(name, text)
+
+
+# T5 of plan Z1.5.7: the lock of the providers, which tofu reads at every init.
+LOCK = golden(PROVIDER_LOCK_FILE)
+ZH = '"zh:089b0230f9135f9156a66b9019e9ed8395091bb9bc7526b867ad71ac3ccb00f7",'
+H1 = '"h1:1HuvC1vjUgpx9ofCPtFnlXeYnFbcG0YZyQUEI+0QOgI=",'
+HOSTILE_LOCKS = {
+    "another-address": LOCK.replace("registry.opentofu.org/hashicorp/aws", "evil.example/x/aws"),
+    "module": LOCK + 'module "x" {\n  source = "./x"\n}\n',
+    "concat": LOCK.replace("hashes = [", "hashes = concat(["),
+    "heredoc": LOCK.replace('constraints = "6.74.0"', "constraints = <<EOT"),
+    "template": LOCK.replace(ZH, '"${file("x")}",'),
+    "comment-after-a-value": LOCK.replace('version     = "6.74.0"', 'version     = "6.74.0" # x'),
+    "upper-case-zh": LOCK.replace(ZH, ZH.replace("089b", "089B")),
+    "short-zh": LOCK.replace(ZH, ZH.replace("089b", "089")),
+    "h1-without-padding": LOCK.replace(H1, H1.replace("=", "")),
+    "cr": LOCK.replace("\n", "\r\n"),
+    "tab": LOCK.replace("  version", "\tversion"),
+}
+# Each of these leaves the grammar only by the pattern of a sum.
+BY_THE_SUM = ("template", "upper-case-zh", "short-zh", "h1-without-padding")
+
+
+@pytest.mark.parametrize("case", sorted(HOSTILE_LOCKS))
+def test_a_hostile_lock_leaves_the_grammar(case: str) -> None:
+    text = HOSTILE_LOCKS[case]
+    assert text != LOCK
+    problems = shape_problems(PROVIDER_LOCK_FILE, text)
+    assert problems and all(problem.startswith(PROVIDER_LOCK_FILE) for problem in problems)
+
+
+def test_a_weaker_pattern_of_a_sum_lets_the_hostile_locks_in(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The cases above see a sum pattern ".*" (plan Z1.5.7, T5): only the exact patterns
+    # keep them out.
+    lines = (*GRAMMAR[PROVIDER_LOCK_FILE][:-3], re.compile(r'".*",'), re.compile(r"\]"))
+    monkeypatch.setitem(GRAMMAR, PROVIDER_LOCK_FILE, lines)
+    weak = [
+        case for case in BY_THE_SUM if not shape_problems(PROVIDER_LOCK_FILE, HOSTILE_LOCKS[case])
+    ]
+    assert weak == list(BY_THE_SUM)
