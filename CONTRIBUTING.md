@@ -101,6 +101,7 @@ The workflows and the scripts of the gate come from the branch of the PR, so a P
 - **`src/infra/adapters/tools/_lockgen/`:** a PR that changes a trust anchor and the lock file together passes every check of the lock.
 - **The loaders of the lock files with their tests:** a PR that changes both can make the tool read another file.
 - **`.gitleaks.toml` and `.gitleaksignore`:** they change what the secret scan reports. A comment `gitleaks:allow` silences nothing; only an entry in `.gitleaksignore` with its commit and reason does.
+- **`src/infra/domain/render/shape.py` and `src/infra/domain/render/generated.py`:** they decide which code a render may write into `generated/`. A PR that widens a pattern of the grammar or the list of forbidden tokens together with a template passes every test of the render.
 
 The job `test` installs the tools of the PR's lock file in parallel with `lockgen`, so a binary that was not verified yet can run on the runner. There are no secrets there, and the token can only read.
 

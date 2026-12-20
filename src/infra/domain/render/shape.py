@@ -16,17 +16,24 @@ grammar. One grammar for the render, the tests of the templates and ``isolated_t
 runs ``tofu`` only on files of this shape. Z1.5.3b adds the files and the values of the
 provider of the EU. A change here widens what a render may write, so it needs the review of
 a human (CONTRIBUTING.md).
+
+The second part is a list of forbidden tokens (``forbidden_problems``; plan Z1.5.9a, D3,
+condition Security 1) that does not depend on the grammar: it looks at every line of a
+``.tf`` file, comments too, for tokens and words, not for the shape of a line. So a pattern
+of the grammar widened by mistake still lets no heredoc, comment block, template, escape,
+namespace of functions, function of files or templates, forbidden block or type through.
 """
 
 import re
 from typing import Final
 
+from infra.domain.catalog.allowed_types import STAGE_TYPES, TypeMode
 from infra.domain.render.hcl import LITERAL, MODULE_SOURCE
 from infra.domain.render.mapping.stage import MAPPINGS
 from infra.domain.render.stack import AWS_PROVIDER_VERSION, TOOL_VARIABLES
 from infra.domain.tenancy.ids import ID_PATTERN
 
-__all__ = ["GRAMMAR", "shape_problems"]
+__all__ = ["FORBIDDEN_BLOCKS", "GRAMMAR", "forbidden_problems", "shape_problems"]
 
 _ID: Final = ID_PATTERN.pattern
 _NAME: Final = r"[a-z][a-z0-9_]*"
@@ -122,3 +129,51 @@ def shape_problems(name: str, text: str) -> list[str]:
         for number, line in enumerate(text.split("\n")[:-1], start=1)
         if not any(pattern.fullmatch(line.strip(" ")) for pattern in GRAMMAR[name])
     ]
+
+
+# The list of forbidden tokens (ADR-045 point 2). Inside a string in quotes HCL runs only
+# ${ and %{, which are forbidden everywhere, so // and :: count outside strings only.
+_TOKENS: Final = ("<<", "/*", "*/", "${", "%{", "\\")
+_OUTSIDE_STRINGS: Final = ("//", "::")
+# Every function named file*, templatefile and templatestring, alone or as core::<name>
+# (research F8), as a whole word before a parenthesis or the end of the line.
+_FUNCTION: Final = re.compile(r"\b(?:file\w*|templatefile|templatestring)\s*(?:\(|$)")
+FORBIDDEN_BLOCKS: Final = frozenset({"connection", "dynamic", "provisioner"})
+_MODES: Final[dict[str, TypeMode]] = {
+    "data": "data",
+    "ephemeral": "ephemeral",
+    "resource": "managed",
+}
+# The first token of a line and the label after it, in quotes or bare.
+_FIRST: Final = re.compile(r'\s*([A-Za-z_][\w-]*)\s*(?:"([^"]*)"|([A-Za-z_][\w-]*))?')
+
+
+def _forbidden(line: str) -> bool:
+    if any(token in line for token in _TOKENS):
+        return True
+    parts = line.split('"')
+    if len(parts) % 2 == 0:  # a quote without its pair
+        return True
+    if any(token in part for part in parts[::2] for token in _OUTSIDE_STRINGS):
+        return True
+    if _FUNCTION.search(line):
+        return True
+    first = _FIRST.match(line)
+    if first is None:
+        return False
+    word, quoted, bare = first.groups()
+    mode = _MODES.get(word)
+    label = quoted if quoted is not None else bare
+    return word in FORBIDDEN_BLOCKS or (mode is not None and label not in STAGE_TYPES[mode])
+
+
+def forbidden_problems(name: str, text: str) -> list[int]:
+    """The numbers of the lines of ``text``, of the ``.tf`` file ``name``, with a forbidden
+    token, a function of files or templates, a block ``provisioner``, ``connection`` or
+    ``dynamic``, or a ``resource``, ``data`` or ``ephemeral`` of a type outside
+    ``STAGE_TYPES``. ``ValueError`` (a bug of the caller) for another file: the sums of the
+    lock of providers have ``//``, and the file of inputs is JSON."""
+    if not name.endswith(".tf"):
+        msg = "the list of forbidden tokens is for .tf files only"
+        raise ValueError(msg)
+    return [number for number, line in enumerate(text.split("\n"), start=1) if _forbidden(line)]
