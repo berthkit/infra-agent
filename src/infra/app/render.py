@@ -1,0 +1,194 @@
+"""The render of one stage: from its spec.yaml to the files of its ``generated/``, offline
+(ADR-005, ADR-011, ADR-021, ADR-045; plan Z1.5.9a, D1-D5, D7, D8).
+
+First the whole project passes the check of ``infra validate`` (D2), because only the names
+of every environment together show a collision; a stage that does not exist is
+``CONTEXT-STAGE-001`` even when other files have errors (W4). Then the lock of names of the
+stage, which is untrusted: no file is a first render, and any other problem stops before the
+mapping, never with names computed in place of frozen ones (D4). The sources of the modules
+and the place of the state run both, so every block comes at once (D5). Last the check of
+the product (``generated_files``). Nothing is written: the caller gets the bytes (D1; the
+writing comes with Z1.5.9c). The warnings of the checks travel with every result and stop.
+"""
+
+import datetime as dt
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from pathlib import PurePosixPath
+from types import MappingProxyType
+from typing import Final
+
+from infra.app.state_backend import state_backend
+from infra.app.validate import EnvironmentsOf, ProjectCheck, ReaderOf, validate_project
+from infra.domain.catalog.models import Catalogs
+from infra.domain.context import MISMATCH, SOURCE, ContextRequest
+from infra.domain.human_file import locator
+from infra.domain.naming import (
+    LOCK_PATH,
+    lock_finding,
+    lock_place_problem,
+    merged_lock,
+    names_lock_bytes,
+    read_names_lock,
+)
+from infra.domain.render import (
+    ModulePackage,
+    aws_provider,
+    generated_files,
+    module_sources,
+    stack_files,
+    stage_mapping,
+    state_files,
+)
+from infra.domain.results import Blocked, Failed, Finding, Location
+from infra.domain.spec.check import SPEC
+from infra.domain.spec.rules import stage_dirs
+from infra.ports.names_lock import NamesLockFiles
+from infra.ports.repo_context import RepoContext
+
+__all__ = ["NO_MODULES", "STAGE", "RenderRequest", "RenderedStage", "render_stage"]
+
+STAGE: Final = "CONTEXT-STAGE-001"
+# The lock of modules of this release of infra: empty until Z1.5.1, so every render blocks
+# with RENDER-SUPPORT-001 (D7).
+NO_MODULES: Final[Mapping[str, ModulePackage]] = MappingProxyType({})
+_GENERATED: Final = PurePosixPath(LOCK_PATH).parent
+_NO_PROJECT: Final = "Rendering a stage needs a project: give --project or change to its directory."
+_NO_STAGE: Final = (
+    "Rendering needs one stage of an environment of the project, which is not a bootstrap "
+    "stage: give the stage and the environment, or change to the directory "
+    "projects/<project>/envs/<environment>/stages/<stage>/."
+)
+_MISMATCH: Final = "STAGE differs from the stage of the current directory; drop one of them."
+
+
+@dataclass(frozen=True)
+class RenderRequest:
+    context: ContextRequest
+    stage: str | None = None  # None: the stage of the current directory
+
+
+@dataclass(frozen=True)
+class RenderedStage:
+    project: str
+    environment: str
+    stage: str
+    directory: PurePosixPath  # projects/<p>/envs/<e>/stages/<s>/generated
+    files: Mapping[str, bytes]  # exactly GENERATED_FILES, by name
+    lock_before: bytes | None  # the lock of names as read; None without the file
+    findings: tuple[Finding, ...]  # warnings and info only
+
+
+def _context(code: str, message: str, warnings: tuple[Finding, ...]) -> Failed:
+    location = Location(field="STAGE")
+    return Failed(
+        *warnings,
+        Finding(source=SOURCE, severity="error", code=code, message=message, location=location),
+    )
+
+
+def _unless_blocked[T](blocked: list[Finding], run: Callable[[], T]) -> T | None:
+    """The result of ``run``, or None with the findings of its block added to ``blocked``."""
+    try:
+        return run()
+    except Blocked as exc:
+        blocked.extend(exc.findings)
+        return None
+
+
+def _rendered(
+    checked: ProjectCheck,
+    environment: str,
+    stage: str,
+    locks: NamesLockFiles,
+    catalogs: Catalogs,
+    templates: Mapping[str, str],
+    modules: Mapping[str, ModulePackage],
+) -> tuple[PurePosixPath, dict[str, bytes], bytes | None]:
+    tenancy = checked.tenancy
+    directory = PurePosixPath(tenancy.project_dir, "envs", environment, "stages", stage)
+    lock_path = (directory / LOCK_PATH).as_posix()
+    file = next(f for f in checked.files if f.shown == f"{directory}/spec.yaml")
+    stack = checked.stacks.get((environment, stage))
+    dirs, parsed = stage_dirs(file.shown), file.check[2]
+    if stack is None or dirs is None or parsed is None:
+        msg = "a stage of a project that passed its check has no stack"
+        raise RuntimeError(msg)
+    client, project = tenancy.client.metadata.id, tenancy.project.metadata.id
+    before = locks.names_lock(directory)
+    lock = None
+    if before is not None:
+        lock, found = read_names_lock(before, lock_path)
+        if lock is None:
+            raise Failed(*found) if any(f.severity == "error" for f in found) else Blocked(*found)
+        foreign = lock_place_problem(lock, client, project)
+        if foreign is not None:
+            raise Blocked(lock_finding(foreign, lock_path))
+    locate = locator(parsed, SPEC)
+    mapping = stage_mapping(
+        stack, tenancy, catalogs, dirs, lock=lock, lock_path=lock_path, locate=locate
+    )
+    provider = aws_provider(stack, tenancy)
+    blocked: list[Finding] = []  # D5: both run; Failed of either one passes at once
+    sources = _unless_blocked(blocked, lambda: module_sources(stack, catalogs, modules, locate))
+    backend = _unless_blocked(
+        blocked,
+        lambda: state_backend(
+            tenancy,
+            locks,
+            catalogs["aws"],
+            environment=environment,
+            stage=stage,
+            credentials_account=provider.account,
+        ),
+    )
+    if blocked or sources is None or backend is None:
+        raise Blocked(*blocked)
+    texts = stack_files(mapping, provider, sources, templates) | state_files(backend, templates)
+    names = names_lock_bytes(merged_lock(lock, client, project, mapping.names))
+    return directory / _GENERATED, generated_files(texts, names), before
+
+
+def render_stage(
+    request: RenderRequest,
+    repo: RepoContext,
+    environments: EnvironmentsOf,
+    readers: ReaderOf,
+    locks: NamesLockFiles,
+    catalogs: Catalogs,
+    templates: Mapping[str, str],
+    modules: Mapping[str, ModulePackage],
+    *,
+    today: dt.date,
+) -> RenderedStage:
+    """The files of one stage, checked; raises ``Failed`` (exit code 1: the context, the
+    validation, a read, ``RENDER-CODE-001``) or ``Blocked`` (2: ``RENDER-SUPPORT-001``,
+    ``NAMES-LOCK-00x``). ``modules`` is the lock of modules, ``NO_MODULES`` until Z1.5.1."""
+    checked = validate_project(
+        request.context, repo, environments, readers, catalogs, today=today, no_project=_NO_PROJECT
+    )
+    context, warnings = checked.context, checked.warnings
+    if request.stage is not None and context.stage not in (None, request.stage):
+        raise _context(MISMATCH, _MISMATCH, warnings)
+    stage, environment = request.stage or context.stage, context.environment
+    shown = f"{checked.tenancy.project_dir}/envs/{environment}/stages/{stage}/spec.yaml"
+    if stage is None or environment is None or all(f.shown != shown for f in checked.files):
+        raise _context(STAGE, _NO_STAGE, warnings)  # W4: before the findings of the files
+    warnings = checked.raised()
+    try:
+        directory, files, before = _rendered(
+            checked, environment, stage, locks, catalogs, templates, modules
+        )
+    except Failed as exc:
+        raise Failed(*warnings, *exc.findings) from None
+    except Blocked as exc:
+        raise Blocked(*warnings, *exc.findings, data=exc.data) from None
+    return RenderedStage(
+        checked.project,
+        environment,
+        stage,
+        directory,
+        MappingProxyType(files),
+        before,
+        warnings,
+    )

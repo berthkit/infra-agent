@@ -5,6 +5,7 @@ packages built in tmp_path. Each break is checked per contract and by its messag
 configuration error (exit code 1 as well) cannot pass for a hit (plan review U1).
 """
 
+import ast
 import json
 import logging
 import re
@@ -553,3 +554,25 @@ def test_domain_has_no_noqa_and_src_no_nested_ruff_config() -> None:
         for path in sorted((ROOT / "src").rglob(name))
     ]
     assert nested == []
+
+
+@pytest.mark.parametrize("name", ["generated.py", "shape.py"])
+def test_the_check_of_the_product_imports_the_domain_and_the_standard_library(name: str) -> None:
+    # Plan Z1.5.9a, W3: the check of what a render writes depends on nothing outside them.
+    path = DOMAIN / "render" / name
+    if not path.is_file():
+        pytest.skip("no src/ here (the image's test stage); CI checks it on every system")
+    imported: set[str] = set()
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.Import):
+            imported.update(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            assert node.level == 0 and node.module is not None
+            imported.add(node.module)
+    outside = {
+        module
+        for module in imported
+        if module.split(".")[0] not in sys.stdlib_module_names
+        and not (module + ".").startswith("infra.domain.")
+    }
+    assert imported and outside == set()
