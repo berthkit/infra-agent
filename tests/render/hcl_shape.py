@@ -1,5 +1,6 @@
-"""The grammar of the lines of every ``.tf`` file infra writes into a stage (plan Z1.5.3a,
-D7; Security W1; conditions D4 and D5 of impl-rv-security Z1.5.3c).
+"""The grammar of the lines of every ``.tf`` file infra writes into a stage and of the lock of
+its providers (plan Z1.5.3a, D7; Security W1; conditions D4 and D5 of impl-rv-security
+Z1.5.3c; plan Z1.5.7, T5).
 
 Every line, without the spaces at its ends, matches the whole of one closed pattern of its
 file: empty, a comment ``#`` of the whole line, a header of a block, a closing, or
@@ -20,6 +21,7 @@ from typing import Final
 
 from infra.domain.render.hcl import LITERAL, MODULE_SOURCE
 from infra.domain.render.mapping.stage import MAPPINGS
+from infra.domain.render.providers import AWS_PROVIDER, PROVIDER_LOCK_FILE
 from infra.domain.render.stack import AWS_PROVIDER_VERSION, TOOL_VARIABLES
 from infra.domain.tenancy.ids import ID_PATTERN
 
@@ -96,6 +98,16 @@ _LINES: Final = {
     "outputs.tf": (
         rf'output "{_ID}_{_NAME}" \{{',
         _set("value", rf"module\.{_ID}\.{_NAME}"),
+    ),
+    # Not a .tf file: the lock of the providers, as tofu writes it (plan Z1.5.7, T5).
+    PROVIDER_LOCK_FILE: (
+        rf'provider "{re.escape(AWS_PROVIDER)}" \{{',
+        _set("version", f'"{re.escape(AWS_PROVIDER_VERSION)}"'),
+        _set("constraints", f'"{re.escape(AWS_PROVIDER_VERSION)}"'),
+        _set("hashes", r"\["),
+        r'"h1:[A-Za-z0-9+/]{43}=",',
+        r'"zh:[0-9a-f]{64}",',
+        r"\]",
     ),
 }
 _EVERY_FILE: Final = (r"", r"#.*", r"\}")

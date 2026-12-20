@@ -24,8 +24,10 @@ comes before the home and before ``check_tools``; ``_OTHER_PROVIDER`` stays as a
 
 One run has the network (plan Z1.5.3a, D11): ``provider_mirror`` fetches the provider of
 ``synthetic_versions()`` from the registry of OpenTofu, its signature required, and refuses
-an archive whose sha256 is not in ``PROVIDER_ARCHIVES``, before any ``init`` runs it.
-``validate`` and ``console`` run with the network closed, the provider from that mirror.
+an archive whose sha256 is not a ``zh:`` sum of the lock of the provider (plan Z1.5.7, D5),
+before any ``init`` runs it. ``validate`` and ``console`` run with the network closed, the
+provider from that mirror; ``validate`` holds ``init`` to the lock of the render
+(``-lockfile=readonly``), and the test judges its warnings (D4).
 """
 
 import hashlib
@@ -40,6 +42,7 @@ from infra.adapters.tools.doctor import check_tools
 from infra.adapters.tools.lock import current_platform
 from infra.adapters.tools.runner import run_tool
 from infra.domain.render.hcl import MODULE_SOURCE
+from infra.domain.render.providers import AWS_PROVIDER, PROVIDER_LOCK_FILE, PROVIDER_LOCKS
 from infra.domain.render.stack import AWS_PROVIDER_VERSION, INPUTS_FILE
 from render.hcl_shape import shape_problems
 
@@ -74,25 +77,15 @@ BROKEN: Final = frozenset(
 _NEW: Final = re.compile(r'[A-Za-z0-9_ ."#=/-]+')  # no {, } or new line
 _OLD: Final = re.compile(r'[A-Za-z0-9_ ."#=/\[\]-]+')  # and the brackets of the account
 _STATE_FILES: Final = frozenset({"backend.tf", "encryption.tf"})
-_PROVIDER_FILES: Final = frozenset({"providers.tf", "versions.tf"})
+_PROVIDER_FILES: Final = frozenset({"providers.tf", "versions.tf", PROVIDER_LOCK_FILE})
 _STAGE_FILES: Final = (
     _STATE_FILES | _PROVIDER_FILES | {INPUTS_FILE, "main.tf", "outputs.tf", "variables.tf"}
 )
 _CONSOLE_FILES: Final = frozenset({"variables.tf", INPUTS_FILE})
-# hashicorp/aws from the registry of OpenTofu: the sha256 of the archives of the release
-# opentofu/terraform-provider-aws v6.74.0 (terraform-provider-aws_6.74.0_SHA256SUMS, sha256
-# 435bf883...57cf3), read 2026-12-18 and again 2026-12-19. Not releases.hashicorp.com, whose
-# archives differ (plan Z1.5.3a, R5, R6, C19). A bump of the provider brings new sums.
-PROVIDER_ARCHIVES: Final = {
-    "darwin_arm64": "2193260fb7c15d3cd9d32c81764d0afd451d3fba14de19bf8d9e5602db1614c3",
-    "linux_amd64": "f57d083ad3499cc2560fccfc13d1f223326ce31a8675a48bba9f94f0102888b1",
-    "linux_arm64": "979d96500604bbc348902b45c62cb899a517d0fbbacb5e623edfe806f27d1e37",
-    "windows_amd64": "52526cb83ef1d88628dcd9c34c2885c23f6d1b42d9d36cc083ef1be3e2e5e251",
-}
 SIGNED: Final = "- Package authenticated: signed"  # the whole line, not "signed" in a line
 VALIDATE: Final = (
     ("fmt", "-check", "-no-color"),
-    ("init", "-backend=false", "-input=false", "-no-color"),
+    ("init", "-backend=false", "-input=false", "-no-color", "-lockfile=readonly"),
     ("validate", "-no-color"),
 )
 CONSOLE: Final = ("console", "-no-color")
@@ -249,7 +242,7 @@ def synthetic_versions() -> str:
 
 def checked_mirror(mirror: Path, output: str, platform: str) -> None:
     """Refuse a mirror without the exact line of a signed package, or whose one archive is
-    not the pinned archive of ``platform`` (C9)."""
+    not a pinned archive (C9)."""
     if SIGNED not in (line.strip() for line in output.splitlines()):
         msg = "the run did not authenticate the package of the provider by its signature"
         raise ValueError(msg)
@@ -257,17 +250,23 @@ def checked_mirror(mirror: Path, output: str, platform: str) -> None:
 
 
 def pinned_mirror(mirror: Path, platform: str) -> None:
-    """Refuse a mirror whose one archive is not the pinned archive of ``platform`` (C9): also
-    before ``validate`` runs a provider from it (impl-rv-security, D1)."""
+    """Refuse a mirror whose one archive, the one of ``platform``, is not pinned by a ``zh:``
+    sum of the lock of the provider (C9, plan Z1.5.7, D5): also before ``validate`` runs a
+    provider from it (impl-rv-security, D1).
+
+    The sums of the lock belong to no platform, so this accepts any archive of the release.
+    The lock is no source independent of ``init``: that is the signature ``provider_mirror``
+    requires, the line ``SIGNED`` (plan-rv-security Z1.5.7, D3)."""
     name = f"terraform-provider-aws_{AWS_PROVIDER_VERSION}_{platform}.zip"
     archive = mirror / "registry.opentofu.org" / "hashicorp" / "aws" / name
-    if list(mirror.rglob("*.zip")) != [archive] or platform not in PROVIDER_ARCHIVES:
+    if list(mirror.rglob("*.zip")) != [archive]:
         msg = f"the mirror has no archive of the provider for {platform} alone"
         raise ValueError(msg)
     with archive.open("rb") as file:
-        if hashlib.file_digest(file, "sha256").hexdigest() != PROVIDER_ARCHIVES[platform]:
-            msg = f"the archive of the provider for {platform} is not the pinned one"
-            raise ValueError(msg)
+        found = "zh:" + hashlib.file_digest(file, "sha256").hexdigest()
+    if found not in PROVIDER_LOCKS[AWS_PROVIDER].hashes:
+        msg = f"the archive of the provider for {platform} is not the pinned one"
+        raise ValueError(msg)
 
 
 def provider_mirror(mirror: Path, home: Path) -> None:
@@ -299,8 +298,8 @@ def validate(stage: Path, module: Path, home: Path, mirror: Path) -> list[tuple[
 
 
 def validate_without_provider(stage: Path, module: Path, home: Path) -> list[tuple[str, int, str]]:
-    """``validate`` of a stage without ``versions.tf`` and ``providers.tf``, with an empty
-    mirror: for a module without resources (T12, T13)."""
+    """``validate`` of a stage without ``versions.tf``, ``providers.tf`` and the lock, with an
+    empty mirror: for a module without resources (T12, T13)."""
     return _validate(stage, module, home, home / "no-providers", _STAGE_FILES - _PROVIDER_FILES)
 
 

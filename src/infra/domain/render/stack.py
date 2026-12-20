@@ -1,6 +1,7 @@
 """The files of a stage beside its state: ``versions.tf``, ``providers.tf``, ``variables.tf``,
-``main.tf``, ``outputs.tf`` and ``inputs.auto.tfvars.json`` (ADR-005, ADR-007, ADR-011,
-ADR-020, ADR-045; plan Z1.5.3a, D1-D5, D9).
+``main.tf``, ``outputs.tf``, ``inputs.auto.tfvars.json`` and the lock of its providers,
+``.terraform.lock.hcl`` (ADR-005, ADR-007, ADR-011, ADR-020, ADR-044, ADR-045; plan
+Z1.5.3a, D1-D5, D9; plan Z1.5.7).
 
 Every value of spec.yaml, project.yaml and client.yaml goes to the file of inputs, and the
 ``.tf`` files hold structure only: labels from identifiers, references ``var.…``, types,
@@ -38,6 +39,12 @@ from infra.domain.render.hcl import (
     variable_label,
 )
 from infra.domain.render.mapping.stage import NO_PACKAGE, SOURCE, UNSUPPORTED
+from infra.domain.render.providers import (
+    AWS_PROVIDER,
+    AWS_PROVIDER_VERSION,
+    PROVIDER_LOCK_FILE,
+    lock_file,
+)
 from infra.domain.render.template import HclValue, render_template
 from infra.domain.results import Blocked, Finding
 from infra.domain.serialization import dumps_json
@@ -56,9 +63,6 @@ __all__ = [
     "stack_files",
 ]
 
-# The provider of the lists of types of the catalogue (catalog/aws.yaml, sources); a bump is
-# a change of its own, with the golden files, like one of tofu (ADR-019).
-AWS_PROVIDER_VERSION: Final = "6.74.0"
 # The variables of infra, sorted, before those of the components; none starts with
 # component_, and their names are the attributes of the provider.
 TOOL_VARIABLES: Final = ("allowed_account_ids", "default_tags", "region")
@@ -170,7 +174,7 @@ def stack_files(
     sources: Mapping[str, HclText],
     templates: Mapping[str, str],
 ) -> dict[str, str]:
-    """The text of the six files by name.
+    """The text of the seven files by name.
 
     ``ValueError`` (a bug of infra) for a module without a source and for inputs that are
     not exactly the fields of the calls, in their order."""
@@ -208,6 +212,7 @@ def stack_files(
     }
     version = literal(AWS_PROVIDER_VERSION)
     return {
+        PROVIDER_LOCK_FILE: lock_file(AWS_PROVIDER),
         INPUTS_FILE: dumps_json(inputs),
         "main.tf": render_template(templates, "main.tf", {"modules": tuple(modules)}),
         "outputs.tf": render_template(templates, "outputs.tf", {}),

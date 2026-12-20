@@ -24,7 +24,7 @@ TWO = (bucket("assets"), bucket("logs-archive", versioning=False, expire=30, non
 def files(
     checked: Checked | None = None, templates: Mapping[str, str] | None = None
 ) -> dict[str, str]:
-    """The six files of ``checked`` (the stage with ``TWO`` by default)."""
+    """The seven files of ``checked`` (the stage with ``TWO`` by default)."""
     checked = checked or stage(*TWO)
     sources = module_sources(checked.stack, load_catalogs(), LOCK, checked.locate)
     provider = aws_provider(checked.stack, checked.tenancy)

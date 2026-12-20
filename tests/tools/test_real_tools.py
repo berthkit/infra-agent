@@ -35,6 +35,14 @@ from infra.adapters.tools import doctor
 from infra.adapters.tools.doctor import PROBES, Launch, check_tools
 from infra.adapters.tools.lock import ToolName, load_lock
 from infra.adapters.tools.runner import resolve_executable, run_tool
+from infra.domain.render import providers
+from infra.domain.render.providers import (
+    AWS_PROVIDER,
+    AWS_PROVIDER_VERSION,
+    PROVIDER_LOCK_FILE,
+    PROVIDER_LOCKS,
+    ProviderLock,
+)
 from infra.domain.render.state import StateBackend, state_files
 from infra.domain.render.template import TEMPLATES
 from render.render_data import bucket, stage
@@ -372,7 +380,9 @@ def _written(directory: Path, found: dict[str, str], *names: str) -> Path:
 
 
 def _no_provider(found: dict[str, str]) -> tuple[str, ...]:
-    return tuple(name for name in found if name not in {"providers.tf", "versions.tf"})
+    return tuple(
+        name for name in found if name not in {"providers.tf", "versions.tf", PROVIDER_LOCK_FILE}
+    )
 
 
 def _with_outputs(found: dict[str, str], *words: str) -> dict[str, str]:
@@ -386,9 +396,16 @@ def _with_outputs(found: dict[str, str], *words: str) -> dict[str, str]:
 
 
 def _valid(runs: list[tuple[str, int, str]]) -> bool:
-    return [run[:2] for run in runs] == _VALID and "Success! The configuration is valid." in runs[
-        -1
-    ][2]
+    """Each run 0, ``validate`` a success, and no warning of any run: ``init`` with the lock
+    of the render warns exactly when a plain ``init`` would change it (plan Z1.5.7, D4, C3)."""
+    warned = any(
+        line.lstrip().startswith("Warning:") for run in runs for line in run[2].splitlines()
+    )
+    return (
+        [run[:2] for run in runs] == _VALID
+        and "Success! The configuration is valid." in runs[-1][2]
+        and not warned
+    )
 
 
 @pytest.mark.parametrize("real", [False, True], ids=["stub", "real-module"])
@@ -436,3 +453,46 @@ def test_a_value_of_the_file_of_inputs_is_a_literal_for_tofu(tmp_path: Path) -> 
     directory = _written(tmp_path / "stage", found, "variables.tf", "inputs.auto.tfvars.json")
     code, output = console(directory, tmp_path / "home", "var.component_assets.base_name")
     assert code == 0 and output.strip() == '"' + HOSTILE.replace('"', '\\"') + '"', output
+
+
+# --- the lock of the render under init -lockfile=readonly (plan Z1.5.7, T7, T8) -----------
+
+
+_SUMS = PROVIDER_LOCKS[AWS_PROVIDER].hashes
+
+
+def _locked(path: Path, sums: list[str], monkeypatch: pytest.MonkeyPatch) -> Path:
+    """The stage of T10 in ``path``, its lock with ``sums`` written as infra writes a lock."""
+    found = example_files()
+    lock = ProviderLock(AWS_PROVIDER_VERSION, tuple(sorted(sums)))
+    monkeypatch.setattr(providers, "PROVIDER_LOCKS", {AWS_PROVIDER: lock})
+    found[PROVIDER_LOCK_FILE] = providers.lock_file(AWS_PROVIDER)
+    return _written(path, found)
+
+
+def test_a_lock_without_the_sum_of_the_package_warns_and_is_not_valid(
+    tmp_path: Path, mirror: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # T7 (W3, C2): no h1: at all; the zh: of the archive admits it, so init gives 0 and the
+    # warning, which a plain init would answer by writing the file (research F12-F14).
+    stage = _locked(tmp_path / "stage", [s for s in _SUMS if s[:3] != "h1:"], monkeypatch)
+    runs = validate(stage, _STUB, tmp_path / "home", mirror)
+    assert runs[1][:2] == ("init", 0), runs
+    assert "Provider lock file not updated" in runs[1][2], runs
+    assert not _valid(runs)
+
+
+def test_a_lock_with_other_sums_of_the_package_stops_init(
+    tmp_path: Path, mirror: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # T8 (W3): every h1: and the zh: of the archive of the mirror changed by one character.
+    (archive,) = mirror.rglob("*.zip")
+    pinned = "zh:" + hashlib.sha256(archive.read_bytes()).hexdigest()
+    assert pinned in _SUMS
+    changed = {s: s[:-2] + ("0" if s[-2] != "0" else "1") + s[-1] for s in _SUMS}
+    sums = [changed[s] if s[:3] == "h1:" or s == pinned else s for s in _SUMS]
+    stage = _locked(tmp_path / "stage", sums, monkeypatch)
+    runs = validate(stage, _STUB, tmp_path / "home", mirror)
+    shown = " ".join(runs[-1][2].split())
+    assert [run[:2] for run in runs] == [("fmt", 0), ("init", 1)], runs
+    assert "doesn't match any of the checksums previously recorded" in shown, runs
