@@ -87,6 +87,16 @@ The approval exists only after the write of the `approval` entry is confirmed. *
 
 The confirmation in the terminal is an obstacle, not a security boundary: a process that emulates a terminal passes it.
 
+## Approval of a change of a plan
+
+A `resource-action` document approves one change of one plan in one stage. No command in this version writes or evaluates it yet. It has no `op_id`: the package, another call, uses the approval, so `plan_hash` binds it. The entry is written in the chain of its stage.
+
+- **What holds:** the package looks for an `approval` entry whose `document_hash` is the hash of the expected document: the same client, project, environment, stage, address, action, `spec_hash` and `plan_hash`. Another value of any field is another hash, and a `transition` entry that lists the hash in `approvals` is no approval. `plan_hash` is computed from the `plan.bin` that goes into the package and `spec_hash` from the current specification, never taken from a report of a run.
+- **How long:** the approval holds for every package of the same `plan_hash` and `spec_hash`, until the plan expires (7 days). A new plan of the same configuration has another `plan.bin` and so needs a new approval.
+- **Which entry:** in the scope of a stage the newest matching entry of its chain. In the scope of a project the chains of the project in a fixed order (`bootstrap` first, then by environment and stage) and the newest match of the first chain that has one. An entry this version cannot read ends the search with `LOG-ENTRY-001` and a broken chain with `GUARD-LOG-001`: never "approved", never "not approved".
+- **The queue before bootstrap:** an entry is from the queue when the log is read from the local queue (`.infra/pending-log/`) **or** the entry has `queued: true`. A file of the queue may say `queued: false`, because its author sets the field, so the field alone proves nothing. An entry from the queue counts only where the caller accepts the queue explicitly. The rule is part of the search: a newer entry from the queue never hides an older matching entry from outside it.
+- **The list of required approvals:** the check is exact for the list of required approvals it gets. That list comes from the report of the run of the plan, a file that a process with the rights of the human can change: an item removed from it needs no approval, and an item with a weaker action or another address gets a correct approval of a false description. Until the package computes the list again from `plan.bin` and compares it with the report, "only the given address and action" holds only for an unchanged report; the fields `policy_codes` and `approvals` of the package entry come from the same list and are no trace of such a change.
+
 ## Proof of the method tty
 
 The only method in this version is `tty`. `proof_hash` is the SHA-256 of the canonical form of `{"confirmed": <document_hash>, "method": "tty", "shown": <SHA-256 of the shown text in UTF-8>}`. It is computed from the text before it goes to the stream (no change of LF to CRLF), so it is the same on every system. Neither the shown text nor the answer of the human goes to the log.
