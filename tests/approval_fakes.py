@@ -6,7 +6,8 @@ command, never a command of infra: it shows the path of an approval in a command
 in-memory fake of the decision log and no cloud.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
+from dataclasses import replace
 from typing import Any
 
 import typer
@@ -17,10 +18,12 @@ from infra.cli.output import CommandResult
 from infra.cli.terminal import approval_terminal
 from infra.domain.approval.document import ResourceActionApproval, resource_action_document
 from infra.domain.approval.resource import RequiredApproval, ResourceAction
+from infra.domain.log.chain import Listing
+from infra.domain.log.entry import EntryDraft
 from infra.domain.log.keys import ChainRef
 from infra.domain.results import Finding
 from infra.ports.terminal import Problem, Terminal
-from log_fakes import ACTOR, PROD, TIME, MemoryDecisionLog, exception_document
+from log_fakes import ACTOR, PROD, TIME, MemoryDecisionLog, entry_bytes, exception_document
 
 Answer = str | None | BaseException
 REQUIREMENT = Finding(
@@ -91,6 +94,43 @@ def resource_document(
         return document
     raw = document.model_dump(mode="json", by_alias=True) | changes
     return ResourceActionApproval.model_validate(raw)
+
+
+def seed(
+    log: MemoryDecisionLog, chain: ChainRef, drafts: Sequence[EntryDraft], *queued: bool
+) -> list[bytes]:
+    """A valid chain of ``drafts`` in ``log``; ``queued`` per entry (default false). The
+    queue's adapter writes ``queued: true``; a planted file may say false (S1)."""
+    result: list[bytes] = []
+    for seq, draft in enumerate(drafts, start=1):
+        flag = queued[seq - 1] if seq <= len(queued) else False
+        result.append(entry_bytes(draft, seq, result[-1] if result else None, queued=flag))
+        log.put(chain, seq, result[-1])
+    return result
+
+
+class QueueLog(MemoryDecisionLog):
+    """The fake as the local queue lists it: no time of writing attested by a backend, and
+    the chains of the listing in reverse order when ``reverse`` (each chain stays sorted)."""
+
+    def __init__(self, *, local_queue: bool = True, reverse: bool = False) -> None:
+        super().__init__(local_queue=local_queue)
+        self.reverse = reverse
+        self.project_lists = 0
+
+    def _listing(self, prefix: str, chain: ChainRef | None) -> Listing:
+        listing = super()._listing(prefix, chain)
+        entries = tuple(
+            replace(item, stored_at=None) if self.local_queue else item for item in listing.entries
+        )
+        if self.reverse:
+            chains = list(dict.fromkeys(item.chain for item in entries))[::-1]
+            entries = tuple(item for chain in chains for item in entries if item.chain == chain)
+        return Listing(entries, listing.foreign)
+
+    def list_project(self) -> Listing:
+        self.project_lists += 1
+        return super().list_project()
 
 
 def entry_context(op_id: str) -> EntryContext:
