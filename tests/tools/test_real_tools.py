@@ -47,6 +47,7 @@ from infra.domain.render.providers import (
 from infra.domain.render.state import StateBackend, state_files
 from infra.domain.render.template import TEMPLATES
 from render.render_data import bucket, stage
+from render.render_repo import copied, run
 from render.stack_data import example_files, files
 from render.test_hcl import WORDS
 from render.test_stack import HOSTILE, render
@@ -483,3 +484,24 @@ def test_a_lock_with_other_sums_of_the_package_stops_init(
     shown = " ".join(runs[-1][2].split())
     assert [run[:2] for run in runs] == [("fmt", 0), ("init", 1)], runs
     assert "doesn't match any of the checksums previously recorded" in shown, runs
+
+
+@pytest.mark.parametrize("real", [False, True], ids=["stub", "real-module"])
+def test_the_render_of_a_stage_with_buckets_is_valid_for_tofu(
+    tmp_path: Path, mirror: Path, real: bool
+) -> None:
+    # T10 of plan Z1.5.9a, the show: from the repository through render_stage to tofu
+    # validate. Every file of the result but the lock of names, which tofu does not read (W1),
+    # so also the lock of providers: init -lockfile=readonly gives no warning (S-4).
+    modules = os.environ.get("INFRA_MODULES_PATH", "")
+    if real and not modules:
+        pytest.skip("the render was not checked with aws/s3-bucket: set INFRA_MODULES_PATH")
+    module = Path(modules) / "aws" / "s3-bucket" if real else _STUB
+    rendered = run(copied(tmp_path))
+    stage_dir = tmp_path / "generated"
+    stage_dir.mkdir()
+    for name, data in rendered.files.items():
+        if name != "names.lock.yaml":
+            (stage_dir / name).write_bytes(data)
+    runs = validate(stage_dir, module, tmp_path / "home", mirror)
+    assert valid(runs), runs
