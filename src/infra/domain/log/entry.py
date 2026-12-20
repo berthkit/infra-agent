@@ -32,7 +32,7 @@ from pydantic import (
 )
 
 from infra.domain.approval.document import ApprovalDocument, document_hash, raw_document_hash
-from infra.domain.digests import Hex16, Sha256Hex
+from infra.domain.digests import Hex16, PolicyCode, Sha256Hex
 from infra.domain.digests import matching as _matching
 from infra.domain.guard.aws_rules import Mfa
 from infra.domain.log.keys import SEQ_MAX, SEQ_MIN, ChainRef
@@ -55,7 +55,6 @@ SERIAL_MAX: Final = 2**63 - 1
 # The validation context key under which the codec gives the hash of the raw document
 # object, for a document with fields this version does not know (condition 2).
 RAW_DOCUMENT_HASH: Final = "raw_document_hash"
-_CODE = re.compile(r"[A-Z]+-[A-Z]+-[0-9]{3}")
 _VERSION = re.compile(r"[0-9][0-9A-Za-z.+!_-]{0,31}")
 _TIME = re.compile(r"([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})Z")
 _PARTITIONS = "|".join(re.escape(name) for name, _ in AWS_PARTITIONS)
@@ -84,7 +83,6 @@ def _sorted_unique[T: str](value: tuple[T, ...]) -> tuple[T, ...]:
 
 
 Lineage = Annotated[str, _matching(UUID_PATTERN, "a lowercase UUID")]
-PolicyCode = Annotated[str, _matching(_CODE, "a code AREA-NAME-NNN")]
 ToolVersion = Annotated[str, _matching(_VERSION, "a version of up to 32 PEP 440 characters")]
 Time = Annotated[str, AfterValidator(_check_time)]
 
