@@ -7,7 +7,7 @@
 # - tini as init: signals go to infra's process group, zombies are reaped.
 # Build: docker build -f docker/Dockerfile -t infra-agent .
 
-ARG PYTHON_IMAGE=python:3.14.11-slim-trixie@sha256:03d49e06b761277805c529646a538515c22d7b1e2240fc62b704b0e027a2ae2e
+ARG PYTHON_IMAGE=python:3.14.11-slim-trixie@sha256:f184ac0582d6fbb935f7398493e0e2dc0a378afb0ee0ce9fe9cf42529e419f76
 ARG UV_IMAGE=ghcr.io/astral-sh/uv:0.13.7@sha256:96f40d3904aad8d0bd010539001d36c8e2188b981e1334471a90c4a1d93bb490
 
 FROM ${UV_IMAGE} AS uv
