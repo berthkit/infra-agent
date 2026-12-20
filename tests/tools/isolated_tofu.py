@@ -338,6 +338,19 @@ def _validate(
     return runs
 
 
+def valid(runs: list[tuple[str, int, str]]) -> bool:
+    """Each run 0, ``validate`` a success, and no warning of any run: ``init`` with the lock
+    of the render warns exactly when a plain ``init`` would change it (plan Z1.5.7, D4, C3)."""
+    warned = any(
+        line.lstrip().startswith("Warning:") for run in runs for line in run[2].splitlines()
+    )
+    return (
+        [run[:2] for run in runs] == [(args[0], 0) for args in VALIDATE]
+        and "Success! The configuration is valid." in runs[-1][2]
+        and not warned
+    )
+
+
 def console(directory: Path, home: Path, expression: str) -> tuple[int, str]:
     """``tofu console`` of ``expression`` in ``directory``, which holds ``variables.tf`` and the
     file of inputs alone: no ``init``, provider or network (D14, C20)."""

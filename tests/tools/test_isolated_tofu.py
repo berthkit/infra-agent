@@ -416,3 +416,12 @@ def test_the_mirror_needs_the_line_of_a_signed_package_and_the_pinned_archive(
     ):
         with pytest.raises(ValueError, match="alone"):
             check(found, _SIGNED, platform)
+
+
+@pytest.mark.parametrize("warning", ["Warning: x", "  Warning: Provider lock file not updated"])
+def test_a_warning_alone_makes_the_runs_not_valid(warning: str) -> None:
+    # C3 of plan Z1.5.7 without the network: every code 0 and a success, only the warning.
+    done = ("validate", 0, "Success! The configuration is valid.\n")
+    assert isolated_tofu.valid([("fmt", 0, ""), ("init", 0, "ok\n"), done])
+    assert not isolated_tofu.valid([("fmt", 0, ""), ("init", 0, f"ok\n{warning}\n"), done])
+    assert not isolated_tofu.valid([("fmt", 0, ""), ("init", 0, "ok\n"), (*done[:2], "")])

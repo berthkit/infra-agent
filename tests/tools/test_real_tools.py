@@ -24,6 +24,7 @@ from isolated_tofu import (
     provider_mirror,
     synthetic_versions,
     unexpected_errors,
+    valid,
     validate,
     validate_without_provider,
     without_credentials,
@@ -360,7 +361,6 @@ def test_every_broken_file_of_the_helper_is_a_case_here() -> None:
 # --- the stage with buckets under tofu validate (plan Z1.5.3a, part d, T10-T13, T16) ---------
 
 _STUB = Path(__file__).resolve().parents[1] / "fixtures" / "modules" / "aws" / "s3-bucket"
-_VALID = [("fmt", 0), ("init", 0), ("validate", 0)]
 
 
 @pytest.fixture(scope="session")
@@ -395,19 +395,6 @@ def _with_outputs(found: dict[str, str], *words: str) -> dict[str, str]:
     return found
 
 
-def _valid(runs: list[tuple[str, int, str]]) -> bool:
-    """Each run 0, ``validate`` a success, and no warning of any run: ``init`` with the lock
-    of the render warns exactly when a plain ``init`` would change it (plan Z1.5.7, D4, C3)."""
-    warned = any(
-        line.lstrip().startswith("Warning:") for run in runs for line in run[2].splitlines()
-    )
-    return (
-        [run[:2] for run in runs] == _VALID
-        and "Success! The configuration is valid." in runs[-1][2]
-        and not warned
-    )
-
-
 @pytest.mark.parametrize("real", [False, True], ids=["stub", "real-module"])
 def test_the_stage_with_buckets_is_valid_with_its_module(
     tmp_path: Path, mirror: Path, real: bool
@@ -420,7 +407,7 @@ def test_the_stage_with_buckets_is_valid_with_its_module(
     found = _with_outputs(example_files(), "assets", "logs-archive")
     assert found["versions.tf"] == synthetic_versions()  # the mirror has the provider of the stage
     runs = validate(_written(tmp_path / "stage", found), module, tmp_path / "home", mirror)
-    assert _valid(runs), runs
+    assert valid(runs), runs
 
 
 def test_validate_checks_the_inputs_against_the_module(tmp_path: Path) -> None:
@@ -440,7 +427,7 @@ def test_every_word_of_hcl_names_a_module_its_variable_and_its_output(tmp_path: 
     # T13: the identifiers of T5 of plan Z1.5.2a, as labels and in module.<id>.<output>.
     found = _with_outputs(files(stage(*(bucket(word) for word in WORDS))), *WORDS)
     stage_dir = _written(tmp_path / "stage", found, *_no_provider(found))
-    assert _valid(validate_without_provider(stage_dir, _STUB, tmp_path / "home"))
+    assert valid(validate_without_provider(stage_dir, _STUB, tmp_path / "home"))
 
 
 def test_a_value_of_the_file_of_inputs_is_a_literal_for_tofu(tmp_path: Path) -> None:
@@ -479,7 +466,7 @@ def test_a_lock_without_the_sum_of_the_package_warns_and_is_not_valid(
     runs = validate(stage, _STUB, tmp_path / "home", mirror)
     assert runs[1][:2] == ("init", 0), runs
     assert "Provider lock file not updated" in runs[1][2], runs
-    assert not _valid(runs)
+    assert not valid(runs)
 
 
 def test_a_lock_with_other_sums_of_the_package_stops_init(

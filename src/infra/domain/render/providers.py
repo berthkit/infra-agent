@@ -56,12 +56,14 @@ class ProviderLock:
 # tofu providers lock -platform=linux_amd64 -platform=linux_arm64 -platform=windows_amd64
 # -platform=darwin_arm64, OpenTofu 1.13.12, OPENTOFU_ENFORCE_GPG_VALIDATION=true, a
 # versions.tf with hashicorp/aws 6.74.0 alone, run 2026-12-20: each platform "signed, key ID
-# 0C0AF313E5FD9F80"; gpgv of terraform-provider-aws_6.74.0_SHA256SUMS (sha256 435bf883...
-# 57cf3) of the release opentofu/terraform-provider-aws v6.74.0: good signature by the key
-# E3E6E43D84CB852EADB0051D0C0AF313E5FD9F80 (TOFU_KEY of _lockgen/sources.py), its 15 sums
-# equal to the zh: here. The file: sha256 096a0f8579a55a75b11b36accd1fa6ccba4efde0551f52e8
-# 56a8e03d94b06d85, tests/golden/render/stack/.terraform.lock.hcl. The h1: are those of the
-# four archives; the zh: those of every archive of the release.
+# 0C0AF313E5FD9F80"; gpgv of terraform-provider-aws_6.74.0_SHA256SUMS of the release
+# opentofu/terraform-provider-aws v6.74.0, sha256 of that file:
+# 435bf883cc222d0cfb7dd0eb9b23abccb672a4f4eb27314fc492ee22f9b57cf3
+# good signature by the key E3E6E43D84CB852EADB0051D0C0AF313E5FD9F80 (TOFU_KEY of
+# _lockgen/sources.py), its 15 sums equal to the zh: here. The sha256 of the result,
+# tests/golden/render/stack/.terraform.lock.hcl:
+# 096a0f8579a55a75b11b36accd1fa6ccba4efde0551f52e856a8e03d94b06d85
+# The h1: are those of the four archives; the zh: those of every archive of the release.
 PROVIDER_LOCKS: Final[Mapping[str, ProviderLock]] = MappingProxyType(
     {
         AWS_PROVIDER: ProviderLock(
