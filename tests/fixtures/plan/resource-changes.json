@@ -1,0 +1,87 @@
+{
+  "note": "Not from the plan of a client. A hand-trimmed fragment of resource_changes of terraform_data resources (plan Z1.8.3b, D10): only address, module_address, mode, type, name, index, deposed and change.actions; no prior_state, planned_values, configuration or variables. The create entries follow the output of the commands below on OpenTofu 1.13.8 (format_version 1.2, no backend, no provider of a cloud). The delete, replace, forget, no-op and deposed entries need a state after apply, which the tool never runs: their shape is written by hand after the same output and is to be confirmed on a real plan in Z1.8.8.",
+  "commands": [
+    "tofu init -input=false",
+    "tofu plan -input=false -lock=false -out=plan.bin",
+    "tofu show -json plan.bin"
+  ],
+  "format_version": "1.2",
+  "terraform_version": "1.13.8",
+  "resource_changes": [
+    {
+      "address": "terraform_data.this[0]",
+      "mode": "managed",
+      "type": "terraform_data",
+      "name": "this",
+      "index": 0,
+      "change": {"actions": ["create"]}
+    },
+    {
+      "address": "terraform_data.keyed[\"key-1\"]",
+      "mode": "managed",
+      "type": "terraform_data",
+      "name": "keyed",
+      "index": "key-1",
+      "change": {"actions": ["create"]}
+    },
+    {
+      "address": "terraform_data.keyed[\"with space\"]",
+      "mode": "managed",
+      "type": "terraform_data",
+      "name": "keyed",
+      "index": "with space",
+      "change": {"actions": ["create"]}
+    },
+    {
+      "address": "module.assets.terraform_data.inner",
+      "module_address": "module.assets",
+      "mode": "managed",
+      "type": "terraform_data",
+      "name": "inner",
+      "change": {"actions": ["create"]}
+    },
+    {
+      "address": "terraform_data.old",
+      "mode": "managed",
+      "type": "terraform_data",
+      "name": "old",
+      "change": {"actions": ["delete"]}
+    },
+    {
+      "address": "terraform_data.replaced",
+      "mode": "managed",
+      "type": "terraform_data",
+      "name": "replaced",
+      "change": {"actions": ["delete", "create"]}
+    },
+    {
+      "address": "terraform_data.replaced_first",
+      "mode": "managed",
+      "type": "terraform_data",
+      "name": "replaced_first",
+      "change": {"actions": ["create", "delete"]}
+    },
+    {
+      "address": "terraform_data.kept",
+      "mode": "managed",
+      "type": "terraform_data",
+      "name": "kept",
+      "change": {"actions": ["forget"]}
+    },
+    {
+      "address": "terraform_data.same",
+      "mode": "managed",
+      "type": "terraform_data",
+      "name": "same",
+      "change": {"actions": ["no-op"]}
+    },
+    {
+      "address": "terraform_data.replaced_first",
+      "mode": "managed",
+      "type": "terraform_data",
+      "name": "replaced_first",
+      "deposed": "00000001",
+      "change": {"actions": ["delete"]}
+    }
+  ]
+}

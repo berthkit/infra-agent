@@ -7,6 +7,7 @@ in-memory fake of the decision log and no cloud.
 """
 
 from collections.abc import Callable
+from typing import Any
 
 import typer
 
@@ -14,9 +15,12 @@ from infra.app.approval import EntryContext, Granted, ask_in_command
 from infra.app.decision_log import new_op_id
 from infra.cli.output import CommandResult
 from infra.cli.terminal import approval_terminal
+from infra.domain.approval.document import ResourceActionApproval, resource_action_document
+from infra.domain.approval.resource import RequiredApproval, ResourceAction
+from infra.domain.log.keys import ChainRef
 from infra.domain.results import Finding
 from infra.ports.terminal import Problem, Terminal
-from log_fakes import ACTOR, TIME, MemoryDecisionLog, exception_document
+from log_fakes import ACTOR, PROD, TIME, MemoryDecisionLog, exception_document
 
 Answer = str | None | BaseException
 REQUIREMENT = Finding(
@@ -48,6 +52,45 @@ class ScriptedTerminal:
         if isinstance(answer, BaseException):
             raise answer
         return answer
+
+
+# A plan and a specification of a stage (plan Z1.8.3b): example hashes of one repeated digit.
+SPEC, PLAN = "5" * 64, "6" * 64
+BUCKET = "module.assets.aws_s3_bucket.this[0]"
+CODE = "POLICY-STATEFUL-001"
+
+
+def required(
+    address: str = BUCKET, action: ResourceAction = "forget", *codes: str
+) -> RequiredApproval:
+    return RequiredApproval(
+        kind="resource-action", address=address, action=action, policy_codes=codes or (CODE,)
+    )
+
+
+def resource_document(
+    chain: ChainRef = PROD,
+    *,
+    address: str = BUCKET,
+    action: ResourceAction = "forget",
+    spec: str = SPEC,
+    plan: str = PLAN,
+    **changes: Any,
+) -> ResourceActionApproval:
+    """The approval of one change of the plan ``plan`` in the stage ``chain``."""
+    document = resource_action_document(
+        required(address, action),
+        client=chain.client,
+        project=chain.project,
+        environment=chain.environment,
+        stage=chain.stage,
+        spec_hash=spec,
+        plan_hash=plan,
+    )
+    if not changes:
+        return document
+    raw = document.model_dump(mode="json", by_alias=True) | changes
+    return ResourceActionApproval.model_validate(raw)
 
 
 def entry_context(op_id: str) -> EntryContext:

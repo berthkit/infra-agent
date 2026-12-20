@@ -21,6 +21,8 @@ A flat union of kinds told apart by the field `kind`. No field has a default: ea
 | `plan_hash` | common | 64 hex digits or `null`, depending on the kind |
 | `account` | bootstrap-exception | AWS account (12 digits) in which the plan runs on the credentials of a human |
 | `identity_source` | mfa-setting | `identity-center` |
+| `address` | resource-action | address of the resource in the plan, from a closed grammar ([resource address](#resource-address)) |
+| `action` | resource-action | action of the change, from a closed list ([actions](#actions)) |
 
 ## Scope
 
@@ -37,8 +39,39 @@ The shape of a kind may change before the first release, with a row in the regis
 | --- | --- | --- | --- | --- | --- |
 | `bootstrap-exception` | stage `bootstrap` or `bootstrap-<environment>` | required | required (the bootstrap specification) | `null` | `account` |
 | `mfa-setting` | stage `bootstrap` or `bootstrap-<environment>` | required | `null` | `null` | `identity_source` |
+| `resource-action` | any stage | `null` | required (the current specification) | required (the packed `plan.bin`) | `address`, `action` |
 
-Kinds in this version: `bootstrap-exception`, `mfa-setting`.
+Kinds in this version: `bootstrap-exception`, `mfa-setting`, `resource-action`.
+
+## Resource address
+
+`address` of `resource-action` is the literal `resource_changes[].address` of `plan.json`, accepted only when the whole value matches a closed ASCII grammar (no escapes, so one address has one form):
+
+- zero or more segments `module.<label>` with an optional index, each followed by `.`; then `<type>.<name>` with an optional index;
+- `<label>`, `<type>` and `<name>`: `[a-z_][a-z0-9_-]*`; the type is never `module` or `data` (no data sources);
+- an index is either a number of `count`, `[0]` or `[<1-9><up to 8 digits>]` (no sign, no leading zero), or a key of `for_each`, `["<key>"]` with a key of `[a-z0-9_-]+`. `[1]` and `["1"]` are two addresses with two hashes;
+- at most **512 characters**.
+
+The limit comes from this calculation: the renderer names a module after a component (at most 20 characters), and a module of `infra-modules` nests at most one more module, so a real address such as `module.assets.aws_s3_bucket.this[0]` stays under 250 characters. An `approval` entry with an address of 512 characters has 1456 bytes (960 with `terraform_data.x`), far below the 64 KiB limit of an entry (`MAX_ENTRY_BYTES`).
+
+An address outside the grammar or longer than the limit blocks the change with `APPROVAL-ADDRESS-001` (exit code 2), with no way of approval: change the key of the resource (`for_each`, `count`) or the change. A resource with a rule that needs an approval should therefore have `for_each` keys of `[a-z0-9_-]` only (for example no dots). The message shows the address cut to the limit and escaped to printable ASCII.
+
+## Actions
+
+`action` names the whole list `change.actions` of `plan.json`, in its order:
+
+| `change.actions` | `action` |
+| --- | --- |
+| `["create"]` | `create` |
+| `["update"]` | `update` |
+| `["delete"]` | `delete` |
+| `["delete","create"]` | `delete-create` (replacement, the old object first) |
+| `["create","delete"]` | `create-delete` (replacement with `create_before_destroy`, both objects for a while) |
+| `["forget"]` | `forget` (a `removed` block with `lifecycle { destroy = false }`) |
+
+Any other list (`["no-op"]`, `["read"]`, `["forget","create"]`, an empty list, three actions) and a change of a deposed object (`deposed` in the change) block with `APPROVAL-ACTION-001` (exit code 2): one approval never covers two objects under one address.
+
+The grammar and the list may be revised without a migration until they are tested on the output of a real plan of the locked `tofu`; after the first real entry they are in the immutable log, where only a compatible extension is possible.
 
 ## Canonical form and hash
 
