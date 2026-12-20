@@ -312,12 +312,14 @@ The numbers `GUARD-IDENTITY-002` and `GUARD-IDENTITY-003` are reserved. `GUARD-E
 
 ## APPROVAL codes
 
-A separate approval by a person ([approval.md](formats/approval.md)). A command that needs an approval shows the approval document and its hash, and the person types the first 8 characters of the hash. Both codes have the severity `approval_required` (exit code 3) and come right after the finding that asks for the approval (for example `GUARD-BOOTSTRAP-001`); the `--json` data carries `approval.document` and `approval.document_hash`. The message of each code is the same on every system. No command of this version asks for an approval yet.
+A separate approval by a person ([approval.md](formats/approval.md)). A command that needs an approval shows the approval document and its hash, and the person types the first 8 characters of the hash. `APPROVAL-TTY-001` and `APPROVAL-PREFIX-001` have the severity `approval_required` (exit code 3) and come right after the finding that asks for the approval (for example `GUARD-BOOTSTRAP-001`); the `--json` data carries `approval.document` and `approval.document_hash`. The message of each code is the same on every system. No command of this version asks for an approval yet. `APPROVAL-ADDRESS-001` and `APPROVAL-ACTION-001` are blocks (exit code 2) of a change of a plan that a policy lets pass only with an approval, but that infra cannot approve ([resource address](formats/approval.md#resource-address), [actions](formats/approval.md#actions)); the location is the address, cut and escaped.
 
 | Code | Severity | When | What to do |
 | --- | --- | --- | --- |
 | `APPROVAL-TTY-001` | `approval_required` | no interactive terminal: stdin or stdout is not a terminal (a pipe, a file, `NUL`, `/dev/null`; on Windows also a stream without a console according to `GetConsoleMode`), a missing stream, or `--json` mode | run the command without `--json` in a terminal; in Git Bash (mintty) through `winpty` (this advice is not yet confirmed by a manual test, see below) |
 | `APPROVAL-PREFIX-001` | `approval_required` | no confirmation: 3 wrong answers or the end of the input (for example Ctrl+D, Ctrl+Z) | run the command again and type the first 8 characters of the shown hash |
+| `APPROVAL-ADDRESS-001` | `blocked` | a change that needs an approval has an address outside the grammar of approvals (a key of `for_each` with a space, a capital letter, a dot or a character outside ASCII; a data source) or longer than 512 characters | change the key of the resource (`for_each`, `count`) to lowercase letters, digits, `_` and `-`, or change the change itself |
+| `APPROVAL-ACTION-001` | `blocked` | a change that needs an approval has a list of actions outside the table of approvals (for example `["forget","create"]`, or a value that is not a list of texts) or is a change of a deposed object | split the change into changes infra knows (for example apply the removal first), finish or undo the earlier replacement, or report the plan as a bug |
 
 ### Confirmation in the terminal
 

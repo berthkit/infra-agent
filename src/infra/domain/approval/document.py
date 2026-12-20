@@ -17,8 +17,10 @@ decision log. ``document_hash`` is their SHA-256; the human confirms its first e
 characters (``prefix``).
 
 The kinds of this version (shape before M2.8; a consumer may change them with a row in the
-register of contract changes): ``bootstrap-exception`` (ADR-016) and ``mfa-setting``
-(ADR-047). This package never imports ``infra.domain.log`` (condition 1).
+register of contract changes): ``bootstrap-exception`` (ADR-016), ``mfa-setting`` (ADR-047)
+and ``resource-action`` (ADR-043, point 2: one address and one action of a plan, bound to
+``spec_hash`` and ``plan_hash``; plan Z1.8.3b, D1). This package never imports
+``infra.domain.log`` (condition 1).
 """
 
 import hashlib
@@ -26,6 +28,7 @@ from typing import Annotated, ClassVar, Final, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, model_validator
 
+from infra.domain.approval.resource import RequiredApproval, ResourceAction, ResourceAddress
 from infra.domain.bootstrap.spec import BOOTSTRAP
 from infra.domain.digests import Hex16, Sha256Hex
 from infra.domain.serialization import dumps_json
@@ -134,11 +137,59 @@ class MfaSetting(DocumentBase):
     identity_source: Literal["identity-center"]
 
 
-ApprovalDocument = Annotated[BootstrapException | MfaSetting, Field(discriminator="kind")]
-DOCUMENT_TYPES: Final[dict[str, type[BootstrapException] | type[MfaSetting]]] = {
+class ResourceActionApproval(DocumentBase):
+    """One change of a plan (ADR-043, point 2): the address and the action of a required
+    approval, in one stage, for one plan (``plan_hash`` of the packed ``plan.bin``) of one
+    specification. Without ``op_id``: another call (the package) uses the approval, so the
+    plan binds it (plan Z1.8.3b, D1)."""
+
+    SCOPE: ClassVar[Scope] = "stage"
+    OP_ID: ClassVar[Need] = "null"
+    SPEC_HASH: ClassVar[Need] = "required"
+    PLAN_HASH: ClassVar[Need] = "required"
+
+    kind: Literal["resource-action"]
+    address: ResourceAddress
+    action: ResourceAction
+
+
+ApprovalDocument = Annotated[
+    BootstrapException | MfaSetting | ResourceActionApproval, Field(discriminator="kind")
+]
+DOCUMENT_TYPES: Final[dict[str, type[DocumentBase]]] = {
     "bootstrap-exception": BootstrapException,
     "mfa-setting": MfaSetting,
+    "resource-action": ResourceActionApproval,
 }
+
+
+def resource_action_document(
+    requirement: RequiredApproval,
+    *,
+    client: str,
+    project: str,
+    environment: str | None,
+    stage: str,
+    spec_hash: str,
+    plan_hash: str,
+) -> ResourceActionApproval:
+    """The document that approves ``requirement`` in one stage for one plan; ValidationError
+    for values outside the format (a bug in the caller)."""
+    return ResourceActionApproval.model_validate(
+        {
+            "schema": SCHEMA,
+            "kind": requirement.kind,
+            "client": client,
+            "project": project,
+            "environment": environment,
+            "stage": stage,
+            "op_id": None,
+            "spec_hash": spec_hash,
+            "plan_hash": plan_hash,
+            "address": requirement.address,
+            "action": requirement.action,
+        }
+    )
 
 
 def canonical_bytes(document: DocumentBase) -> bytes:

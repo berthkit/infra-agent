@@ -141,9 +141,11 @@ def _interpret(chain: ChainRef, seq: int, data: bytes) -> Entry:
     return entry
 
 
-def _find(
+def find_listed(
     log: DecisionLogReader, chain: ChainRef, listing: Listing, match: Callable[[Entry], bool]
 ) -> Found | None:
+    """``find_last`` on a listing the caller already has, e.g. one ``list_project`` for
+    every chain of a project (plan Z1.8.3b, R2-1)."""
     count = entries_of(chain, listing)
     stored = {item.seq: item.stored_at for item in listing.of(chain)}
     for seq, data in _walk_back(log.read, chain, count):
@@ -157,7 +159,7 @@ def find_last(
     log: DecisionLogReader, chain: ChainRef, match: Callable[[Entry], bool]
 ) -> Found | None:
     """The newest entry of ``chain`` that ``match`` accepts (D12)."""
-    return _find(log, chain, log.list_chain(chain), match)
+    return find_listed(log, chain, log.list_chain(chain), match)
 
 
 def last_entry(log: DecisionLogReader, chain: ChainRef) -> Found | None:

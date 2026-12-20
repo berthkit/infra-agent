@@ -8,6 +8,7 @@ import pytest
 from pydantic import TypeAdapter, ValidationError
 
 import infra
+from infra.domain import digests
 from infra.domain.log import entry as entry_module
 from infra.domain.log.entry import ApprovalEntry, ToolVersion, TransitionEntry, complete
 from infra.domain.serialization import dumps_json
@@ -153,3 +154,13 @@ def test_the_entry_has_no_uuid_pattern_of_its_own() -> None:
 
 def test_the_version_of_infra_fits_tool_version() -> None:
     TypeAdapter(ToolVersion).validate_python(infra.__version__)
+
+
+@pytest.mark.parametrize("code", ["ckv-aws-001", "CKV-AWS-01", "CKV_AWS-001", "CKV-AWS-001\n", ""])
+def test_one_pattern_of_a_policy_code(code: str) -> None:
+    # plan Z1.8.3b, D0: the log and a required approval share PolicyCode of infra.domain.digests
+    source = Path(entry_module.__file__).read_text(encoding="utf-8")
+    assert "[A-Z]+-[A-Z]+-[0-9]{3}" not in source and "PolicyCode = " not in source
+    TypeAdapter(digests.PolicyCode).validate_python("CKV-AWS-001")
+    with pytest.raises(ValidationError):
+        TypeAdapter(digests.PolicyCode).validate_python(code)

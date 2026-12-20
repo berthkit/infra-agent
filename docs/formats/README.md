@@ -38,3 +38,4 @@ The baseline is the first published commit; changes after it get a row here.
 
 | Contract | Change | Kind | What to do |
 | --- | --- | --- | --- |
+| [Approval document](approval.md), log entry `approval` | new kind `resource-action` (address and action of one change of a plan, `spec_hash` and `plan_hash`, no `op_id`) | compatible (a new kind); an older `infra` cannot read it | an older `infra` stops with `LOG-ENTRY-001` on such an entry only while a query reaches it: after the next status entry of the chain it reads and writes the chain again. `infra log verify` of an older version always reports the entry; update `infra` |

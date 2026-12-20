@@ -8,7 +8,9 @@ from typing import Any
 
 import pytest
 
+from approval_fakes import BUCKET, resource_document
 from infra.domain.approval.document import document_hash, raw_document_hash
+from infra.domain.approval.resource import MAX_ADDRESS
 from infra.domain.log.codec import (
     GUARD_LOG,
     LOG_ENTRY,
@@ -22,7 +24,7 @@ from infra.domain.log.codec import (
 from infra.domain.log.entry import ApprovalEntry, Entry, TransitionEntry
 from infra.domain.results import Finding
 from infra.domain.serialization import dumps_json
-from log_fakes import BOOT, approval, chain_bytes, transition
+from log_fakes import BOOT, PROD, approval, chain_bytes, transition
 
 GOLDEN = Path(__file__).resolve().parents[1] / "golden" / "log"
 
@@ -45,11 +47,15 @@ def _examples() -> dict[str, bytes]:
         ],
         queued=True,
     )
+    # An approval of one change of a plan, without op_id, in a stage of an environment
+    # (plan Z1.8.3b, D1).
+    resource = chain_bytes([transition(), approval(PROD, op=3, document=resource_document())])
     return {
         "transition-1.json": stage[0],
         "transition-2.json": stage[1],
         "approval-3.json": boot[2],
         "bootstrap-1.json": boot[0],
+        "approval-resource-action.json": resource[1],
     }
 
 
@@ -64,7 +70,14 @@ def test_golden_bytes() -> None:
 
 
 @pytest.mark.parametrize(
-    "name", ["transition-1.json", "transition-2.json", "approval-3.json", "bootstrap-1.json"]
+    "name",
+    [
+        "transition-1.json",
+        "transition-2.json",
+        "approval-3.json",
+        "bootstrap-1.json",
+        "approval-resource-action.json",
+    ],
 )
 def test_golden_round_trip_with_every_field(name: str) -> None:
     data = (GOLDEN / name).read_bytes()
@@ -286,3 +299,45 @@ def test_a_document_without_a_readable_kind_or_schema_is_guarded(
     change: Callable[[dict[str, Any]], None],
 ) -> None:
     assert _code(_with_document(change)) == GUARD_LOG
+
+
+RESOURCE = (GOLDEN / "approval-resource-action.json").read_bytes()
+
+
+def test_the_golden_resource_action_carries_its_document() -> None:
+    entry = decode(RESOURCE)
+    assert isinstance(entry, ApprovalEntry)
+    document = entry.approval.document
+    assert (document.kind, document.op_id, entry.op_id is not None) == (
+        "resource-action",
+        None,
+        True,
+    )
+    assert entry.approval.document_hash == document_hash(resource_document())
+    assert (entry.stage, getattr(document, "address", None)) == ("data", BUCKET)
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        {"address": "data.aws_s3_bucket.this"},
+        {"address": 'aws_s3_bucket.this["a b"]'},
+        {"action": "replace"},
+        {"op_id": "f" * 16},
+        {"plan_hash": None},
+        {"stage": "app"},
+    ],
+)
+def test_a_resource_action_outside_the_format_is_guarded(values: dict[str, Any]) -> None:
+    data = json.loads(RESOURCE)
+    data["approval"]["document"].update(values)
+    data["approval"]["document_hash"] = raw_document_hash(data["approval"]["document"])
+    assert _code(dumps_json(data, compact=True).encode("ascii")) == GUARD_LOG
+
+
+def test_an_entry_with_the_longest_address_fits() -> None:
+    """W3: the limit of the address keeps an approval entry below MAX_ENTRY_BYTES."""
+    longest = "terraform_data.x" + "a" * (MAX_ADDRESS - len("terraform_data.x"))
+    [data] = chain_bytes([approval(PROD, document=resource_document(address=longest))])
+    assert len(data) < MAX_ENTRY_BYTES
+    assert isinstance(decode(data), ApprovalEntry)
