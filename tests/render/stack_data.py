@@ -13,8 +13,9 @@ from infra.domain.render import (
     stack_files,
     state_files,
 )
+from infra.domain.render.template import TEMPLATE_OUTPUTS
 from render.render_data import Checked, bucket, stage
-from render.state_data import DEV
+from render.state_data import BOOTSTRAP, DEV
 
 DIGEST = "sha256:" + "ab" * 32
 LOCK = {"aws/s3-bucket": ModulePackage("ghcr.io/example/infra-modules", DIGEST)}
@@ -51,3 +52,15 @@ def call_lines(checked: Checked | None = None) -> list[str]:
 def example_files(templates: Mapping[str, str] | None = None) -> dict[str, str]:
     """Every file of a stage, the files of the state too, with the values of the tests."""
     return state_files(DEV, templates or load_templates()) | files(templates=templates)
+
+
+def template_files(templates: Mapping[str, str] | None = None) -> dict[str, str]:
+    """The text each template of ``TEMPLATES`` gives with the values of the tests, by the name
+    of the template: the key of the project with the state of the stage bootstrap (plan
+    Z1.5.3b, D1)."""
+    bootstrap = state_files(BOOTSTRAP, templates or load_templates())
+    environment = example_files(templates)
+    return {
+        name: (bootstrap if variant == "project" else environment)[output]
+        for name, (output, variant) in TEMPLATE_OUTPUTS.items()
+    }
