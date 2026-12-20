@@ -10,8 +10,12 @@ This module never imports ``infra.domain.log``: the log imports the statuses, so
 takes pairs of statuses, not entries (plan, D1).
 """
 
-from typing import Final, Literal, NamedTuple, get_args
+from collections.abc import Callable
+from typing import Annotated, Final, Literal, NamedTuple, get_args
 
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, field_validator
+
+from infra.domain.digests import Sha256Hex
 from infra.domain.stage.status import Status
 
 # The commands that change a status: the CLI path joined with "-" (``infra stage hold`` is
@@ -138,3 +142,167 @@ def _concrete(edge: Edge) -> tuple[tuple[Status, Status], ...]:
 TRANSITION_PAIRS: Final[frozenset[tuple[Status, Status]]] = frozenset(
     pair for edge in TRANSITIONS for pair in _concrete(edge) if pair != ("expanded", "expanded")
 )
+
+StageKind = Literal["bootstrap", "stage"]
+Serial = Annotated[StrictInt, Field(ge=0)]
+
+
+class StageFacts(BaseModel):
+    """What a command knows when it asks ``decide``: explicit facts, no defaults.
+
+    ``None`` means "this command does not count it"; a row that needs such a fact raises
+    ValueError, and ``None`` never satisfies a condition. Callers take the facts from the
+    decision log after the check of its chain and from the state, never from ``stage.yaml``
+    (untrusted, ADR-013 "source of truth"). An entry of the queue ``.infra/pending-log/`` is
+    a source of the status only for the stage ``bootstrap`` before its bucket, and never of
+    ``has_state`` or of the proof of execution for the stages that depend on it
+    (ADR-013:52-55).
+
+    - ``recorded_spec_hash``: the ``spec_hash`` of the last status entry of the stage;
+      ``None`` only in ``planned`` and in ``held`` after a hold from ``planned`` (D3, D6).
+    - ``before_hold``: the ``from`` of the entry ``-> held``; only in ``held``.
+    - ``state_serial``, ``manifest_serial``, ``lineage_matches``, ``first_state_of_package``:
+      the raw inputs of ``execution_proved`` (D7). ``manifest_serial`` is the ``serial`` of
+      the ``package`` entry of the package in the log, or compared with it; never only the
+      number in the manifest file of the working copy, which a lower number (7 to 3) would
+      turn into a proof without an apply (review R2-W1). ``lineage_matches`` is computed by
+      the caller after the state guard; ``first_state_of_package`` means that a
+      ``state record`` entry took the first state of this package, after its ``guard`` entry
+      with its ``plan_hash``.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
+
+    kind: StageKind
+    spec_hash: Sha256Hex
+    recorded_spec_hash: Sha256Hex | None
+    before_hold: Status | None
+    plan_empty: StrictBool | None
+    checks_green: StrictBool | None
+    approval_confirmed: StrictBool | None
+    has_state: StrictBool | None
+    verification_ok: StrictBool | None
+    retirement_spec: StrictBool | None
+    retirement_checks_ok: StrictBool | None
+    state_serial: Serial | None
+    manifest_serial: Serial | None
+    lineage_matches: StrictBool | None
+    first_state_of_package: StrictBool
+
+    @field_validator("before_hold")
+    @classmethod
+    def _held_returns_to_an_active_status(cls, value: Status | None) -> Status | None:
+        if value in ("held", "retired"):
+            raise ValueError("before_hold must be a status a stage can be held from")
+        return value
+
+
+def current_status(last_to: Status | None) -> Status:
+    """The status of a stage: the ``to`` of its last status entry; no entry is ``planned``."""
+    return "planned" if last_to is None else last_to
+
+
+def stage_kind(stage_id: str) -> StageKind:
+    """``bootstrap`` for the stages ``bootstrap`` and ``bootstrap-<environment>``; the only
+    place that tells the kind (ADR-035; no other stage starts with ``bootstrap``)."""
+    return "bootstrap" if stage_id.startswith("bootstrap") else "stage"
+
+
+def execution_proved(
+    state_serial: int | None,
+    manifest_serial: int | None,
+    lineage_matches: bool,
+    first_state_of_package: bool,
+) -> bool:
+    """Whether the state proves that this package ran (ADR-013, "proof of execution", D7).
+
+    No state is no proof. Without a ``serial`` in the package's ``package`` entry (the first
+    package of a stage without a state) the proof is the first state of this package taken
+    by a ``state record`` entry. Otherwise the state must have the same ``lineage`` and a
+    higher ``serial``, and the flag does not count. A higher serial proves a change of the
+    state, not that this package made it; ``infra guard`` binds the apply to the package
+    (ADR-044).
+    """
+    if state_serial is None:
+        return False
+    if manifest_serial is None:
+        return first_state_of_package is True
+    return lineage_matches is True and state_serial > manifest_serial
+
+
+def _need(value: bool | None, name: str) -> bool:
+    if value is None:
+        raise ValueError(f"the fact {name} is needed by this transition")
+    return value
+
+
+def _proved(f: StageFacts) -> bool:
+    # A state and a known manifest serial need the lineage (review R2-W3): unknown is an
+    # error; without one of the two the lineage does not count.
+    if f.state_serial is None or f.manifest_serial is None:
+        lineage = f.lineage_matches is True
+    else:
+        lineage = _need(f.lineage_matches, "lineage_matches")
+    return execution_proved(f.state_serial, f.manifest_serial, lineage, f.first_state_of_package)
+
+
+def _empty_plan_verified(f: StageFacts) -> bool:
+    return (
+        _need(f.plan_empty, "plan_empty")
+        and _need(f.has_state, "has_state")
+        and _need(f.verification_ok, "verification_ok")
+        and not _need(f.retirement_spec, "retirement_spec")
+    )
+
+
+def _hold_hash_matches(f: StageFacts) -> bool:
+    # A hold from planned carries no hash, so resume from it always records expanded and
+    # never the pair held -> planned (D6, review R2-D2).
+    return (
+        f.before_hold != "planned"
+        and f.recorded_spec_hash is not None
+        and f.recorded_spec_hash == f.spec_hash
+    )
+
+
+_PREDICATES: Final[dict[Condition, Callable[[StageFacts], bool]]] = {
+    "always": lambda f: True,
+    "bootstrap-stage": lambda f: f.kind == "bootstrap",
+    "approval-confirmed": lambda f: _need(f.approval_confirmed, "approval_confirmed"),
+    "plan-to-package": lambda f: (
+        not _need(f.plan_empty, "plan_empty") and _need(f.checks_green, "checks_green")
+    ),
+    "empty-plan-verified": _empty_plan_verified,
+    "execution-proved": _proved,
+    "verification-ok": lambda f: (
+        _need(f.verification_ok, "verification_ok")
+        and not _need(f.retirement_spec, "retirement_spec")
+    ),
+    "drift": lambda f: (
+        not _need(f.plan_empty, "plan_empty") or not _need(f.verification_ok, "verification_ok")
+    ),
+    "planned-first": lambda f: True,
+    # None is "different" (D3): a hash nobody recorded is never the same.
+    "spec-hash-changed": lambda f: f.recorded_spec_hash != f.spec_hash,
+    "hold-hash-matches": _hold_hash_matches,
+    "hold-hash-differs": lambda f: not _hold_hash_matches(f),
+    "retirement-verified": lambda f: (
+        _need(f.retirement_spec, "retirement_spec")
+        and _need(f.retirement_checks_ok, "retirement_checks_ok")
+    ),
+    # ADR-013:38, review R2-W2: no state and a confirmed approval, both known.
+    "never-had-state": lambda f: (
+        not _need(f.has_state, "has_state") and _need(f.approval_confirmed, "approval_confirmed")
+    ),
+    "retirement-plan-empty": lambda f: (
+        _need(f.has_state, "has_state")
+        and _need(f.retirement_spec, "retirement_spec")
+        and _need(f.plan_empty, "plan_empty")
+        and _need(f.retirement_checks_ok, "retirement_checks_ok")
+    ),
+}
+
+
+def condition_holds(condition: Condition, facts: StageFacts) -> bool:
+    """Whether the condition of a row holds; ValueError when it needs an unknown fact."""
+    return _PREDICATES[condition](facts)

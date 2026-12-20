@@ -9,6 +9,11 @@ from infra.domain.stage.transitions import (
     TRANSITIONS,
     Command,
     Edge,
+    StageFacts,
+    condition_holds,
+    current_status,
+    execution_proved,
+    stage_kind,
 )
 
 __all__ = [
@@ -18,7 +23,12 @@ __all__ = [
     "TRANSITION_PAIRS",
     "Command",
     "Edge",
+    "StageFacts",
     "Status",
+    "condition_holds",
+    "current_status",
+    "execution_proved",
+    "stage_kind",
     "stage_problem",
     "state_key",
 ]
