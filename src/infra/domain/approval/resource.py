@@ -53,6 +53,8 @@ _ACTIONS: Final[dict[tuple[str, ...], ResourceAction]] = {
 }
 # The values of change.actions that a message may name; any other value is "other" (W6).
 _KNOWN: Final = frozenset({"create", "update", "delete", "forget", "no-op", "read"})
+# A message names at most this many actions, then their number only (S-2).
+_SHOWN_ACTIONS: Final = 5
 
 
 def is_address(value: object) -> bool:
@@ -70,11 +72,20 @@ def _check_address(value: str) -> str:
 ResourceAddress = Annotated[str, AfterValidator(_check_address)]
 
 
+def _listed(actions: object) -> tuple[object, ...] | None:
+    """The items of a JSON list (``list`` or ``tuple``); None for any other value of
+    ``plan.json``: a text, an object, a set, ``null``, a number (S-2)."""
+    if type(actions) is list or type(actions) is tuple:
+        return tuple(actions)
+    return None
+
+
 def action_of(actions: Sequence[object]) -> ResourceAction | None:
-    """The action of a whole list ``change.actions``; None for any list outside D3."""
-    if isinstance(actions, str) or not all(type(item) is str for item in actions):
+    """The action of a whole list ``change.actions``; None for any value outside D3."""
+    items = _listed(actions)
+    if items is None or not all(type(item) is str for item in items):
         return None
-    return _ACTIONS.get(tuple(str(item) for item in actions))
+    return _ACTIONS.get(tuple(str(item) for item in items))
 
 
 class RequiredApproval(BaseModel):
@@ -128,10 +139,14 @@ def _blocked(code: str, address: str, message: str) -> Finding:
 
 
 def _actions_shown(actions: Sequence[object]) -> str:
-    if isinstance(actions, str):
-        return "a text instead of a list of actions"
-    names = [item if type(item) is str and item in _KNOWN else "other" for item in actions]
-    return f"{len(names)} actions: {', '.join(names) or 'none'}"
+    """At most ``_SHOWN_ACTIONS`` names, each a known action or "other", and the number."""
+    items = _listed(actions)
+    if items is None:
+        return "a value instead of a list of actions"
+    first = items[:_SHOWN_ACTIONS]
+    names = [item if type(item) is str and item in _KNOWN else "other" for item in first]
+    more = ", ..." if len(items) > len(first) else ""
+    return f"{len(items)} actions: {', '.join(names) or 'none'}{more}"
 
 
 def required_from_change(

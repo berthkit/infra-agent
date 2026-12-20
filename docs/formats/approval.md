@@ -52,7 +52,7 @@ Kinds in this version: `bootstrap-exception`, `mfa-setting`, `resource-action`.
 - an index is either a number of `count`, `[0]` or `[<1-9><up to 8 digits>]` (no sign, no leading zero), or a key of `for_each`, `["<key>"]` with a key of `[a-z0-9_-]+`. `[1]` and `["1"]` are two addresses with two hashes;
 - at most **512 characters**.
 
-The limit comes from this calculation: the renderer names a module after a component (at most 20 characters), and a module of `infra-modules` nests at most one more module, so a real address such as `module.assets.aws_s3_bucket.this[0]` stays under 250 characters. An `approval` entry with an address of 512 characters has 1456 bytes (960 with `terraform_data.x`), far below the 64 KiB limit of an entry (`MAX_ENTRY_BYTES`).
+The limit comes from this calculation: the renderer names a module after a component (at most 20 characters), and a module of `infra-modules` nests at most one more module, so a real address such as `module.assets.aws_s3_bucket.this[0]` stays under 250 characters. An `approval` entry with an address of 512 characters has about 1.5 KiB (about 1 KiB with a short address such as `terraform_data.x`; the exact number depends on the other fields), far below the 64 KiB limit of an entry (`MAX_ENTRY_BYTES`).
 
 An address outside the grammar or longer than the limit blocks the change with `APPROVAL-ADDRESS-001` (exit code 2), with no way of approval: change the key of the resource (`for_each`, `count`) or the change. A resource with a rule that needs an approval should therefore have `for_each` keys of `[a-z0-9_-]` only (for example no dots). The message shows the address cut to the limit and escaped to printable ASCII.
 
@@ -69,7 +69,7 @@ An address outside the grammar or longer than the limit blocks the change with `
 | `["create","delete"]` | `create-delete` (replacement with `create_before_destroy`, both objects for a while) |
 | `["forget"]` | `forget` (a `removed` block with `lifecycle { destroy = false }`) |
 
-Any other list (`["no-op"]`, `["read"]`, `["forget","create"]`, an empty list, three actions) and a change of a deposed object (`deposed` in the change) block with `APPROVAL-ACTION-001` (exit code 2): one approval never covers two objects under one address.
+Any other list (`["no-op"]`, `["read"]`, `["forget","create"]`, an empty list, three actions), a value that is not a list of texts (an object, `null`, a number) and a change of a deposed object (`deposed` in the change) block with `APPROVAL-ACTION-001` (exit code 2): one approval never covers two objects under one address. The message names at most the first five actions and gives their number.
 
 The grammar and the list may be revised without a migration until they are tested on the output of a real plan of the locked `tofu`; after the first real entry they are in the immutable log, where only a compatible extension is possible.
 

@@ -116,7 +116,7 @@ ACTIONS: list[tuple[list[Any], str]] = [
     (["create", "delete"], "create-delete"),
     (["forget"], "forget"),
 ]
-NOT_ACTIONS: list[list[Any]] = [
+NOT_ACTIONS: list[Any] = [
     ["no-op"],
     ["read"],
     [],
@@ -131,6 +131,12 @@ NOT_ACTIONS: list[list[Any]] = [
     ["Delete"],
     ["replace"],
     ["delete "],
+    # S-2: a value of plan.json that is no list is no list of actions
+    {"forget": 1},
+    {"delete": 0, "create": 1},
+    {"forget"},
+    None,
+    7,
 ]
 
 
@@ -241,6 +247,23 @@ def test_the_message_of_an_action_shows_only_known_values() -> None:
     assert isinstance(finding, Finding)
     assert "evil" not in finding.message and "\x1b" not in finding.message
     assert "3 actions" in finding.message
+
+
+@pytest.mark.parametrize(
+    ("actions", "shown"),
+    [
+        ({"delete": 0, "create": 1}, "a value instead of a list of actions"),
+        (None, "a value instead of a list of actions"),
+        (["delete"] * 100_000, "100000 actions: delete, delete, delete, delete, delete, ..."),
+        (["forget", "create"], "2 actions: forget, create)"),
+    ],
+    ids=["mapping", "none", "long", "short"],
+)
+def test_the_message_of_an_action_is_short(actions: Any, shown: str) -> None:
+    """S-2: a value that is no list and a long list give a message of a bounded length."""
+    finding = required_from_change("terraform_data.x", actions, CODE, deposed=None)
+    assert isinstance(finding, Finding) and shown in finding.message
+    assert len(finding.message) < 250
 
 
 def _required(address: str, action: ResourceAction, *codes: str) -> RequiredApproval:

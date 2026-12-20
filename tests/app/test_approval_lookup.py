@@ -206,6 +206,7 @@ def test_errors_of_the_log_are_never_an_answer(scope: StageScope | ProjectScope)
 
 A = required("terraform_data.a", "delete")
 B = required(BUCKET, "forget")
+C = required("terraform_data.b", "delete")  # its hash sorts before the hash of A
 
 
 def _granted(log: QueueLog, *documents: ResourceActionApproval) -> list[str]:
@@ -226,15 +227,30 @@ def _evaluate(
 
 
 def test_every_approval_is_granted() -> None:
+    """``granted`` is sorted by hash, not in the order of the requirements (G9)."""
     log = QueueLog(local_queue=False)
-    expected = _granted(
-        log,
-        resource_document(address=B.address),
-        resource_document(address=A.address, action="delete"),
-    )
+    documents = [resource_document(address=r.address, action=r.action) for r in (B, A, C)]
+    expected = _granted(log, *documents)
+    assert [document_hash(document) for document in documents] != expected
     log.reads = 0
-    assert _evaluate(log, B, A) == ApprovalEvaluation(granted=tuple(expected), missing=())
-    assert log.reads == 3  # U7: one search per requirement (2 + 1 reads), recorded, no limit
+    assert _evaluate(log, B, A, C) == ApprovalEvaluation(granted=tuple(expected), missing=())
+    assert log.reads == 6  # U7: one search per requirement (3 + 2 + 1 reads), recorded, no limit
+
+
+@pytest.mark.parametrize(
+    ("local_queue", "queued"), [(True, False), (False, True)], ids=["planted", "queued"]
+)
+def test_the_evaluation_passes_the_rule_of_the_queue(local_queue: bool, queued: bool) -> None:
+    """S1, W14 on the path of a package: an approval from the queue (a planted file with
+    ``queued: false`` in the local queue, or an entry with ``queued: true``) is granted only
+    with ``accept_queued=True``."""
+    log = QueueLog(local_queue=local_queue)
+    seed(log, PROD, [_of(PROD, 1)], queued)
+    values = {"spec_hash": SPEC, "plan_hash": PLAN}
+    refused = evaluate_approvals(log, PROD, (B,), **values, accept_queued=False)
+    assert refused == ApprovalEvaluation(granted=(), missing=(B,))
+    accepted = evaluate_approvals(log, PROD, (B,), **values, accept_queued=True)
+    assert accepted == ApprovalEvaluation(granted=(document_hash(resource_document()),), missing=())
 
 
 def test_a_status_entry_with_the_hash_is_no_approval() -> None:
