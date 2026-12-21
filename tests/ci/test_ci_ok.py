@@ -183,7 +183,7 @@ def test_an_entry_without_a_result_fails(entry: object) -> None:
 def test_a_job_missing_from_needs_fails(job: str) -> None:
     needs = _needs()
     del needs[job]
-    assert _decide(needs)[job] is False
+    assert not any(_decide(needs, event)[job] for event in ("pull_request", "workflow_dispatch"))
 
 
 # --- main -----------------------------------------------------------------------------

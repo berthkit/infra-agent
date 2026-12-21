@@ -27,7 +27,10 @@ OPTIONS = {"exclude-newer", "exclude-newer-span", "exclude-newer-package"}
 # (PEP 503) with the id of the advisory. None today.
 EXCEPTIONS: dict[str, str] = {}
 _SPAN = re.compile(r"P([1-9][0-9]*)D")
-NOW = datetime(2026, 12, 22, tzinfo=UTC)  # the trials only; the real check reads the clock
+_LOCK = (ROOT / "uv.lock").read_text(encoding="utf-8")
+# The trials' clock: a day after the newest file in uv.lock leaves P7D. The real check reads
+# the clock, so an honest lock taken any day keeps the trials clean (review r1, U1).
+NOW = max(map(datetime.fromisoformat, re.findall(r'upload-time = "(.+?)"', _LOCK))) + timedelta(8)
 
 
 def _name(name: object) -> str:
@@ -93,35 +96,42 @@ def _package(lock: dict[str, Any], name: str = "pydantic") -> dict[str, Any]:
     return package
 
 
-def _fresh(lock: dict[str, Any], name: str = "pydantic") -> None:
-    _package(lock, name)["wheels"][0]["upload-time"] = "2026-12-21T00:00:00Z"  # a day before NOW
+def _fresh(lock: dict[str, Any], name: str = "pydantic", seconds: int = 1) -> None:
+    """A file a second inside the window, or right on its limit with no seconds (r1, U2)."""
+    uploaded = NOW - timedelta(days=7, seconds=-seconds)
+    _package(lock, name)["wheels"][0]["upload-time"] = uploaded.isoformat()
 
 
-WEAKENED: dict[str, Callable[[dict[str, Any], dict[str, Any]], object]] = {
-    "a minute": lambda p, _: p["tool"]["uv"].update({"exclude-newer": "1 minute"}),
-    "a date": lambda p, _: p["tool"]["uv"].update({"exclude-newer": "2026-12-01T00:00:00Z"}),
-    "an exception": lambda p, _: p["tool"]["uv"].update({"exclude-newer-package": {"X": False}}),
-    "a lock exception": lambda _, k: k["options"].update({"exclude-newer-package": {"x": False}}),
-    "a day": lambda _, k: k["options"].update({"exclude-newer-span": "P1D"}),
-    "a week": lambda _, k: k["options"].update({"exclude-newer-span": "P1W"}),
-    "an absolute date": lambda _, k: k["options"].update({"exclude-newer": "2026-12-01T00:00:00Z"}),
-    "another option": lambda _, k: k["options"].update({"prerelease": "allow"}),
-    "no options": lambda _, k: k.pop("options"),
-    "a fresh file": lambda _, k: _fresh(k),
-    "no upload-time": lambda _, k: _package(k)["wheels"][0].pop("upload-time"),
-    "no zone": lambda _, k: _package(k)["wheels"][0].update({"upload-time": "2026-01-01T00:00"}),
-    "another host": lambda _, k: _package(k)["wheels"][0].update({"url": "https://x.test/a.whl"}),
-    "another index": lambda _, k: _package(k).update({"source": {"registry": "https://x.test"}}),
-    "a git source": lambda _, k: _package(k).update({"source": {"git": "https://x.test/a"}}),
-    "no packages": lambda _, k: k.update({"package": []}),
+# The problem each trial must give, and how it weakens [tool.uv], [options] or the lock.
+WEAKENED: dict[str, tuple[str, Callable[..., object]]] = {
+    "a minute": ("pyproject", lambda uv, **_: uv.update({"exclude-newer": "1 minute"})),
+    "a date": ("pyproject", lambda uv, **_: uv.update({"exclude-newer": "2026-12-01"})),
+    "an exception": ("advisory", lambda uv, **_: uv.update({"exclude-newer-package": {"X": 0}})),
+    "lock exempt": ("advisory", lambda opt, **_: opt.update({"exclude-newer-package": {"x": 0}})),
+    "a day": ("uv.lock: exclude", lambda opt, **_: opt.update({"exclude-newer-span": "P1D"})),
+    "a week": ("uv.lock options", lambda opt, **_: opt.update({"exclude-newer-span": "P1W"})),
+    "an absolute date": ("uv.lock options", lambda opt, **_: opt.update({"exclude-newer": "2026"})),
+    "another option": ("uv.lock options", lambda opt, **_: opt.update({"prerelease": "allow"})),
+    "no options": ("uv.lock options", lambda lock, **_: lock.pop("options")),
+    "a fresh file": ("pydantic: uploaded", lambda lock, **_: _fresh(lock)),
+    "no upload-time": ("no upload-time", lambda pkg, **_: pkg["wheels"][0].pop("upload-time")),
+    "no zone": ("zone", lambda pkg, **_: pkg["wheels"][0].update({"upload-time": "2026-01-01"})),
+    "another host": ("host", lambda pkg, **_: pkg["wheels"][0].update({"url": "https://x.test"})),
+    "another index": ("source", lambda pkg, **_: pkg.update({"source": {"registry": "x"}})),
+    "a git source": ("source", lambda pkg, **_: pkg.update({"source": {"git": "x"}})),
+    "no files": ("pydantic: no files", lambda pkg, **_: (pkg.pop("sdist"), pkg.pop("wheels"))),
+    "no packages": ("package; uv.lock: no files", lambda lock, **_: lock["package"].clear()),
 }
 
 
 @pytest.mark.parametrize("case", sorted(WEAKENED))
 def test_a_weakened_cooldown_is_found(case: str) -> None:
     project, lock = _toml("pyproject.toml"), _toml("uv.lock")
-    WEAKENED[case](project, lock)
-    assert check(project, lock, NOW)[1] != [], case
+    _fresh(lock, seconds=0)  # right on the limit: old enough, so the trial starts clean
+    assert check(project, lock, NOW)[1] == [], case
+    reason, weaken = WEAKENED[case]
+    weaken(uv=project["tool"]["uv"], opt=lock["options"], lock=lock, pkg=_package(lock))
+    assert reason in "; ".join(check(project, lock, NOW)[1]), case
 
 
 def test_an_exception_frees_only_its_own_package(monkeypatch: pytest.MonkeyPatch) -> None:
