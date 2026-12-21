@@ -71,6 +71,8 @@ def check(project: dict[str, Any], lock: dict[str, Any], now: datetime) -> tuple
             checked += 1
             if not str(entry.get("url")).startswith(FILES):
                 found.append(f"{name}: a file from another host")
+            if not re.fullmatch("sha256:[0-9a-f]{64}", str(entry.get("hash"))):
+                found.append(f"{name}: no hash")  # review Fable, Security F3
             try:
                 uploaded = datetime.fromisoformat(entry["upload-time"])
             except KeyError, TypeError, ValueError:
@@ -117,6 +119,7 @@ WEAKENED: dict[str, tuple[str, Callable[..., object]]] = {
     "no upload-time": ("no upload-time", lambda pkg, **_: pkg["wheels"][0].pop("upload-time")),
     "no zone": ("zone", lambda pkg, **_: pkg["wheels"][0].update({"upload-time": "2026-01-01"})),
     "another host": ("host", lambda pkg, **_: pkg["wheels"][0].update({"url": "https://x.test"})),
+    "no hash": ("pydantic: no hash", lambda pkg, **_: pkg["sdist"].pop("hash")),
     "another index": ("source", lambda pkg, **_: pkg.update({"source": {"registry": "x"}})),
     "a git source": ("source", lambda pkg, **_: pkg.update({"source": {"git": "x"}})),
     "no files": ("pydantic: no files", lambda pkg, **_: (pkg.pop("sdist"), pkg.pop("wheels"))),

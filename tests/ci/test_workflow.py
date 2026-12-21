@@ -73,7 +73,7 @@ def test_every_job_has_a_timeout() -> None:
 def test_a_label_does_not_start_a_run() -> None:
     # A labeled run would put a second ci-ok on the same commit (plan P3).
     pull_request = _workflow()["on"]["pull_request"]
-    assert pull_request["types"] == ["opened", "synchronize", "reopened"]
+    assert pull_request == {"types": ["opened", "synchronize", "reopened"]}  # no path filter
     text = WORKFLOW.read_text(encoding="utf-8")
     assert "github.event.label" not in text
     assert "ci:macos" not in text  # the label is gone (plan Z1.1.11, P4)
