@@ -56,6 +56,18 @@ sources:
     title: "Infracost v0.10.49, aws_db_instance: instance_class, storage_type, allocated_storage, multi_az, backup_retention_period"
     ref: "infracost/infracost@v0.10.49:internal/providers/terraform/aws/db_instance.go"
     read: 2026-11-25
+  tf-aws-db-delete:
+    title: "aws_db_instance: skip_final_snapshot; when true, no DB snapshot is created before the DB instance is deleted"
+    ref: "hashicorp/terraform-provider-aws@v6.74.0:website/docs/r/db_instance.html.markdown"
+    read: 2026-12-21
+  tf-aws-kms-delete:
+    title: "aws_kms_key: deletion_window_in_days, 7 to 30 days; after the waiting period AWS KMS deletes the KMS key"
+    ref: "hashicorp/terraform-provider-aws@v6.74.0:website/docs/r/kms_key.html.markdown"
+    read: 2026-12-21
+  tf-aws-s3-delete:
+    title: "aws_s3_bucket: force_destroy; all objects are deleted when the bucket is destroyed, and are not recoverable"
+    ref: "hashicorp/terraform-provider-aws@v6.74.0:website/docs/r/s3_bucket.html.markdown"
+    read: 2026-12-21
   tf-aws-types:
     title: "Provider aws 6.74.0, tofu providers schema -json: every type of the lists of modules exists in its mode, none is deprecated, only aws_db_instance has sensitive attributes"
     ref: "hashicorp/terraform-provider-aws@v6.74.0:website/docs"
@@ -269,7 +281,8 @@ modules:
       - "aws_subnet"
       - "aws_vpc"
     ephemeral: []
-    sources: ["tf-aws-types"]
+    withData: ["aws_db_instance", "aws_kms_key"]
+    sources: ["tf-aws-types", "tf-aws-db-delete", "tf-aws-kms-delete"]
     note: "Predicted from the rows of M1.4; Z1.4.x corrects it in the commit that bumps the lock."
   aws/s3-bucket:
     managed:
@@ -288,7 +301,8 @@ modules:
       - "aws_partition"
       - "aws_region"
     ephemeral: []
-    sources: ["tf-aws-types"]
+    withData: ["aws_s3_bucket"]
+    sources: ["tf-aws-types", "tf-aws-s3-delete"]
     note: "Predicted from the rows of M1.4; Z1.4.x corrects it in the commit that bumps the lock."
   aws/vpc-baseline:
     managed:
@@ -318,6 +332,7 @@ modules:
       - "aws_partition"
       - "aws_region"
     ephemeral: []
+    withData: []
     sources: ["tf-aws-types"]
     note: "Predicted from the rows of M1.4; Z1.4.x corrects it in the commit that bumps the lock."
 # The rules of names (plan Z1.3.6; docs/catalog.md). Every kind of a component comes from

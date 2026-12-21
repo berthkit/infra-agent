@@ -76,11 +76,14 @@ The modes are named as in the JSON of OpenTofu: `managed` (the block `resource` 
 - the prefix of a key is the platform of the file. An entry can be for a module outside the components, e.g. a bootstrap module (`aws/state-backend`);
 - lists are sorted, without duplicates, and the name of a type is lower-case letters and digits joined with a single `_` (no wildcards or dots);
 - every entry has sources with a date, and a `note` or an explicit `null`;
-- no type on a list is forbidden (next section).
+- no type on a list is forbidden (next section);
+- `withData` lists the `managed` types of the module whose delete or replacement destroys data, sorted, possibly empty, never left out; a type with data in one module is with data in every module of the file that lists it.
 
 A broken list is an error of the tool when it loads (exit code 1), not a finding in the client's specification. The message gives the module, mode, type and a fixed reason.
 
 **The lists are a prediction.** The modules `aws/vpc-baseline`, `aws/rds-postgres`, `aws/s3-bucket` and `scaleway/bucket` do not exist yet. The AWS lists (58 entries) come from the schema of the provider aws 6.74.0. The list of `scaleway/bucket` is the smallest set: `scaleway_object_bucket` and `scaleway_object_bucket_server_side_encryption_configuration` (provider scaleway 2.92.1), without the bucket policy, ACL, website and bucket data source. Each list is corrected when its module is added. A test pins the full lists.
+
+**Types with data.** `aws_db_instance` and `aws_kms_key` (`aws/rds-postgres`), `aws_s3_bucket` (`aws/s3-bucket`) and `scaleway_object_bucket` (`scaleway/bucket`), each with the source that says what its deletion destroys. A test holds a fixed list of types that keep data (e.g. `aws_dynamodb_table`, `scaleway_rdb_instance`): such a type in `managed` of any module must be in its `withData`, also for a module added later. The policy `stateful-protection` reads the sum of the lists (`typesWithData`, next sections); the module repository has its own list for `prevent_destroy`, to be kept equal.
 
 **The `ephemeral` lists are empty.** An ephemeral type opens at every plan, and can then run code, create a resource or read a secret (e.g. `aws_lambda_invocation`, `scaleway_cockpit_token`, the ephemeral `aws_ssm_parameter` and `scaleway_secret_version`). A test pins the empty lists until there is a decision on this group.
 
@@ -117,17 +120,18 @@ A new type in a module is a change of the list in the catalogue file and of the 
 
 ## Data for policies
 
-The policy `forbidden-config` (a later version) reads the lists from one document built from the models (`policy_data` in `src/infra/domain/catalog/policy_data.py`), not from the YAML files. Its form (sorted keys, LF, no timestamp):
+The policies `forbidden-config` and `stateful-protection` (a later version) read the lists from one document built from the models (`policy_data` in `src/infra/domain/catalog/policy_data.py`), not from the YAML files. Its form (sorted keys, LF, no timestamp):
 
 ```json
 {"infra_catalog": {"apiVersion": "infra/v0",
                    "modules": {"aws/rds-postgres": {"data": [], "ephemeral": [], "managed": []}},
-                   "stage": {"data": ["terraform_remote_state"], "ephemeral": [], "managed": []}}}
+                   "stage": {"data": ["terraform_remote_state"], "ephemeral": [], "managed": []},
+                   "typesWithData": ["aws_db_instance", "aws_kms_key", "aws_s3_bucket"]}}
 ```
 
-The document has no `sources` and no `note`. The full form for the packaged catalogues is in `tests/golden/catalog-policy-data.json`. A change of the form is a change of the contract with `infra-policies` and goes together with the policy.
+`typesWithData` is the sum of `withData` of every module of every catalogue, sorted, each type once: a resource of a removed component has the address of that component, not of a module, so the policy needs one list. The policy gets `plan.json` only after the strict reader, and takes the lists of actions from its table ([plan-json.md](plan-json.md)). The document has no `sources` and no `note`. The full form for the packaged catalogues is in `tests/golden/catalog-policy-data.json`. A change of the form is a change of the contract with `infra-policies` and goes together with the policy.
 
-The consumer must block, not report "no violations", when the document, the key `infra_catalog`, the entry of a planned module or the key of a mode is missing, or `apiVersion` is unknown. A `deny` rule on `data.infra_catalog` is silent without the document, so the policy checks explicitly that it is there. To run it safely with Conftest:
+The consumer must block, not report "no violations", when the document, the key `infra_catalog`, the entry of a planned module, the key of a mode or the key `typesWithData` is missing, or `apiVersion` is unknown. A `deny` rule on `data.infra_catalog` is silent without the document, so the policy checks explicitly that it is there. To run it safely with Conftest:
 - write the document to one file in a temporary directory, never to `src/infra/catalog/`, and give `--data` exactly this file, never a directory: Conftest merges the keys of all files of a directory without a warning;
 - run without `CONFTEST_*` variables and in a directory without `conftest.toml`: `no-fail = true` gives exit code 0 despite violations;
 - read the result from the JSON output, not only from the exit code.

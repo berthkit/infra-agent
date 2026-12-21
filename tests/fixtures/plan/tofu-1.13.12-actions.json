@@ -1,0 +1,29 @@
+{
+  "format_version": "1.2",
+  "terraform_version": "1.13.12",
+  "variables": {"secret": {"value": "s3cr3t-value"}},
+  "planned_values": {},
+  "resource_changes": [
+    {"address": "data.terraform_remote_state.pending", "mode": "data", "type": "terraform_remote_state", "name": "pending", "provider_name": "terraform.io/builtin/terraform", "change": {"actions": ["read"]}, "action_reason": "read_because_dependency_pending"},
+    {"address": "terraform_data.counted[0]", "mode": "managed", "type": "terraform_data", "name": "counted", "index": 0, "provider_name": "terraform.io/builtin/terraform", "change": {"actions": ["no-op"]}},
+    {"address": "terraform_data.counted[1]", "mode": "managed", "type": "terraform_data", "name": "counted", "index": 1, "provider_name": "terraform.io/builtin/terraform", "change": {"actions": ["delete"]}, "action_reason": "delete_because_count_index"},
+    {"address": "terraform_data.created", "mode": "managed", "type": "terraform_data", "name": "created", "provider_name": "terraform.io/builtin/terraform", "change": {"actions": ["create"], "before": null, "after": {"input": "s3cr3t-value", "triggers_replace": null}, "after_unknown": {"id": true, "output": true}, "before_sensitive": false, "after_sensitive": {"input": true}}},
+    {"address": "terraform_data.each[\"a.b\"]", "mode": "managed", "type": "terraform_data", "name": "each", "index": "a.b", "provider_name": "terraform.io/builtin/terraform", "change": {"actions": ["create"]}},
+    {"address": "terraform_data.forgotten", "mode": "managed", "type": "terraform_data", "name": "forgotten", "provider_name": "terraform.io/builtin/terraform", "change": {"actions": ["forget"]}, "action_reason": "delete_because_no_resource_config"},
+    {"address": "terraform_data.gone", "mode": "managed", "type": "terraform_data", "name": "gone", "provider_name": "terraform.io/builtin/terraform", "change": {"actions": ["delete"]}, "action_reason": "delete_because_no_resource_config"},
+    {"address": "terraform_data.imported", "mode": "managed", "type": "terraform_data", "name": "imported", "provider_name": "terraform.io/builtin/terraform", "change": {"actions": ["no-op"], "importing": {"id": "imported-id"}}},
+    {"address": "terraform_data.kept", "mode": "managed", "type": "terraform_data", "name": "kept", "provider_name": "terraform.io/builtin/terraform", "change": {"actions": ["forget", "create"], "replace_paths": [["triggers_replace"]]}, "action_reason": "replace_because_cannot_update"},
+    {"address": "terraform_data.moved", "previous_address": "terraform_data.old_name", "mode": "managed", "type": "terraform_data", "name": "moved", "provider_name": "terraform.io/builtin/terraform", "change": {"actions": ["no-op"]}},
+    {"address": "terraform_data.only_deposed", "mode": "managed", "type": "terraform_data", "name": "only_deposed", "provider_name": "terraform.io/builtin/terraform", "deposed": "0000000a", "change": {"actions": ["delete"]}},
+    {"address": "terraform_data.replaced", "mode": "managed", "type": "terraform_data", "name": "replaced", "provider_name": "terraform.io/builtin/terraform", "change": {"actions": ["delete", "create"], "replace_paths": [["triggers_replace"]]}, "action_reason": "replace_because_cannot_update"},
+    {"address": "terraform_data.replaced_first_created", "mode": "managed", "type": "terraform_data", "name": "replaced_first_created", "provider_name": "terraform.io/builtin/terraform", "change": {"actions": ["create", "delete"], "replace_paths": [["triggers_replace"]]}, "action_reason": "replace_because_cannot_update"},
+    {"address": "terraform_data.same", "mode": "managed", "type": "terraform_data", "name": "same", "provider_name": "terraform.io/builtin/terraform", "change": {"actions": ["no-op"]}},
+    {"address": "terraform_data.tainted", "mode": "managed", "type": "terraform_data", "name": "tainted", "provider_name": "terraform.io/builtin/terraform", "change": {"actions": ["delete", "create"]}, "action_reason": "replace_because_tainted"},
+    {"address": "terraform_data.updated", "mode": "managed", "type": "terraform_data", "name": "updated", "provider_name": "terraform.io/builtin/terraform", "change": {"actions": ["update"]}},
+    {"address": "terraform_data.with_deposed", "mode": "managed", "type": "terraform_data", "name": "with_deposed", "provider_name": "terraform.io/builtin/terraform", "change": {"actions": ["no-op"]}},
+    {"address": "terraform_data.with_deposed", "mode": "managed", "type": "terraform_data", "name": "with_deposed", "provider_name": "terraform.io/builtin/terraform", "deposed": "00000001", "change": {"actions": ["delete"]}},
+    {"address": "module.old.terraform_data.this", "module_address": "module.old", "mode": "managed", "type": "terraform_data", "name": "this", "provider_name": "terraform.io/builtin/terraform", "change": {"actions": ["delete"]}, "action_reason": "delete_because_no_resource_config"},
+    {"address": "module.old.module.inner.terraform_data.this", "module_address": "module.old.module.inner", "mode": "managed", "type": "terraform_data", "name": "this", "provider_name": "terraform.io/builtin/terraform", "change": {"actions": ["delete"]}, "action_reason": "delete_because_no_resource_config"}
+  ],
+  "errored": false
+}
