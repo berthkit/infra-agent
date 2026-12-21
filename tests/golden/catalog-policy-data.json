@@ -96,6 +96,12 @@
       ],
       "ephemeral": [],
       "managed": []
-    }
+    },
+    "typesWithData": [
+      "aws_db_instance",
+      "aws_kms_key",
+      "aws_s3_bucket",
+      "scaleway_object_bucket"
+    ]
   }
 }

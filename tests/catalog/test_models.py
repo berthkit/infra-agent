@@ -273,9 +273,22 @@ def _entry(**lists: list[str]) -> dict[str, Any]:
         "managed": lists.get("managed", []),
         "data": lists.get("data", []),
         "ephemeral": lists.get("ephemeral", []),
+        "withData": lists.get("withData", []),
         "sources": ["tf-aws-types"],
         "note": None,
     }
+
+
+def _bucket_in_postgres(*, with_data: bool) -> Edit:
+    """aws_s3_bucket also in the module of postgres, with data there or not (plan Z1.8.1, D6)."""
+
+    def edit(value: Any) -> None:
+        node = value["modules"]["aws/rds-postgres"]
+        node["managed"] = sorted([*node["managed"], "aws_s3_bucket"])
+        if with_data:
+            node["withData"] = sorted([*node["withData"], "aws_s3_bucket"])
+
+    return edit
 
 
 def _reversed(mode: str) -> Edit:
@@ -300,7 +313,9 @@ LIST_REJECTED: dict[str, Edit] = {
     "another module without its list": _drop((*MODULES, "aws/vpc-baseline")),
     "an entry without any type": _set(BUCKET_LIST, _entry()),
     "a list of another platform": _set((*MODULES, "scaleway/object-bucket"), _entry(managed=["x"])),
-    "a key that is not a module": _set((*MODULES, "s3-bucket"), _entry(managed=["aws_s3_bucket"])),
+    "a key that is not a module": _set(
+        (*MODULES, "s3-bucket"), _entry(managed=["aws_s3_bucket"], withData=["aws_s3_bucket"])
+    ),
     "an unsorted list": _reversed("managed"),
     "an unsorted data list": _reversed("data"),
     "a repeated type": _set(
@@ -321,9 +336,16 @@ LIST_REJECTED: dict[str, Edit] = {
     "a list with an unknown source": _set((*BUCKET_LIST, "sources"), ["tf-aws-ghost"]),
     "the source of the lists unused": _lists_from_another_source,
     "a note that is not ASCII": _set((*BUCKET_LIST, "note"), "Lista przewidziana, poprawią ją."),
+    # Plan Z1.8.1, D6, C14: withData is a subset of managed, the same in every module.
+    "withData outside managed": _set((*BUCKET_LIST, "withData"), ["aws_db_instance"]),
+    "withData of a data source": _set((*BUCKET_LIST, "withData"), ["aws_caller_identity"]),
+    "withData as text": _set((*BUCKET_LIST, "withData"), "aws_s3_bucket"),
+    "withData repeated": _set((*BUCKET_LIST, "withData"), ["aws_s3_bucket", "aws_s3_bucket"]),
+    "withData as null": _set((*BUCKET_LIST, "withData"), None),
+    "a type with data in one module only": _bucket_in_postgres(with_data=False),
     **{
         f"an entry without {key}": _drop((*BUCKET_LIST, key))
-        for key in ("managed", "data", "ephemeral", "sources", "note")
+        for key in ("managed", "data", "ephemeral", "withData", "sources", "note")
     },
 }
 
@@ -339,7 +361,8 @@ def test_the_model_rejects_a_list(name: str) -> None:
 LIST_ACCEPTED: dict[str, Edit] = {
     # D1: a module outside the components, such as one of bootstrap (O3).
     "a module outside the components": _set(
-        (*MODULES, "aws/state-backend"), _entry(managed=["aws_s3_bucket"])
+        (*MODULES, "aws/state-backend"),
+        _entry(managed=["aws_s3_bucket"], withData=["aws_s3_bucket"]),
     ),
     # Condition 4: one empty mode is allowed, as long as the entry allows a type.
     "an empty mode": _set((*BUCKET_LIST, "data"), []),
@@ -349,7 +372,18 @@ LIST_ACCEPTED: dict[str, Edit] = {
     # ADR-002: an ephemeral type is a list entry like any other.
     "an ephemeral type": _set((*BUCKET_LIST, "ephemeral"), ["aws_secretsmanager_secret_version"]),
     "a type planned again keeps its list": _planned_bucket,
+    # Plan Z1.8.1, D6: a type with data in two modules, with data in both.
+    "a type with data in two modules": _bucket_in_postgres(with_data=True),
+    "a module without types with data": _set((*BUCKET_LIST, "withData"), []),
 }
+
+
+def test_a_type_with_data_in_one_module_only_is_named() -> None:
+    value = data()
+    _bucket_in_postgres(with_data=False)(value)
+    with pytest.raises(ValidationError, match="withData of every module") as caught:
+        catalog(value)
+    assert "aws/rds-postgres aws_s3_bucket" in str(caught.value)
 
 
 @pytest.mark.parametrize("name", sorted(LIST_ACCEPTED))
@@ -362,6 +396,8 @@ def test_the_model_accepts_a_list(name: str) -> None:
 def test_the_message_names_the_module_without_a_list() -> None:
     value = data()
     del value["modules"]["aws/rds-postgres"]
+    for source in ("tf-aws-db-delete", "tf-aws-kms-delete"):
+        del value["sources"][source]
     with pytest.raises(
         ValidationError, match=r"without a list of allowed types in modules: aws/rds-postgres"
     ):
@@ -378,6 +414,7 @@ def test_the_eu_bucket_asks_for_its_list() -> None:
     value = data("scaleway")
     del value["modules"]["scaleway/bucket"]
     del value["sources"]["tf-scw-types"]
+    del value["sources"]["tf-scw-bucket-destroy"]
     with pytest.raises(ValidationError, match="in modules: scaleway/bucket"):
         catalog(value)
 
@@ -387,7 +424,7 @@ def test_the_eu_provider_with_only_planned_types() -> None:
     value = data("scaleway")
     value["components"]["bucket"]["supported"] = {"status": "planned", "milestone": "MD.3"}
     value["modules"] = {}
-    for source in ("tf-scw-types", "scw-lifecycle"):
+    for source in ("tf-scw-types", "scw-lifecycle", "tf-scw-bucket-destroy"):
         del value["sources"][source]
     assert dict(catalog(value).modules) == {}
 

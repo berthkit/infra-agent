@@ -19,6 +19,10 @@ sources:
     title: "Provider scaleway 2.92.1, scaleway_object_bucket: versioning can never return to an unversioned state; expiration days and noncurrent_days at least 1; tags a map"
     ref: "scaleway/terraform-provider-scaleway@v2.92.1:internal/services/object/bucket.go"
     read: 2026-12-03
+  tf-scw-bucket-destroy:
+    title: "Provider scaleway 2.92.1, scaleway_object_bucket: force_destroy deletes all objects when the bucket is destroyed; irreversible, the objects cannot be recovered"
+    ref: "scaleway/terraform-provider-scaleway@v2.92.1:docs/resources/object_bucket.md"
+    read: 2026-12-21
   tf-scw-types:
     title: "Provider scaleway 2.92.1, docs/resources: scaleway_object_bucket and scaleway_object_bucket_server_side_encryption_configuration exist as resources"
     ref: "scaleway/terraform-provider-scaleway@v2.92.1:docs/resources"
@@ -98,7 +102,8 @@ modules:
       - "scaleway_object_bucket_server_side_encryption_configuration"
     data: []
     ephemeral: []
-    sources: ["tf-scw-types"]
+    withData: ["scaleway_object_bucket"]
+    sources: ["tf-scw-types", "tf-scw-bucket-destroy"]
     note: "Predicted from ADR-029 and the provider 2.92.1; Z1.4.8 corrects it in the commit that bumps the lock."
 # The rules of names (plan Z1.3.4c, D1-D3; docs/catalog.md): the bucket only, the one type
 # with a module. Its name is unique on the whole platform, so it ends with the suffix of the
