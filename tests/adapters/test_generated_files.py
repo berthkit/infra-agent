@@ -14,9 +14,9 @@ from typing import Any
 import pytest
 
 from fs_links import junction, symlink, tree
-from infra.adapters.fs import generated_files
+from infra.adapters.fs import generated_files, repo_files
 from infra.adapters.fs.discovery import LocalRepoContext
-from infra.adapters.fs.paths import RepoRoot
+from infra.adapters.fs.paths import RepoRoot, inside, path_failure
 from infra.domain.render import GENERATED_FILES
 from infra.domain.results import Failed
 
@@ -52,7 +52,8 @@ def failure(repo: Path, *args: Any) -> list[str]:
         write(repo, *args)
     for found in caught.value.findings:
         assert not re.search(TEMP, found.message) and str(repo.parent) not in found.message
-        assert found.location is None or not found.location.render().startswith(str(repo))
+        shown = "" if found.location is None else found.location.render()
+        assert not re.search(TEMP, shown) and not shown.startswith(str(repo))
     return [found.code for found in caught.value.findings]
 
 
@@ -76,6 +77,10 @@ def temps(repo: Path) -> list[str]:
 
 def fixed_temps(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(generated_files, "temp_name", lambda name: f".{name}.infra-tmp-{FIXED}")
+
+
+def refuse(*args: Any) -> None:
+    raise OSError(errno.EACCES, "refused")
 
 
 def link(kind: str, at: Path, to: Path) -> None:
@@ -196,22 +201,24 @@ def test_a_link_on_the_way_writes_nothing_outside(repo: Path, where: str, kind: 
     assert unchanged(repo) == [PATH]
 
 
+@pytest.mark.parametrize(("call", "left"), [("fsync", 0), ("fstat", 1)])
 def test_a_failed_temporary_file_changes_no_target(
-    repo: Path, monkeypatch: pytest.MonkeyPatch
+    repo: Path, monkeypatch: pytest.MonkeyPatch, call: str, left: int
 ) -> None:
     old(repo)
-    real, calls = os.fsync, []
+    real, calls = getattr(os, call), []
 
-    def fsync(fd: int) -> None:
+    def failing(fd: int) -> Any:
         calls.append(fd)
         if len(calls) == 3:
             raise OSError(errno.ENOSPC, "no space")
-        real(fd)
+        return real(fd)
 
-    monkeypatch.setattr(os, "fsync", fsync)
+    monkeypatch.setattr(os, call, failing)
     before = tree(repo.parent)
-    assert failure(repo, FILES, OLD[LOCK]) == [WRITE]
-    assert tree(repo.parent) == before and temps(repo) == []
+    assert failure(repo, FILES, OLD[LOCK]) == [WRITE] * (1 + left)
+    assert len(temps(repo)) == left  # of unknown identity: reported, never removed
+    assert {k: v for k, v in tree(repo.parent).items() if "infra-tmp" not in k} == before
 
 
 def test_a_failure_of_a_first_write_removes_its_generated(
@@ -226,6 +233,27 @@ def test_a_failure_of_a_first_write_removes_its_generated(
     assert tree(repo.parent) == before  # W4: no generated/ left
 
 
+@pytest.mark.parametrize("removable", [True, False])
+def test_a_failure_right_after_making_generated_removes_it(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, removable: bool
+) -> None:
+    # W4 (impl-rv r1, DevOps 1): make_dir fails after its mkdir, as when an entry changed.
+    calls = []
+
+    def changed(root: RepoRoot, rel: PurePosixPath) -> Path:
+        calls.append(rel)
+        if len(calls) == 2:
+            raise path_failure("Changed.", rel)
+        return inside(root, rel)
+
+    monkeypatch.setattr(repo_files, "inside", changed)
+    if removable:
+        assert unchanged(repo) == [PATH]
+    else:
+        monkeypatch.setattr(Path, "rmdir", refuse)
+        assert failure(repo) == [PATH, WRITE] and generated(repo).is_dir()
+
+
 def test_a_link_at_a_temporary_name_gets_no_content(
     repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -233,6 +261,8 @@ def test_a_link_at_a_temporary_name_gets_no_content(
     outside = repo.parent / "victim" / "x"
     temp = generated(repo) / f".{LOCK}.infra-tmp-{FIXED}"
     symlink(temp, outside)
+    names = {generated_files.temp_name(LOCK) for _ in range(2)}  # 64 random bits (S4)
+    assert len(names) == 2 and all(re.fullmatch(rf"\.{re.escape(LOCK)}{TEMP}", n) for n in names)
     fixed_temps(monkeypatch)
     codes = failure(repo)
     # Linux: the exclusive create refuses the link. Windows follows a dangling link, so at
@@ -356,9 +386,6 @@ def test_a_file_put_at_the_target_right_after_its_replacement_is_reported(
 def test_a_directory_that_cannot_be_removed_is_reported(
     repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def refuse(*args: Any) -> None:
-        raise OSError(errno.EACCES, "refused")
-
     monkeypatch.setattr(os, "fsync", refuse)
     monkeypatch.setattr(Path, "rmdir", refuse)
     assert failure(repo) == [WRITE, WRITE]  # the write, then generated/ left behind
@@ -373,8 +400,24 @@ def test_a_temporary_file_that_cannot_be_removed_is_reported(
     (generated(repo) / LOCK).unlink()
     symlink(generated(repo) / LOCK, repo.parent / "victim" / "x")
 
-    def refuse(*args: Any) -> None:
-        raise OSError(errno.EACCES, "refused")
-
     monkeypatch.setattr(Path, "unlink", refuse)
     assert failure(repo, FILES, OLD[LOCK]) == [PATH, *[WRITE] * len(FILES)]
+
+
+@pytest.mark.parametrize("moved", [True, False], ids=["moved", "removed"])
+def test_temporary_files_out_of_sight_at_the_clean_up_are_reported(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, moved: bool
+) -> None:
+    # impl-rv r1, Security 1: generated/ moved away hides the temporary files of the call.
+    old(repo)
+
+    def lost(*args: Any) -> None:
+        if moved:
+            generated(repo).rename(repo.parent / "victim" / "moved")
+        for name in [] if moved else temps(repo):
+            (generated(repo) / name).unlink()
+        raise path_failure("Gone.", None)
+
+    monkeypatch.setattr(generated_files, "read_bytes", lost)
+    left = [WRITE] * len(FILES) if moved else []
+    assert failure(repo, FILES, OLD[LOCK]) == [PATH, *left]

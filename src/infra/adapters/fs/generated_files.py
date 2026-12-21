@@ -6,21 +6,25 @@ is exactly ``projects/<p>/envs/<e>/stages/<s>/generated``, each level spelled as
 (2) ``generated`` is made when it is missing, below the existing directory of the stage, and
 no level is a link or a junction; (3) every file goes to its own temporary file
 ``.<name>.infra-tmp-<hex>`` in ``generated/`` (an exclusive create, 64 random bits, the
-handle checked, ``fsync``), all of them before the first replacement; (4) ``names.lock.yaml``
-is read again and must still be the lock the render read; (5) every target is missing or a
-regular file, and on Windows not read-only; (6) ``os.replace`` puts the lock first, then the
+handle checked, ``fsync``), all of them before the first replacement; (4) every target is
+missing or a regular file, and on Windows not read-only; (5) ``names.lock.yaml`` is read
+again and must still be the lock the render read; (6) ``os.replace`` puts the lock first, then the
 other files by name, each target checked right before and its identity and path right after;
 (7) only the temporary files of this call are removed, and the ``generated`` it made when
 nothing was replaced, never recursively.
 
 Without ``RENDER-WRITE-001`` among the findings the repository is as it was before the call;
-with it at most the files of this ``generated/`` changed. The replacement goes by path on
-every system, so a window stays between the last check and ``os.replace``: a process that may
-write in the directory of the stage and swaps ``generated`` for a link or a junction in that
-window can move one file of the closed set of names outside the repository before the check
-after the replacement reports it (``INPUT-PATH-001`` with ``RENDER-WRITE-001``). A finding
-names the kind of an error and a path of the closed set, never ``str(exc)`` or a temporary
-name.
+with it at most the files of this ``generated/`` changed. Two bounds, on every system, for
+a process that may write in the directory of the stage. The replacement goes by path, so a
+window stays between the last check and ``os.replace``: swapping ``generated`` for a link or a
+junction in that window can move one file of the closed set of names outside the repository
+before the check after the replacement reports it (``INPUT-PATH-001`` with
+``RENDER-WRITE-001``). The clean-up checks only that the directory above a missing temporary
+file is a real directory, not that it is the same ``generated``: moving ``generated`` away,
+putting a junction and then an empty directory in its place and restoring it during the run
+can leave temporary files with ``INPUT-PATH-001`` alone (an identity check: Z1.5.9e). A
+finding names the kind of an error and a path of the closed set, never ``str(exc)`` or a
+temporary name.
 """
 
 import os
@@ -34,7 +38,7 @@ from typing import Final
 from infra.adapters.fs.environment import levels
 from infra.adapters.fs.files import read_bytes
 from infra.adapters.fs.paths import RepoRoot, check_opened, inside, is_link, path_failure
-from infra.adapters.fs.repo_files import TEMP_SUFFIX, Made, identity, make_dir
+from infra.adapters.fs.repo_files import TEMP_SUFFIX, UNKNOWN, Made, identity, make_dir
 from infra.domain.render.generated import GENERATED_FILES, LOCK_FILE
 from infra.domain.repo_paths import parts_problem, segment_problem
 from infra.domain.results import Failed, Finding, Location
@@ -143,7 +147,7 @@ class _Write:
             raise path_failure(
                 "The directory of the stage is missing; nothing was written.",
                 self.directory.parent,
-                " Run infra render again.",
+                " Restore the stage, then render it again.",
             )
         if not found:
             try:
@@ -158,6 +162,10 @@ class _Write:
             make_dir(self.root, self.directory, made)
         except OSError as exc:
             raise self.os_failure(self.directory, "made", exc) from None
+        except Failed as exc:  # after mkdir: remove it, or report what may be left
+            if made and not _removed(made[0]):
+                raise Failed(*exc.findings, self.failure(self.directory, _DIR_LEFT)) from None
+            raise
         return made[0]
 
     def prepare(self, name: str, data: bytes) -> None:
@@ -172,25 +180,25 @@ class _Write:
         except OSError as exc:
             self.temps.remove(own)
             raise self.os_failure(rel, "written", exc) from None
-        with handle:
-            own.identity = identity(os.fstat(handle.fileno()))
-            try:
-                check_opened(self.root, temp_rel, path, handle.fileno(), single_link=True)
-            except Failed:  # the finding of check_opened names the temporary file
-                raise path_failure(
-                    "The temporary file of this file changed while it was being opened;"
-                    " nothing was written to it.",
-                    rel,
-                ) from None
-            try:
+        try:  # an OSError of fstat or of closing the handle too (impl-rv r1, Security 2)
+            with handle:
+                own.identity = identity(os.fstat(handle.fileno()))
+                try:
+                    check_opened(self.root, temp_rel, path, handle.fileno(), single_link=True)
+                except Failed:  # the finding of check_opened names the temporary file
+                    raise path_failure(
+                        "The temporary file of this file changed while it was being opened;"
+                        " nothing was written to it.",
+                        rel,
+                    ) from None
                 handle.write(data)
                 handle.flush()
                 os.fsync(handle.fileno())
-            except OSError as exc:
-                raise self.os_failure(rel, "written", exc) from None
+        except OSError as exc:
+            raise self.os_failure(rel, "written", exc) from None
 
     def same_lock(self, lock_before: bytes | None) -> None:
-        """Phase 4 (D4): the lock on disk is still the one the render read."""
+        """Phase 5 (D4): the lock on disk is still the one the render read."""
         rel = self.directory / LOCK_FILE
 
         def unreadable(_rel: PurePosixPath, message: str) -> Failed:
@@ -200,7 +208,7 @@ class _Write:
             raise Failed(self.failure(rel, _LOCK_CHANGED))
 
     def target(self, rel: PurePosixPath) -> Path:
-        """Phase 5: the target is missing or a regular file, and not read-only (Windows)."""
+        """Phase 4: the target is missing or a regular file, and not read-only (Windows)."""
         path = inside(self.root, rel)
         try:
             info = path.lstat()
@@ -253,13 +261,20 @@ class _Write:
 
 def _removed(own: Made) -> bool:
     """Whether ``own`` (a file, or a directory without ``data``) is gone: removed now, missing
-    or not this call's entry any more; a directory only by ``rmdir``."""
+    or not this call's entry any more; a directory only by ``rmdir``. Missing counts only
+    below a real directory, whichever it is (impl-rv r1, 1; r2, 9: the bound above)."""
     try:
         info = own.path.lstat()
     except FileNotFoundError:
-        return True
+        try:
+            above = own.path.parent.lstat()
+        except OSError:
+            return False
+        return stat.S_ISDIR(above.st_mode) and not is_link(above)
     except OSError:
         return False
+    if own.identity == UNKNOWN:
+        return False  # made by this call, but its identity is unknown: never removed
     if is_link(info) or identity(info) != own.identity:
         return True  # not this call's entry: never touched
     try:
@@ -282,9 +297,9 @@ def replace_generated(
     try:
         for name in names:
             write.prepare(name, files[name])
-        write.same_lock(lock_before)
         for own in write.temps:
             write.target(own.rel)
+        write.same_lock(lock_before)  # right before the replacements (impl-rv r1, Security 7)
         write.replace_all()
     except Failed as exc:
         raise Failed(*exc.findings, *write.clean(made)) from None
