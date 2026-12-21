@@ -152,26 +152,30 @@ class StageFacts(BaseModel):
     """What a command knows when it asks ``decide``: explicit facts, no defaults.
 
     ``None`` means "this command does not count it"; a row that needs such a fact raises
-    ValueError, and ``None`` never satisfies a condition. Callers take the facts from the
-    decision log after the check of its chain and from the state, never from ``stage.yaml``
-    (untrusted, ADR-013 "source of truth"). An entry of the queue ``.infra/pending-log/`` is
-    a source of the status only for the stage ``bootstrap`` before its bucket, and never of
-    ``has_state`` or of the proof of execution for the stages that depend on it
-    (ADR-013:52-55).
+    ValueError, and ``None`` never satisfies a condition. ``decide`` validates the facts
+    again, so ``model_copy(update=...)`` with a wrong value is a ValueError (review D1).
+    Callers take the facts from the decision log after the check of its chain and from the
+    state, never from ``stage.yaml`` (untrusted, ADR-013 "source of truth"). An entry of the
+    queue ``.infra/pending-log/`` is a source of the status only for the stage ``bootstrap``
+    before its bucket, and never of ``has_state`` or of the proof of execution for the
+    stages that depend on it (ADR-013:52-55).
 
     - ``recorded_spec_hash``: the ``spec_hash`` of the last status entry of the stage;
       ``None`` only in ``planned`` and in ``held`` after a hold from ``planned`` (D3, D6).
     - ``before_hold``: the ``from`` of the entry ``-> held``; only in ``held``.
     - ``plan_empty`` and ``verification_ok``: every row to ``verified`` needs both, so a
       plan that is not empty is never a passed verification (ADR-013 "Drift", review S1).
+    - ``has_state``: the stage has a ``state record`` entry or a result of ``verify`` in the
+      log (ADR-013:24, :38), never only a state object that exists now (review S3).
     - ``state_serial``, ``manifest_serial``, ``lineage_matches``, ``first_state_of_package``:
       the raw inputs of ``execution_proved`` (D7). ``manifest_serial`` is the ``serial`` of
       the ``package`` entry of the package in the log, or compared with it; never only the
       number in the manifest file of the working copy, which a lower number (7 to 3) would
       turn into a proof without an apply (review R2-W1). ``lineage_matches`` is computed by
-      the caller after the state guard; ``first_state_of_package`` means that a
-      ``state record`` entry took the first state of this package, after its ``guard`` entry
-      with its ``plan_hash``.
+      the caller after the state guard, and nobody asks ``decide`` after its refusal: with
+      an empty plan ``False`` does not stop ``-> verified`` (review S4).
+      ``first_state_of_package`` means that a ``state record`` entry took the first state of
+      this package, after its ``guard`` entry with its ``plan_hash``.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
@@ -224,8 +228,11 @@ def execution_proved(
     by a ``state record`` entry. Otherwise the state must have the same ``lineage`` and a
     higher ``serial``, and the flag does not count. A higher serial proves a change of the
     state, not that this package made it; ``infra guard`` binds the apply to the package
-    (ADR-044).
+    (ADR-044). A ``bool`` or a negative ``serial`` is a ValueError (review S2).
     """
+    for serial in (state_serial, manifest_serial):
+        if serial is not None and (type(serial) is not int or serial < 0):
+            raise ValueError("a serial is a whole number of at least 0")
     if state_serial is None:
         return False
     if manifest_serial is None:
@@ -234,9 +241,9 @@ def execution_proved(
 
 
 def _need(value: bool | None, name: str) -> bool:
-    if value is None:
-        raise ValueError(f"the fact {name} is needed by this transition")
-    return value
+    if not isinstance(value, bool):
+        raise ValueError(f"the fact {name} is needed by this transition, true or false")
+    return value is True
 
 
 def _proved(f: StageFacts) -> bool:
@@ -410,9 +417,13 @@ def decide(status: Status, command: Command, facts: StageFacts) -> Outcome:
     ``package-ready`` settles the package first (proof -> ``applied``, ADR-013:33);
     (2) the row of a changed ``spec_hash`` records ``-> expanded`` (in ``planned`` always,
     D3; in ``expanded`` without an entry, D5); (3) the first own row of the status reached
-    whose condition holds. Never more than two entries. Facts that do not fit the status,
-    or a fact a row needs and the caller left unknown, are a ValueError, never a move.
+    whose condition holds. Never more than two entries. An unknown status or command, facts
+    that do not fit the status, or a fact a row needs and the caller left unknown, are a
+    ValueError, never a move.
     """
+    if status not in STATUSES or command not in COMMANDS:
+        raise ValueError("unknown status or command")
+    facts = StageFacts.model_validate(dict(facts))
     if status == "retired":
         return Refused("retired")
     _check(status, facts)
@@ -488,6 +499,9 @@ def history_problem(pairs: Sequence[tuple[Status, Status]]) -> str | None:
     The problem is ``"pair <n>: <rule>"`` with ``n`` counted from 1 and the rule from
     ``HISTORY_RULES``; never a value of the log, which is untrusted.
 
+    Each pair is a tuple or a list (as read from JSON) of two values; anything else is a
+    ValueError of the caller (reviews D6, S5).
+
     ``None`` means the pairs agree with the table, not where they came from: it proves no
     status. The caller gives the pairs of one stage after the check of the log's chain, and
     applies the rule of the queue ``.infra/pending-log/`` itself.
@@ -501,9 +515,9 @@ def history_problem(pairs: Sequence[tuple[Status, Status]]) -> str | None:
     return None
 
 
-def _history_rule(
-    previous: tuple[Status, Status] | None, pair: tuple[Status, Status]
-) -> HistoryRule | None:
+def _history_rule(previous: tuple[Status, Status] | None, pair: object) -> HistoryRule | None:
+    if not isinstance(pair, tuple | list) or len(pair) != 2:
+        raise ValueError("each item of a history is a pair (from, to)")
     source, target = pair
     if source not in STATUSES or target not in STATUSES:
         return "unknown-status"
@@ -514,7 +528,7 @@ def _history_rule(
         return "after-retired"
     elif source != previous[1]:
         return "chain"
-    if pair not in TRANSITION_PAIRS:
+    if (source, target) not in TRANSITION_PAIRS:
         return "not-a-transition"
     # A held source has a previous pair: the first one starts in planned.
     if previous is not None and source == "held" and target not in ("expanded", previous[0]):

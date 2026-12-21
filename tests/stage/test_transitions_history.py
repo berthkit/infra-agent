@@ -76,6 +76,12 @@ def test_a_history_that_agrees_with_the_table(pairs: Pairs) -> None:
         ([("planned", "held"), ("held", "applied")], reason(2, "resume-target")),
         # The status before the hold is that of the last hold, not of an earlier one.
         ([*TWO_HOLDS, ("held", "spec-approved")], reason(7, "resume-target")),
+        # review D4: a resume without a hold, and to planned after a hold from expanded.
+        ([("planned", "expanded"), ("held", "expanded")], reason(2, "chain")),
+        (
+            [("planned", "expanded"), ("expanded", "held"), ("held", "planned")],
+            reason(3, "resume-target"),
+        ),
         ([("planned", "retired"), ("retired", "expanded")], reason(2, "after-retired")),
         (
             [*APPROVED, ("spec-approved", "retired"), ("planned", "expanded")],
@@ -102,6 +108,20 @@ def test_a_value_outside_the_statuses_is_never_repeated(pairs: list[tuple[Any, A
     problem = history_problem(pairs)
     assert problem == reason(len(pairs), "unknown-status")
     assert REASON.match(problem)
+
+
+def test_a_pair_may_be_a_list_and_anything_else_is_an_error() -> None:
+    # reviews D6, S5: a pair read from JSON is a list; one ValueError for the rest.
+    assert history_problem([["planned", "expanded"], ["expanded", "held"]]) is None  # type: ignore[list-item]
+    for item in (
+        None,
+        ("planned",),
+        ("planned", "expanded", "held"),
+        "pe",
+        {"planned": 1, "expanded": 2},
+    ):
+        with pytest.raises(ValueError, match="pair"):
+            history_problem([item])  # type: ignore[list-item]
 
 
 def test_the_rules_are_a_closed_list() -> None:

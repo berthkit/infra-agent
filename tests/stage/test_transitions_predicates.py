@@ -14,6 +14,7 @@ from infra.domain.stage import (
     StageFacts,
     condition_holds,
     current_status,
+    decide,
     execution_proved,
     stage_kind,
 )
@@ -127,6 +128,33 @@ def test_unknown_lineage_with_a_known_manifest_serial_never_proves() -> None:
 def test_facts_reject_a_wrong_value(field: str, value: object) -> None:
     with pytest.raises(ValidationError):
         StageFacts.model_validate(UNKNOWN | {field: value})
+
+
+@pytest.mark.parametrize(
+    ("status", "command", "update"),
+    [
+        ("expanded", "spec-approve", {"approval_confirmed": "no"}),
+        ("expanded", "retire", {"has_state": "", "approval_confirmed": "false"}),
+        ("package-ready", "verify", {"state_serial": True, "manifest_serial": False}),
+        ("package-ready", "verify", {"state_serial": 8, "manifest_serial": -1}),
+        ("held", "stage-resume", {"before_hold": "held"}),
+    ],
+)
+def test_facts_changed_without_validation_are_checked_again(
+    status: str, command: str, update: dict[str, object]
+) -> None:
+    # reviews D1, S2: model_copy(update=...) does not validate, decide does it again.
+    known = facts(plan_empty=True, has_state=True, verification_ok=True, retirement_spec=False)
+    with pytest.raises(ValueError):
+        decide(status, command, known.model_copy(update=update))  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="has_state"):
+        condition_holds("never-had-state", facts().model_copy(update={"has_state": ""}))
+
+
+@pytest.mark.parametrize("serials", [(True, False), (0, -1), (-1, None), ("8", 7)])
+def test_the_proof_takes_only_serials(serials: tuple[object, object]) -> None:
+    with pytest.raises(ValueError, match="serial"):
+        execution_proved(*serials, True, False)  # type: ignore[arg-type]
 
 
 def test_facts_have_no_defaults_and_no_extra_fields() -> None:

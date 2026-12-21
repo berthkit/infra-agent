@@ -59,6 +59,13 @@ def test_every_status_but_retired_has_a_way_to_verified_in_the_table(start: Stat
     assert "verified" in seen
 
 
+@pytest.mark.parametrize(("status", "command"), [("bogus", "plan"), ("applied", "guards")])
+def test_an_unknown_status_or_command_is_an_error(status: Any, command: Any) -> None:
+    # review D2: never Stayed or Refused for a status or a command outside the lists.
+    with pytest.raises(ValueError, match="unknown"):
+        decide(status, command, facts())
+
+
 def test_retired_has_no_way_out() -> None:
     assert successors("retired") == set()
     for command in COMMANDS:
@@ -179,6 +186,20 @@ OUTCOMES: list[tuple[Status, Command, dict[str, Any], object]] = [
     ),
     ("spec-approved", "verify", PROVEN | {"retirement_spec": True}, Stayed("use-retire")),
     ("package-ready", "verify", PROVEN | {"retirement_spec": True}, Stayed("use-retire")),
+    # every condition false where no stay is named (review D3)
+    ("spec-approved", "verify", PROVEN | {"plan_empty": False}, Refused("condition")),
+    (
+        "applied",
+        "verify",
+        PROVEN | {"plan_empty": False, "verification_ok": False},
+        Refused("condition"),
+    ),
+    (
+        "applied",
+        "verify",
+        PROVEN | {"retirement_spec": True, "retirement_checks_ok": False},
+        Refused("condition"),
+    ),
 ]
 
 

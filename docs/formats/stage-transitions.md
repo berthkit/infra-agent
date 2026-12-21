@@ -143,7 +143,7 @@ A repeated `verify` that shows a difference moves `verified -> applied`; a repai
 
 ## Where the facts come from
 
-Callers take the facts from the decision log after the check of its chain and from the state, never from `stage.yaml`, which is untrusted. An entry of the queue `.infra/pending-log/` is a source of the status only for the stage `bootstrap` before its bucket, and never of "the stage has a state" or of a proof of execution for the stages that depend on it.
+Callers take the facts from the decision log after the check of its chain and from the state, never from `stage.yaml`, which is untrusted. An entry of the queue `.infra/pending-log/` is a source of the status only for the stage `bootstrap` before its bucket, and never of "the stage has a state" or of a proof of execution for the stages that depend on it. "The stage has a state" means a `state record` entry or a result of `verify` in its log, never only a state object that exists now. A state of another `lineage` is the state guard's to refuse before `decide`: with an empty plan the table does not look at the `lineage`. `decide` validates the facts again and raises `ValueError` for an unknown status or command.
 
 ## Retirement
 
@@ -153,4 +153,4 @@ A retirement spec goes to `retired` by `retire` (empty plan) or by `verify` afte
 
 `history_problem(pairs)` checks the pairs (`from`, `to`) of one stage's status entries, in the order of `seq`. Rules of a history: `unknown-status`, `after-retired`, `first-from`, `chain`, `not-a-transition`, `resume-target`.
 
-The first `from` is `planned`, each `from` is the previous `to`, each pair is one of the table without `expanded -> expanded`, a resume goes back to the status before its hold or to `expanded`, and nothing follows `retired`. The result is `pair <n>: <rule>` for the first problem, never a value of the log. A history without a problem agrees with the table, not where it came from: it proves no status. The caller gives the pairs of one stage after the check of the log's chain and applies the rule of the queue itself.
+The first `from` is `planned`, each `from` is the previous `to`, each pair is one of the table without `expanded -> expanded`, a resume goes back to the status before its hold or to `expanded`, and nothing follows `retired`. The result is `pair <n>: <rule>` for the first problem, never a value of the log. A history without a problem agrees with the table, not where it came from: it proves no status. The caller gives the pairs of one stage after the check of the log's chain and applies the rule of the queue itself. A pair is a tuple or a list of two values; anything else is a `ValueError`.
