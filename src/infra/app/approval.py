@@ -10,6 +10,12 @@ document, asks for the prefix of its hash and writes an ``approval`` entry. The 
 exists only after the confirmed write (``Granted``); a failed write is no approval. It
 holds for this call only: the document carries the call's ``op_id``, and the function never
 reads earlier approvals from the log (D3).
+
+``grant_approval`` is the way of an approval without ``op_id`` that another call uses (plan
+Z1.8.3b, D5): one change of a plan (``resource-action``), later the approvals of a project
+(ADR-029). The caller gives the chain of the entry; whether the document fits it is the
+check of ``ApprovalDraft``, made before the question. Both share one core: show, confirm,
+write.
 """
 
 from dataclasses import dataclass
@@ -22,6 +28,7 @@ from infra.domain.approval.confirm import METHOD, PROMPT, matches, proof_hash, s
 from infra.domain.approval.document import ApprovalDocument, document_hash
 from infra.domain.guard.aws_rules import Mfa
 from infra.domain.log.entry import Approval, ApprovalDraft, AwsRoleActor
+from infra.domain.log.keys import ChainRef
 from infra.domain.results import Blocked, Finding
 from infra.domain.stage.state_key import state_key
 from infra.ports.decision_log import DecisionLog
@@ -110,28 +117,45 @@ def ask_in_command(
     if document.op_id != context.op_id:
         msg = "the document must carry the op_id of this call"
         raise ValueError(msg)
-    digest = document_hash(document)
-    try:
-        confirmation = confirm_hash(terminal, shown_text(document, digest), digest)
-    except Blocked as error:
-        shown: JsonValue = {
-            "document": document.model_dump(mode="json", by_alias=True),
-            "document_hash": digest,
-        }
-        raise Blocked(requirement, *error.findings, data={"approval": shown}) from None
-    body = Approval(
-        document=document,
-        document_hash=digest,
-        method=confirmation.method,
-        proof_hash=confirmation.proof_hash,
-    )
-    draft = ApprovalDraft(
+    chain = ChainRef(document.client, document.project, document.environment, document.stage)
+    return _confirm_and_write(terminal, log, document, context, chain, (requirement,))
+
+
+def grant_approval(
+    terminal: Terminal,
+    log: DecisionLog,
+    document: ApprovalDocument,
+    context: EntryContext,
+    chain: ChainRef,
+) -> Granted:
+    """An approval without ``op_id``, confirmed and written in ``chain`` (see the module).
+
+    A document with ``op_id`` (the way of ``ask_in_command``) and a chain of another client
+    or project are bugs in the caller (ValueError), as is a document that does not fit the
+    chain (``ApprovalDraft``). Without a confirmation: ``Blocked`` with the ``APPROVAL-*``
+    finding (exit code 3) and the document in ``data``; nothing is written. The errors of the
+    log pass unchanged.
+    """
+    if document.op_id is not None:
+        msg = "an approval with op_id belongs to one call: use ask_in_command"
+        raise ValueError(msg)
+    if (chain.client, chain.project) != (document.client, document.project):
+        msg = "the chain must have the client and project of the document"
+        raise ValueError(msg)
+    return _confirm_and_write(terminal, log, document, context, chain, ())
+
+
+def _draft(
+    document: ApprovalDocument, digest: str, proof: str, context: EntryContext, chain: ChainRef
+) -> ApprovalDraft:
+    body = Approval(document=document, document_hash=digest, method=METHOD, proof_hash=proof)
+    return ApprovalDraft(
         kind="approval",
-        client=document.client,
-        project=document.project,
-        environment=document.environment,
-        stage=document.stage,
-        state_key=state_key(document.project, document.environment, document.stage),
+        client=chain.client,
+        project=chain.project,
+        environment=chain.environment,
+        stage=chain.stage,
+        state_key=state_key(chain.project, chain.environment, chain.stage),
         actor=context.actor,
         run_id=context.run_id,
         op_id=context.op_id,
@@ -140,4 +164,28 @@ def ask_in_command(
         time=context.time,
         approval=body,
     )
+
+
+def _confirm_and_write(
+    terminal: Terminal,
+    log: DecisionLog,
+    document: ApprovalDocument,
+    context: EntryContext,
+    chain: ChainRef,
+    requirements: tuple[Finding, ...],
+) -> Granted:
+    """Show the document, confirm its hash and write the entry; the approval exists only
+    after the confirmed write. The entry is built once before the question, so a document
+    that does not fit the chain is a ValueError and the human is never asked in vain."""
+    digest = document_hash(document)
+    _draft(document, digest, digest, context, chain)
+    try:
+        confirmation = confirm_hash(terminal, shown_text(document, digest), digest)
+    except Blocked as error:
+        shown: JsonValue = {
+            "document": document.model_dump(mode="json", by_alias=True),
+            "document_hash": digest,
+        }
+        raise Blocked(*requirements, *error.findings, data={"approval": shown}) from None
+    draft = _draft(document, digest, confirmation.proof_hash, context, chain)
     return Granted(document_hash=digest, recorded=append_entry(log, draft, Independent()))

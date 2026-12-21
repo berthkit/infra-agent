@@ -9,11 +9,13 @@ from typing import Any, ClassVar, Literal
 import pytest
 from pydantic import ValidationError
 
+from approval_fakes import BUCKET, PLAN, SPEC, required, resource_document
 from infra.domain.approval.document import (
     DOCUMENT_TYPES,
     DocumentBase,
     MfaSetting,
     Need,
+    ResourceActionApproval,
     Scope,
     canonical_bytes,
     document_hash,
@@ -21,7 +23,7 @@ from infra.domain.approval.document import (
     raw_document_hash,
 )
 from infra.domain.log.keys import ChainRef
-from log_fakes import BOOT, CLIENT, PROJECT, exception_document, mfa_document
+from log_fakes import BOOT, CLIENT, PROD, PROJECT, exception_document, mfa_document
 
 GOLDEN = Path(__file__).resolve().parents[1] / "golden" / "approval"
 PROD_BOOT = ChainRef(CLIENT, PROJECT, "prod", "bootstrap-prod")
@@ -54,10 +56,24 @@ MUTATIONS: dict[str, dict[str, tuple[Any, bool]]] = {
         "plan_hash": ("f" * 64, False),
         "identity_source": ("okta", False),
     },
+    "resource-action": {
+        "schema": ("infra.approval/v1", False),
+        "kind": ("mfa-setting", False),
+        "client": ("beta", True),
+        "project": ("web", True),
+        "environment": ("dev", True),
+        "stage": ("app", True),
+        "op_id": ("f" * 16, False),
+        "spec_hash": ("f" * 64, True),
+        "plan_hash": ("f" * 64, True),
+        "address": (BUCKET.replace("[0]", "[1]"), True),
+        "action": ("delete", True),
+    },
 }
 EXAMPLES: dict[str, DocumentBase] = {
     "bootstrap-exception": exception_document(PROD_BOOT, op=7),
     "mfa-setting": mfa_document(PROD_BOOT, op=7),
+    "resource-action": resource_document(PROD),
 }
 
 
@@ -203,3 +219,57 @@ def test_a_project_scope_has_no_environment_and_stage() -> None:
     ):
         with pytest.raises(ValidationError):
             _whole_project(**changes)
+
+
+# --- resource-action (plan Z1.8.3b, D1) ------------------------------------------------------
+
+
+def test_a_resource_action_is_built_from_its_requirement() -> None:
+    document = resource_document(PROD)
+    assert isinstance(document, ResourceActionApproval)
+    data = json.loads(canonical_bytes(document))
+    assert (data["address"], data["action"], data["op_id"]) == (BUCKET, "forget", None)
+    assert (data["spec_hash"], data["plan_hash"]) == (SPEC, PLAN)
+    assert (data["environment"], data["stage"]) == ("prod", "data")
+
+
+@pytest.mark.parametrize(
+    "chain", [PROD, BOOT, PROD_BOOT], ids=["stage", "bootstrap", "bootstrap-environment"]
+)
+def test_a_resource_action_takes_any_stage(chain: ChainRef) -> None:
+    assert resource_document(chain).stage == chain.stage
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"op_id": "f" * 16},
+        {"spec_hash": None},
+        {"plan_hash": None},
+        {"stage": None},
+        {"environment": None, "stage": None},
+        {"environment": None},
+        {"address": "data.aws_s3_bucket.this"},
+        {"address": 'aws_s3_bucket.this["with space"]'},
+        {"action": "replace"},
+        {"action": "no-op"},
+        {"policy_codes": ["POLICY-STATEFUL-001"]},
+    ],
+)
+def test_the_resource_action_rejects(changes: dict[str, Any]) -> None:
+    with pytest.raises(ValidationError):
+        resource_document(PROD, **changes)
+
+
+def test_a_number_and_a_key_give_two_hashes() -> None:
+    """W2: ``[1]`` and ``["1"]`` are two addresses and two documents."""
+    number = resource_document(PROD, address="terraform_data.keyed[1]")
+    key = resource_document(PROD, address='terraform_data.keyed["1"]')
+    assert document_hash(number) != document_hash(key)
+
+
+def test_another_requirement_gives_another_document() -> None:
+    assert resource_document(PROD).address == required().address
+    assert document_hash(resource_document(PROD)) != document_hash(
+        resource_document(PROD, action="delete")
+    )

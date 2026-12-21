@@ -1,0 +1,1 @@
+{"action":"forget","address":"module.assets.aws_s3_bucket.this[0]","client":"acme","environment":"prod","kind":"resource-action","op_id":null,"plan_hash":"6666666666666666666666666666666666666666666666666666666666666666","project":"shop","schema":"infra.approval/v0","spec_hash":"5555555555555555555555555555555555555555555555555555555555555555","stage":"data"}
