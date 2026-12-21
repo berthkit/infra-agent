@@ -15,9 +15,9 @@ GREEN = {
     "lint": "success",
     "lockgen": "success",
     "test": "success",
-    "test-macos": "success",
     "image": "success",
 }
+RUN_AGAIN = "cancelled or got no runner: run it again"
 EVERYTHING = {"lock": "true", "platform": "true"}  # workflow_dispatch, an OS-dependent PR
 PORTABLE = {"lock": "false", "platform": "false"}
 
@@ -63,11 +63,24 @@ def test_every_job_green_passes() -> None:
     assert _passes(_needs())
 
 
-@pytest.mark.parametrize("job", ["changes", "lint", "lockgen", "test", "test-macos", "image"])
+def test_the_gate_expects_the_jobs_of_ci_yml_and_no_macos_job() -> None:
+    # Plan Z1.5.0, D1: macOS is a combination of test, with no exception of its own.
+    assert ci_ok.EXPECTED_JOBS == ("changes", "image", "lint", "lockgen", "test")
+
+
+@pytest.mark.parametrize("job", ["changes", "lint", "lockgen", "test", "image"])
 @pytest.mark.parametrize("result", ["failure", "cancelled", "abandoned"])
 def test_a_red_or_cancelled_required_job_fails(job: str, result: str) -> None:
     for event in ("workflow_dispatch", "pull_request"):
         assert _decide(_needs(**{job: result}), event)[job] is False
+
+
+@pytest.mark.parametrize("job", list(GREEN))
+@pytest.mark.parametrize("result", ["cancelled", "abandoned"])
+def test_a_job_without_a_runner_is_run_again(job: str, result: str) -> None:
+    # Plan Z1.5.0, D7: no macOS runner shows as test cancelled; same verdict, clearer reason.
+    (verdict,) = [v for v in ci_ok.decide(_needs(**{job: result}), "pull_request") if v.job == job]
+    assert (verdict.ok, verdict.reason) == (False, RUN_AGAIN)
 
 
 @pytest.mark.parametrize("job", ["lint", "lockgen"])
@@ -76,32 +89,36 @@ def test_a_skipped_required_job_fails(job: str) -> None:
     assert _decide(_needs(**{job: "skipped"}))[job] is False
 
 
-# --- changes and macOS in pull requests (plan Z1.1.11, P4; plan Z1.1.15, P1) ------------
+# --- changes, and macOS in every pull request (plan Z1.1.11, P4; plan Z1.5.0, D1) --------
+
+ALL_OUTPUTS = [PORTABLE, {"lock": "false", "platform": "true"}, EVERYTHING]
 
 
-def test_macos_may_be_skipped_on_a_pull_request_that_keeps_the_tools() -> None:
-    assert _passes(_needs(PORTABLE, test_macos="skipped"), "pull_request")
+@pytest.mark.parametrize("event", ["pull_request", "workflow_dispatch"])
+@pytest.mark.parametrize("outputs", ALL_OUTPUTS, ids=repr)
+@pytest.mark.parametrize("result", ["skipped", "cancelled", "abandoned", "failure", "neutral"])
+def test_the_test_matrix_must_succeed_for_every_change(
+    event: str, outputs: dict[str, str], result: str
+) -> None:
+    # Plan Z1.5.0, W1: no change, not even a portable one, may skip macOS (a test cell).
+    needs = _needs(outputs, test=result)
+    assert _decide(needs, event)["test"] is False
+    assert not _passes(needs, event)
 
 
-def test_os_dependent_code_passes_without_macos_and_the_gate_says_so() -> None:
-    needs = _needs({"lock": "false", "platform": "true"}, test_macos="skipped")
-    (verdict,) = [v for v in ci_ok.decide(needs, "pull_request") if v.job == "test-macos"]
-    assert verdict.ok and "only the weekly run" in verdict.reason
-
-
-@pytest.mark.parametrize("platform", ["true", "false"])
-def test_a_tools_change_needs_macos(platform: str) -> None:
-    outputs = {"lock": "true", "platform": platform}
-    assert _decide(_needs(outputs, test_macos="skipped"), "pull_request")["test-macos"] is False
-    assert _passes(_needs(outputs), "pull_request")
+@pytest.mark.parametrize("outputs", ALL_OUTPUTS, ids=repr)
+def test_an_old_macos_job_neither_stands_in_nor_may_be_skipped(outputs: dict[str, str]) -> None:
+    # Plan Z1.5.0, WI-1: test-macos is an unknown job now; it never replaces test.
+    needs = {**_needs(outputs, test="cancelled"), "test-macos": {"result": "success"}}
+    assert not _passes(needs, "pull_request")
+    needs = {**_needs(outputs), "test-macos": {"result": "skipped"}}
+    assert _decide(needs, "pull_request")["test-macos"] is False
 
 
 def test_the_old_code_output_does_not_count() -> None:
-    # Plan Z1.1.15, P1: a changes job that still reports code would skip macOS unchecked.
-    needs = _needs({"lock": "false", "code": "false"}, test_macos="skipped")
-    decided = _decide(needs, "pull_request")
-    assert decided["changes"] is False
-    assert decided["test-macos"] is False
+    # Plan Z1.1.15, P1: a changes job that still reports code is unclear.
+    needs = _needs({"lock": "false", "code": "false"})
+    assert _decide(needs, "pull_request")["changes"] is False
 
 
 @pytest.mark.parametrize(
@@ -119,20 +136,15 @@ def test_the_old_code_output_does_not_count() -> None:
     ],
     ids=repr,
 )
-def test_unclear_outputs_fail_changes_and_a_skipped_macos(outputs: object) -> None:
+def test_unclear_outputs_fail_changes(outputs: object) -> None:
     # Review r2, W1: an empty lock would skip every lockgen step and pass.
-    needs = _needs(PORTABLE, test_macos="skipped")
+    needs = _needs(PORTABLE)
     needs["changes"] = {"result": "success", "outputs": outputs}
-    decided = _decide(needs, "pull_request")
-    assert decided["changes"] is False
-    assert decided["test-macos"] is False
+    assert _decide(needs, "pull_request")["changes"] is False
 
 
 def test_outputs_of_a_failed_changes_job_do_not_count() -> None:
-    needs = _needs(PORTABLE, changes="failure", test_macos="skipped")
-    decided = _decide(needs, "pull_request")
-    assert decided["changes"] is False
-    assert decided["test-macos"] is False
+    assert _decide(_needs(PORTABLE, changes="failure"), "pull_request")["changes"] is False
 
 
 @pytest.mark.parametrize(
@@ -143,26 +155,9 @@ def test_outside_pull_requests_changes_must_report_everything(outputs: dict[str,
     assert _decide(_needs(outputs), "workflow_dispatch")["changes"] is False
 
 
-def test_a_pull_request_may_change_only_os_dependent_code() -> None:
-    assert _passes(_needs({"lock": "false", "platform": "true"}), "pull_request")
-
-
-@pytest.mark.parametrize("event", ["workflow_dispatch", "push", "schedule"])
-def test_macos_is_required_outside_pull_requests(event: str) -> None:
-    assert _decide(_needs(test_macos="skipped"), event)["test-macos"] is False
-
-
-@pytest.mark.parametrize("result", ["cancelled", "abandoned"])
-def test_macos_without_a_runner_fails(result: str) -> None:
-    # GitHub reports such a job as cancelled or abandoned (plan Z1.1.15, deviation 9). No
-    # other job stands in for it, also when the pull request did not need it.
-    assert not _passes(_needs(test_macos=result))
-    assert not _passes(_needs(PORTABLE, test_macos=result), "pull_request")
-
-
-def test_the_old_intel_job_does_not_stand_in_for_macos() -> None:
-    needs = {**_needs(test_macos="cancelled"), "test-macos-intel": {"result": "success"}}
-    assert not _passes(needs)
+@pytest.mark.parametrize("outputs", ALL_OUTPUTS, ids=repr)
+def test_a_green_pull_request_passes_whatever_it_changes(outputs: dict[str, str]) -> None:
+    assert _passes(_needs(outputs), "pull_request")
 
 
 def test_an_unknown_job_must_succeed() -> None:
@@ -249,7 +244,7 @@ def test_main_prints_results_only_through_the_allow_list(
     assert "::error::" not in out.replace("::error title=ci-ok::", "")
 
 
-def test_main_explains_a_skipped_macos(capsys: pytest.CaptureFixture[str]) -> None:
-    needs = _needs({"lock": "false", "platform": "true"}, test_macos="skipped")
-    assert ci_ok.main(_env(needs, EVENT_NAME="pull_request")) == 0
-    assert "ok   test-macos skipped: OS-dependent code changed" in capsys.readouterr().out
+def test_main_asks_to_run_a_cancelled_matrix_again(capsys: pytest.CaptureFixture[str]) -> None:
+    needs = _needs(PORTABLE, test="cancelled")
+    assert ci_ok.main(_env(needs, EVENT_NAME="pull_request")) == 1
+    assert f"::error title=ci-ok::test cancelled: {RUN_AGAIN}" in capsys.readouterr().out

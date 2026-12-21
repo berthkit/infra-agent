@@ -1,12 +1,12 @@
 # CI for infra-agent (plan Z1.1.7): lint, types and tests on Linux for Python 3.14 and
-# 3.15 and on Windows for 3.14, the amd64 image, and macOS on arm64 in PRs that change the
-# tools or their locks and on demand. Windows with 3.15, the arm64 image and macOS for
-# every other change run in weekly.yml on main (plan Z1.1.15, P1, P3: the Actions minutes
-# of GitHub Free). No Intel job since 2026-12-16: it was most of the cost of a run.
+# 3.15 and on Windows and macOS arm64 for 3.14, in every PR (plan Z1.5.0, D1: standard
+# runners cost nothing in a public repository), and the amd64 image. Linux arm64, 3.15 on
+# Windows and macOS, and the arm64 image run in weekly.yml (plan Z1.5.0, D2; ADR-034).
+# No Intel job since 2026-12-16: it was most of the cost of a run.
 # No push trigger: a PR run already tests the merge commit, and a PR is merged only when
 # it is not behind main (CONTRIBUTING.md; plan Z1.1.15, P2). Run it by hand on main.
-# changes tells lockgen and test-macos what a PR changes; lockgen rebuilds the locks from
-# the publishers when a lock or its trust anchors change (plan Z1.1.11).
+# changes tells lockgen what a PR changes; lockgen rebuilds the locks from the
+# publishers when a lock or its trust anchors change (plan Z1.1.11).
 # ci-ok is the one required check: it fails unless every other job passed (plan Z1.1.8).
 # Actions are pinned by commit SHA; no secrets, no cloud access.
 name: ci
@@ -173,11 +173,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-2025]
+        # macos-26 is arm64, the macOS platform of tools.lock.yaml (ADR-025). weekly.yml
+        # copies this job as test-weekly, with Linux arm64 and no exclude (plan Z1.5.0, D4).
+        os: [ubuntu-24.04, windows-2025, macos-26]
         python: ["3.14", "3.15"]
-        # Windows with 3.15 runs in weekly.yml (plan Z1.1.15, P3).
+        # Windows and macOS with 3.15 run in weekly.yml (plan Z1.5.0, D2).
         exclude:
           - os: windows-2025
+            python: "3.15"
+          - os: macos-26
             python: "3.15"
         include:
           # pre-commit needs PyYAML, which has no 3.15 wheels yet (ADR-009).
@@ -192,6 +196,9 @@ jobs:
           - os: windows-2025
             uv_archive: uv-x86_64-pc-windows-msvc.zip
             uv_sha256: "0cdc5b38fe5a8168ed6a25814f5ba43c21d313dd3187314fccb37b7cec46e021"
+          - os: macos-26
+            uv_archive: uv-aarch64-apple-darwin.tar.gz
+            uv_sha256: "81b811b57e4624df7ed3aac148e0359100d9962f3d9dce00aec533dc2e086731"
     env:
       INFRA_UV_ARCHIVE: ${{ matrix.uv_archive }}
       INFRA_UV_SHA256: ${{ matrix.uv_sha256 }}
@@ -239,59 +246,6 @@ jobs:
         run: uv run --locked infra doctor
       - name: tests with the installed tools
         if: matrix.python == '3.14'
-        env:
-          INFRA_REAL_TOOLS: "1"
-        run: uv run --locked pytest -q -rs tests/tools/test_real_tools.py
-
-  test-macos:
-    name: test-macos
-    # arm64 is the macOS platform of tools.lock.yaml (ADR-025): its steps install the tools
-    # and run doctor. A PR runs it only when changes says lock=true (the tools package or
-    # the Dockerfile), and so does workflow_dispatch; weekly.yml runs the same job on main
-    # (plan Z1.1.15, P1), also for a PR with OS-dependent code alone.
-    needs: [changes]
-    if: needs.changes.outputs.lock == 'true'
-    runs-on: macos-26
-    timeout-minutes: 15
-    # The uv archive setup-uv downloads on this runner and its sha256 from the release's
-    # sha256.sum (uv 0.13.7, read 2026-11-12; plan Z1.1.13, P8). Same values in README.md
-    # and weekly.yml (tests/ci/test_workflow.py).
-    env:
-      INFRA_UV_ARCHIVE: uv-aarch64-apple-darwin.tar.gz
-      INFRA_UV_SHA256: "81b811b57e4624df7ed3aac148e0359100d9962f3d9dce00aec533dc2e086731"
-      # The path guard tests and the git proof of infra init fail instead of skipping
-      # when links, junctions or git are missing (plan Z1.2.2, D11).
-      INFRA_REQUIRE_FS_LINKS: "1"
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
-        with:
-          version: "0.13.7"
-          checksum: ${{ env.INFRA_UV_SHA256 }}
-          python-version: "3.14"
-      - run: uv sync --locked
-      - run: uv run --locked ruff check
-      - run: uv run --locked ruff format --check
-      - run: uv run --locked mypy
-      - run: uv run --locked pytest -q -rs
-      # A clean host: install the tools from the lock, then doctor and the real-tool
-      # tests (plan Z1.1.10b, P11). After the full pytest, so unit tests never see them.
-      - name: the tools directory on PATH
-        if: runner.arch == 'ARM64'
-        run: >-
-          uv run --locked python -c
-          "from pathlib import Path; print(Path.home() / '.local' / 'bin')"
-          >> "$GITHUB_PATH"
-      - name: infra tools install
-        if: runner.arch == 'ARM64'
-        run: uv run --locked infra --json tools install
-      - name: infra doctor after the install
-        if: runner.arch == 'ARM64'
-        run: uv run --locked infra doctor
-      - name: tests with the installed tools
-        if: runner.arch == 'ARM64'
         env:
           INFRA_REAL_TOOLS: "1"
         run: uv run --locked pytest -q -rs tests/tools/test_real_tools.py
@@ -354,7 +308,7 @@ jobs:
     # always(): a cancelled run must give a red ci-ok, not a skipped one, which would
     # count as passed (plan Z1.1.8, P1).
     if: always()
-    needs: [changes, lockgen, lint, test, test-macos, image]
+    needs: [changes, lockgen, lint, test, image]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

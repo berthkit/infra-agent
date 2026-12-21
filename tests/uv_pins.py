@@ -30,11 +30,13 @@ RUNNER_ARCHIVES = {
     "ubuntu-24.04": "uv-x86_64-unknown-linux-gnu.tar.gz",
     "windows-2025": "uv-x86_64-pc-windows-msvc.zip",
     "macos-26": "uv-aarch64-apple-darwin.tar.gz",
+    "ubuntu-24.04-arm": "uv-aarch64-unknown-linux-gnu.tar.gz",  # weekly only (plan Z1.5.0)
 }
 README_ARCHIVES = {
     "uv-x86_64-pc-windows-msvc.zip",
     "uv-x86_64-unknown-linux-gnu.tar.gz",
     "uv-aarch64-apple-darwin.tar.gz",
+    "uv-aarch64-unknown-linux-gnu.tar.gz",
 }
 README_ROW = re.compile(r"^\| [^|]+ \| `(uv-[^`]+)` \| `([0-9a-f]{64})` \|$", re.MULTILINE)
 SIGNER = "--signer-workflow astral-sh/uv/.github/workflows/release.yml"
