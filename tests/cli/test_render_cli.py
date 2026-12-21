@@ -438,8 +438,8 @@ def test_render_and_validate_start_from_the_same_directory(
     # A1: the directory the user reached, also through a link (POSIX), not Path.cwd().
     start = repo / FILES
     if not WINDOWS:
-        symlink(tmp_path / "alias", start, directory=True)
-        start = tmp_path / "alias"
+        symlink(tmp_path / "alias", repo, directory=True)
+        start = tmp_path / "alias" / FILES
     starts: list[tuple[Path, Path | None]] = []
 
     def spied(real: Any) -> Any:

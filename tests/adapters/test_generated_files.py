@@ -388,6 +388,8 @@ def test_generated_swapped_during_the_write_is_never_a_success(
     repo: Path, monkeypatch: pytest.MonkeyPatch, kind: str, at: int
 ) -> None:
     # The last one is seen only by the check after the replacement (condition Security 2).
+    if kind == "junction" and not WINDOWS:  # a skip inside the write would be left behind
+        pytest.skip("junctions exist only on Windows")
     old(repo)
     moved = repo.parent / "victim" / "moved"
 
