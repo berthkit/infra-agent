@@ -1,15 +1,14 @@
-"""ci-ok: the one required check for the ci workflow (plan Z1.1.8; plan Z1.1.15, P1, P2).
+"""ci-ok: the one required check for the ci workflow (plan Z1.1.8; plan Z1.1.15, P2; plan
+Z1.5.0, D1, D7).
 
-Reads the result of every job ci-ok needs and fails unless each one succeeded or a
-listed exception applies:
+Reads the result of every job ci-ok needs and fails unless each one succeeded:
 
 - changes must also report its outputs lock and platform as true or false, and both as
-  true outside pull requests: an unclear value would let lockgen or macOS skip their
-  work (plan Z1.1.11, P4);
-- test-macos (arm64) may be skipped only on a pull request that changes neither the
-  tools nor their locks (changes reported lock=false); the weekly workflow runs it on
-  main. A job that got no runner ends cancelled or abandoned, and that fails: run it
-  again (no Intel job since 2026-12-16, most of the cost of a run).
+  true outside pull requests: an unclear value would let lockgen skip its work (plan
+  Z1.1.11, P4);
+- test is one matrix, macOS on arm64 among its cells, so it passes only when every cell
+  passed. No job may be skipped, macOS included (plan Z1.5.0, D1). A job that got no
+  runner ends cancelled or abandoned, and that fails too: run it again (D7).
 
 Everything else, including an unknown job, result or input, fails. Standard library
 only: it runs on the runner's system python3 (3.12).
@@ -28,13 +27,12 @@ EXPECTED_JOBS = (
     "lint",
     "lockgen",
     "test",
-    "test-macos",
 )
 CHANGES = "changes"
 _FLAGS = frozenset({"true", "false"})
 EVENTS = frozenset({"pull_request", "workflow_dispatch"})  # the triggers of ci.yml (P2)
-MACOS = "test-macos"
 _RESULTS = frozenset({"success", "failure", "cancelled", "skipped", "abandoned"})
+_NO_RUNNER = frozenset({"cancelled", "abandoned"})
 _UNSAFE = re.compile(r"[^a-z0-9_-]")
 
 
@@ -68,9 +66,13 @@ def change_outputs(entry: object) -> dict[str, str] | None:
     return {key: str(value) for key, value in values.items()}
 
 
+def _failed(result: str) -> str:
+    return "cancelled or got no runner: run it again" if result in _NO_RUNNER else "required"
+
+
 def _changes(result: str, outputs: Mapping[str, str] | None, event_name: str) -> tuple[bool, str]:
     if result != "success":
-        return False, "required"
+        return False, _failed(result)
     if outputs is None:
         return False, "its outputs lock and platform must each be true or false"
     if event_name != "pull_request" and set(outputs.values()) != {"true"}:
@@ -78,27 +80,10 @@ def _changes(result: str, outputs: Mapping[str, str] | None, event_name: str) ->
     return True, "passed"
 
 
-def _macos(result: str, event_name: str, outputs: Mapping[str, str] | None) -> tuple[bool, str]:
-    if result == "success":
-        return True, "passed"
-    if result != "skipped":
-        return False, "failed, or got no runner: run it again"
-    if event_name != "pull_request":
-        return False, f"required on {event_name}"
-    if outputs is None:
-        return False, "skipped, and changes did not report lock"
-    if outputs["lock"] != "false":
-        return False, "skipped, although the pull request changes the tools or locks"
-    if outputs["platform"] == "true":
-        return True, "OS-dependent code changed; only the weekly run tests it on macOS"
-    return True, "the pull request changes no OS-dependent code"
-
-
 def decide(needs: Mapping[str, object], event_name: str) -> list[Verdict]:
     """One verdict per job in needs, plus one per expected job that is missing."""
     results = {job: _result(entry) for job, entry in needs.items()}
     outputs = change_outputs(needs.get(CHANGES))
-    reported = outputs if outputs is not None and results.get(CHANGES) == "success" else None
     verdicts: list[Verdict] = []
     for job in sorted(results):
         result = results[job]
@@ -107,12 +92,9 @@ def decide(needs: Mapping[str, object], event_name: str) -> list[Verdict]:
         elif job == CHANGES:
             ok, reason = _changes(result, outputs, event_name)
             verdicts.append(Verdict(job, result, ok, reason))
-        elif job == MACOS:
-            ok, reason = _macos(result, event_name, reported)
-            verdicts.append(Verdict(job, result, ok, reason))
         else:
             ok = result == "success"
-            verdicts.append(Verdict(job, result, ok, "passed" if ok else "required"))
+            verdicts.append(Verdict(job, result, ok, "passed" if ok else _failed(result)))
     for job in EXPECTED_JOBS:
         if job not in results:
             verdicts.append(Verdict(job, "absent", False, "missing from needs"))
@@ -142,7 +124,7 @@ def main(env: Mapping[str, str] = os.environ) -> int:
     for verdict in verdicts:
         job, result = _safe(verdict.job), _safe(verdict.result)
         if verdict.ok:
-            print(f"ok   {job} {result}" + (f": {verdict.reason}" if result == "skipped" else ""))
+            print(f"ok   {job} {result}")
         else:
             print(f"FAIL {job} {result}: {verdict.reason}")
             print(f"::error title=ci-ok::{job} {result}: {verdict.reason}")

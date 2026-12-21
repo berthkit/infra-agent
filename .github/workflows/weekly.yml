@@ -1,10 +1,10 @@
 # Weekly checks of what changes outside the repository (plan Z1.1.9, P10; audit D5):
 # new advisories for the locked packages, tool releases and image tags that moved, the
 # generator's network tests and known vulnerabilities in the image (plan Z1.1.13, P7).
-# Also what ci.yml leaves out of a pull request to save Actions minutes (plan Z1.1.15,
-# P1, P3): test-macos for changes without OS-dependent code, Windows with Python 3.15 and
-# the arm64 image, with the same steps as ci.yml (tests/ci/test_workflow.py). No ci-ok
-# here, so it never gates a merge; a red job is fixed in the next pull request.
+# Also what ci.yml leaves out of a pull request (plan Z1.5.0, D2): Linux arm64, Python
+# 3.15 on Windows and macOS (in the whole test matrix, test-weekly) and the arm64 image,
+# with the same steps as ci.yml (tests/ci/test_workflow.py). No ci-ok here, so it never
+# gates a merge; a red job is fixed in the next pull request.
 # No secrets beyond the read-only GITHUB_TOKEN.
 name: weekly
 
@@ -180,29 +180,43 @@ jobs:
       - name: grype gate
         run: python3 -I .github/scripts/grype_gate.py check "$RUNNER_TEMP/grype.json" --ignores .github/grype-ignores.toml
 
-  # --- what ci.yml runs only here (plan Z1.1.15, P1, P3) ---------------------------------
-  # Each job copies its ci.yml twin: the same name, runner, env and steps. The test fails
-  # when the two drift apart.
+  # --- what ci.yml runs only here (plan Z1.1.15, P3; plan Z1.5.0, D2, D4) ---------------
+  # Each job copies its ci.yml twin: the same name, runner, env and steps. One version of
+  # the steps in two copies; tests/ci/test_workflow.py fails when the two drift apart.
+  # test-weekly is the whole matrix of test: every pair of ADR-025 and ADR-034, also the
+  # cells a pull request runs. A cancelled cell (no runner) leaves the run red; run it
+  # again by hand.
 
-  test-windows-py315:
+  test-weekly:
     name: test (${{ matrix.os }}, ${{ matrix.python }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2025]
-        python: ["3.15"]
+        # Every station of ADR-025 with every supported Python (ADR-034), no exclude.
+        os: [ubuntu-24.04, ubuntu-24.04-arm, windows-2025, macos-26]
+        python: ["3.14", "3.15"]
         include:
           # pre-commit needs PyYAML, which has no 3.15 wheels yet (ADR-009).
           - python: "3.15"
             no_group: hooks
           # The uv archive setup-uv downloads on this runner and its sha256 from the
           # release's sha256.sum (uv 0.13.7, read 2026-11-12; plan Z1.1.13, P8). Same values
-          # in README.md and ci.yml (tests/ci/test_workflow.py).
+          # in README.md and ci.yml (tests/ci/test_workflow.py). The Linux arm64 sum: read
+          # from the same sha256.sum and the release asset's digest 2026-12-21 (Z1.5.0, W3).
+          - os: ubuntu-24.04
+            uv_archive: uv-x86_64-unknown-linux-gnu.tar.gz
+            uv_sha256: "c5221ff41b7892bfc223543883600125f6a47fe845093e0f5bdff4f359196d83"
+          - os: ubuntu-24.04-arm
+            uv_archive: uv-aarch64-unknown-linux-gnu.tar.gz
+            uv_sha256: "71279f8d3c67241e807b9d8db872d1bf541579fb9f08b7d1eb1682196d1e57dc"
           - os: windows-2025
             uv_archive: uv-x86_64-pc-windows-msvc.zip
             uv_sha256: "0cdc5b38fe5a8168ed6a25814f5ba43c21d313dd3187314fccb37b7cec46e021"
+          - os: macos-26
+            uv_archive: uv-aarch64-apple-darwin.tar.gz
+            uv_sha256: "81b811b57e4624df7ed3aac148e0359100d9962f3d9dce00aec533dc2e086731"
     env:
       INFRA_UV_ARCHIVE: ${{ matrix.uv_archive }}
       INFRA_UV_SHA256: ${{ matrix.uv_sha256 }}
@@ -250,55 +264,6 @@ jobs:
         run: uv run --locked infra doctor
       - name: tests with the installed tools
         if: matrix.python == '3.14'
-        env:
-          INFRA_REAL_TOOLS: "1"
-        run: uv run --locked pytest -q -rs tests/tools/test_real_tools.py
-
-  # ADR-025: the macOS arm64 tests for every change, at most a week after its merge. A
-  # cancelled job (no arm64 runner) leaves this run red; then run it again by hand.
-  test-macos:
-    name: test-macos
-    runs-on: macos-26
-    timeout-minutes: 15
-    # The uv archive setup-uv downloads on this runner and its sha256 from the release's
-    # sha256.sum (uv 0.13.7, read 2026-11-12; plan Z1.1.13, P8). Same values in README.md
-    # and ci.yml (tests/ci/test_workflow.py).
-    env:
-      INFRA_UV_ARCHIVE: uv-aarch64-apple-darwin.tar.gz
-      INFRA_UV_SHA256: "81b811b57e4624df7ed3aac148e0359100d9962f3d9dce00aec533dc2e086731"
-      # The path guard tests and the git proof of infra init fail instead of skipping
-      # when links, junctions or git are missing (plan Z1.2.2, D11).
-      INFRA_REQUIRE_FS_LINKS: "1"
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
-        with:
-          version: "0.13.7"
-          checksum: ${{ env.INFRA_UV_SHA256 }}
-          python-version: "3.14"
-      - run: uv sync --locked
-      - run: uv run --locked ruff check
-      - run: uv run --locked ruff format --check
-      - run: uv run --locked mypy
-      - run: uv run --locked pytest -q -rs
-      # A clean host: install the tools from the lock, then doctor and the real-tool
-      # tests (plan Z1.1.10b, P11). After the full pytest, so unit tests never see them.
-      - name: the tools directory on PATH
-        if: runner.arch == 'ARM64'
-        run: >-
-          uv run --locked python -c
-          "from pathlib import Path; print(Path.home() / '.local' / 'bin')"
-          >> "$GITHUB_PATH"
-      - name: infra tools install
-        if: runner.arch == 'ARM64'
-        run: uv run --locked infra --json tools install
-      - name: infra doctor after the install
-        if: runner.arch == 'ARM64'
-        run: uv run --locked infra doctor
-      - name: tests with the installed tools
-        if: runner.arch == 'ARM64'
         env:
           INFRA_REAL_TOOLS: "1"
         run: uv run --locked pytest -q -rs tests/tools/test_real_tools.py

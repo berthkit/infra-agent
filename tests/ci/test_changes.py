@@ -102,7 +102,19 @@ def test_the_tools_package_is_a_lock_and_a_platform_change(path: str) -> None:
     ],
 )
 def test_os_dependent_code_is_a_platform_change(path: str) -> None:
-    # Plan Z1.1.15, P1: test-macos runs in the pull request.
+    assert changes.classify([path])[1] is True
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "src/infra/domain/serialization.py",
+        "src/infra/domain/render/x.py",
+        "src/infra/domain/render/mapping/aws.py",
+    ],
+)
+def test_the_rendered_bytes_are_a_platform_change(path: str) -> None:
+    # Plan Z1.5.0, D5: a render gives the same bytes on every system (Z1.5.5).
     assert changes.classify([path])[1] is True
 
 
@@ -112,12 +124,13 @@ def test_os_dependent_code_is_a_platform_change(path: str) -> None:
         "docs/tools-lock.md",
         "README.md",
         "src/infra/domain/results.py",
+        "src/infra/domain/spec.py",
         "tests/ci/test_ci_ok.py",
         ".github/workflows/weekly.yml",
         "docker/check-interrupt.sh",
     ],
 )
-def test_portable_code_and_documentation_wait_for_the_weekly_macos_run(path: str) -> None:
+def test_portable_code_and_documentation_are_no_platform_change(path: str) -> None:
     assert changes.classify([path]) == (False, False)
 
 
