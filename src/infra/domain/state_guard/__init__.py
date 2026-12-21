@@ -6,6 +6,8 @@ reads a bucket or writes the log: Z1.7.2b connects these functions to the adapte
 of this package holds a value of a decrypted state (invariant 8).
 """
 
+from infra.domain.state_guard.lock import MAX_LOCK_BYTES, StateLock, read_lock
+from infra.domain.state_guard.pull_errors import PullFailed, PullHint, classify_pull_failure
 from infra.domain.state_guard.pulled import (
     NoState,
     PulledState,
@@ -15,9 +17,15 @@ from infra.domain.state_guard.pulled import (
 )
 
 __all__ = [
+    "MAX_LOCK_BYTES",
     "NoState",
+    "PullFailed",
+    "PullHint",
     "PulledState",
+    "StateLock",
     "UnreadableReason",
     "UnreadableState",
+    "classify_pull_failure",
+    "read_lock",
     "read_pulled_state",
 ]
