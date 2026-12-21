@@ -8,8 +8,9 @@ Writes two outputs to GITHUB_OUTPUT:
   LOCK_PREFIXES): the lockgen job then rebuilds every lock from the publishers;
 - platform=true when OS-dependent code or its tests changed (PLATFORM_PREFIXES,
   PLATFORM_PATHS: processes, signals, paths, the tool install, the network guard, the
-  Python and dependency pins, ci.yml): ci-ok then says that only the weekly run tests
-  the change on macOS; test-macos runs in the pull request only with lock=true.
+  rendered bytes, the Python and dependency pins, ci.yml). Since plan Z1.5.0 every pull
+  request runs macOS in the test matrix, so no job depends on it: ci-ok only checks that
+  it is true or false.
 
 On workflow_dispatch both are true, without git; ci.yml does not run on push. On
 pull_request the checkout is the merge commit of the PR (fetch-depth 2), so the diff with
@@ -47,6 +48,7 @@ PLATFORM_PREFIXES = (
     "src/infra/adapters/scaleway/",
     "src/infra/app/",
     "src/infra/cli/",
+    "src/infra/domain/render/",  # the same bytes on every system (plan Z1.5.0, D5; Z1.5.5)
     "tests/tools/",
     "tests/cli/",
     "tests/adapters/",
@@ -56,6 +58,7 @@ PLATFORM_PREFIXES = (
 )
 PLATFORM_PATHS = (
     "src/infra/adapters/terminal.py",  # isatty and GetConsoleMode per OS (Z1.8.3a, D7)
+    "src/infra/domain/serialization.py",  # line ends and bytes of every file (Z1.5.0, D5)
     "tests/fs_links.py",
     "tests/conftest.py",
     "tests/network_guard.py",
