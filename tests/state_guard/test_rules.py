@@ -264,7 +264,7 @@ def test_a_key_with_odd_characters_still_gives_a_block(
     decision = judge(pulled, rec, odd, key=_ODD_KEY)
     assert isinstance(decision, StateBlocked)
     assert message(decision).isascii()
-    lock = judge_lock(backend=backend(_ODD_KEY), lock=read_lock(fixture("apply.tflock")))
+    lock = judge_lock(backend=backend(_ODD_KEY), lock=read_lock(fixture("apply.tflock.txt")))
     assert lock is not None
     assert message(lock).isascii()
 
@@ -277,7 +277,7 @@ def test_every_lock_file_blocks_and_none_does_not() -> None:
     unknown = judge_lock(backend=backend(), lock=read_lock(b"\x00 not a lock"))
     assert code(unknown) == "GUARD-STATE-003"
     assert "who=(not shown)" in message(unknown)
-    known = judge_lock(backend=backend(), lock=read_lock(fixture("apply.tflock")))
+    known = judge_lock(backend=backend(), lock=read_lock(fixture("apply.tflock.txt")))
     assert code(known) == "GUARD-STATE-003"
     assert "who=user@host.example" in message(known)
     assert "force-unlock" in message(known)

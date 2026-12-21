@@ -18,7 +18,7 @@ def test_a_lock_file_of_tofu_gives_its_three_fields() -> None:
         who="user@host.example",
         created="2026-12-21T10:15:30.123456789Z",
     )
-    assert read_lock(fixture("apply.tflock")) == expected
+    assert read_lock(fixture("apply.tflock.txt")) == expected
     assert "user@host" not in repr(expected)  # Who is personal data (ADR-004)
 
 
