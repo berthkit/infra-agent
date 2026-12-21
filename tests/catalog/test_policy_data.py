@@ -16,7 +16,7 @@ import pytest
 from catalog.catalog_data import AWS_ALLOWED, SCALEWAY_BUCKET_ALLOWED, catalog, data
 from infra.adapters.catalog import load_catalogs
 from infra.domain.catalog.models import Catalogs
-from infra.domain.catalog.policy_data import POLICY_DATA_KEY, policy_data
+from infra.domain.catalog.policy_data import POLICY_DATA_KEY, policy_data, types_with_data
 from infra.domain.serialization import dumps_json
 
 GOLDEN = Path(__file__).resolve().parents[1] / "golden" / "catalog-policy-data.json"
@@ -49,9 +49,26 @@ def test_the_content_of_the_document() -> None:
             "apiVersion": "infra/v0",
             "stage": {"managed": [], "data": ["terraform_remote_state"], "ephemeral": []},
             "modules": {**AWS_ALLOWED, "scaleway/bucket": SCALEWAY_BUCKET_ALLOWED},
+            "typesWithData": TYPES_WITH_DATA,
         }
     }
     assert POLICY_DATA_KEY == "infra_catalog"
+
+
+# Plan Z1.8.1, D6, D7 (WA-4): the sum of withData of every module, for stateful-protection.
+TYPES_WITH_DATA = ["aws_db_instance", "aws_kms_key", "aws_s3_bucket", "scaleway_object_bucket"]
+
+
+def test_the_types_with_data_are_one_sorted_sum() -> None:
+    """D6: one list of every module of every catalogue, sorted, each type once."""
+    assert types_with_data(load_catalogs()) == tuple(TYPES_WITH_DATA)
+    value = data()
+    node = value["modules"]["aws/rds-postgres"]
+    node["managed"] = sorted([*node["managed"], "aws_s3_bucket"])
+    node["withData"] = sorted([*node["withData"], "aws_s3_bucket"])
+    twice = MappingProxyType({"scaleway": load_catalogs()["scaleway"], "aws": catalog(value)})
+    assert types_with_data(twice) == tuple(TYPES_WITH_DATA)
+    assert types_with_data(MappingProxyType({})) == ()
 
 
 def _reordered(value: Any) -> Any:
@@ -84,5 +101,6 @@ def test_no_catalogue_gives_the_stage_list_only() -> None:
             "apiVersion": "infra/v0",
             "stage": {"managed": [], "data": ["terraform_remote_state"], "ephemeral": []},
             "modules": {},
+            "typesWithData": [],
         }
     }
