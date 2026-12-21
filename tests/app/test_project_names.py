@@ -381,7 +381,7 @@ def test_a_lock_that_does_not_read_never_passes(
 
 
 def test_an_error_hides_the_block_until_it_is_fixed(
-    repo: Path, capsys: pytest.CaptureFixture[str]
+    repo: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # T10, condition 15, M10: with the block alone exit code 2, data null, the block in findings.
     _bad_lock(repo, "crlf")
@@ -389,7 +389,10 @@ def test_an_error_hides_the_block_until_it_is_fixed(
     code, found = cli(repo, capsys)
     assert code == 1 and {path for _, path, _ in found} == {BAD}
     (repo / BAD).unlink()
-    assert cli(repo, capsys) == (2, [("NAMES-LOCK-002", f"{ENVS}/eu/stages/old/{LOCKS}", None)])
+    monkeypatch.setenv("AWS_PROFILE", "aa")
+    monkeypatch.setenv("AWS_DEFAULT_PROFILE", "bb")
+    block = ("NAMES-LOCK-002", f"{ENVS}/eu/stages/old/{LOCKS}", None)
+    assert cli(repo, capsys) == (2, [("CONTEXT-PROFILE-001", None, "AWS_DEFAULT_PROFILE"), block])
 
 
 @pytest.mark.parametrize("case", ["project", "key", "project-key", "undeclared", "undeclared-spec"])

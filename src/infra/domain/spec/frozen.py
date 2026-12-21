@@ -5,8 +5,8 @@ Each ``generated/names.lock.yaml`` of a stage, with or without spec.yaml, gives 
 ``collision_owners``, owned by ``(path of the lock, position of the entry, component)``. An
 entry lies where the spec.yaml of its stage says only when that file computes a name of the
 entry's component and kind with a namespace of the same form (D2, S1). Any other entry lies
-in each platform of its environment in project.yaml that has its kind and namespace, in the
-account of that section, the region not known: never narrower than what is known. No such
+in each platform of its environment in project.yaml that has its kind, when one fits its
+namespace, in the account of that section, the region not known: never narrower. No such
 platform, and a lock that infra never writes there (another client or project, a key other
 than the environment of its directory, an environment outside project.yaml), is
 ``NAMES-LOCK-001`` (D3). An entry whose name a computed pair of the stage carries adds none:
@@ -90,13 +90,14 @@ def _fits(kind: NameKind, namespace: Namespace | None, catalog: Catalog) -> bool
 def _wider(
     kind: NameKind, namespace: Namespace | None, environment: Environment, catalogs: Catalogs
 ) -> list[tuple[str, ...]]:
-    scopes: list[tuple[str, ...]] = []
+    """Each platform with rules for ``kind`` if one fits the namespace (R2-1), else none."""
+    scopes: list[tuple[tuple[str, ...], bool]] = []
     for platform, catalog in sorted(catalogs.items()):
         account = platform_account(environment, platform)
         scope = name_scope(kind, platform, account, None, catalog) if account else None
-        if scope is not None and _fits(kind, namespace, catalog):
-            scopes.append(scope)
-    return scopes
+        if scope is not None:
+            scopes.append((scope, _fits(kind, namespace, catalog)))
+    return [scope for scope, _ in scopes] if any(fit for _, fit in scopes) else []
 
 
 def _carried(

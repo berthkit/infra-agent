@@ -245,3 +245,15 @@ def test_a_swapped_lock_is_blocked_by_the_render_alone(repo: Path) -> None:
     request = ValidateRequest(ContextRequest(project="shop"))
     reader, catalogs = found.environment_reader, load_catalogs()
     run_validate(request, found, found.environments, reader, found, catalogs, today=TODAY)
+
+
+def test_the_render_compares_the_locks_of_the_other_stages(repo: Path) -> None:
+    # ADR-021 in the render without step 3 (impl-rv r1: DevOps 1, Security Fable 2).
+    held = names_lock_bytes(merged_lock(None, "acme", "shop", stage(*TWO).mapping().names))
+    other = "projects/shop/envs/dev/stages/old/generated/names.lock.yaml"
+    put(repo, other, held)
+    found = {(f.code, f.location.path if f.location else None) for f in raised(Failed, repo)}
+    assert ("SPEC-NAME-001", other) in found
+    (repo / other).unlink()
+    put(repo, other.replace("/dev/", "/prod/"), held.replace(b"\n", b"\r\n"))
+    assert {f.code for f in raised(Blocked, repo)} == {"NAMES-LOCK-002"}

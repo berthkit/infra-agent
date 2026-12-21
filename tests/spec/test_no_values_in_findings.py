@@ -121,6 +121,7 @@ def test_no_value_of_a_lock_in_a_finding() -> None:
     result = project_names([], own(), catalogs(), locks=locks)
     fields = [f.location.field for f in result.findings if f.location]
     assert fields == [f"names.eu-west.{longest}.bucket", "names.eu.two.bucket"]
+    assert {f.message for f in result.findings} == {LOCK_COLLISION_MESSAGE}
     assert [f.code for f in result.blocked] == ["NAMES-LOCK-001"] * 4
     for finding in (*result.findings, *result.blocked):
         place = finding.location

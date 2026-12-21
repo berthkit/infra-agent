@@ -234,6 +234,19 @@ def test_eval_scenario_a_stage_moved_between_the_platforms() -> None:
     )
 
 
+@pytest.mark.parametrize("at", [None, EU_PLACE], ids=["regional-null", "null-global"])
+def test_eval_scenario_a_namespace_changed_in_an_environment_with_two_platforms(
+    at: Placement | None,
+) -> None:
+    """The namespace fits one platform and never narrows the scope to it (both directions)."""
+    two, place = {**AWS_SECTION, **EU_SECTION}, {"region": "fr-par", "cloud": "scaleway"}
+    name = {"name": computed("eu", "xx", "bucket", at), "namespace": "global" if at else None}
+    lock = stage_lock("eu-west", "old", {"data": {"bucket": name}})
+    files = [spec("eu", "app", bucket("xx"), **(place if at else {}))]
+    found = where(names_of(files, [lock], own(eu_west=two, eu=two)).findings)
+    assert found == [entry("eu-west", "old", "data", "bucket"), at_spec("eu", "app")]
+
+
 # --- D3: locks that infra never writes there -------------------------------------------------
 
 
