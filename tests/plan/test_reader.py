@@ -15,7 +15,7 @@ import pytest
 
 from infra.domain.approval.resource import _shown as approval_shown
 from infra.domain.plan import MAX_DEPTH, MAX_PLAN_BYTES, PlanChanges, read_plan
-from infra.domain.plan.reader import _TOKEN
+from infra.domain.plan.reader import _KEYS, _TOKEN
 from infra.domain.results import Finding
 
 VERSION = "1.13.12"
@@ -93,8 +93,9 @@ def test_a_plan_without_changes_has_zero_changes() -> None:
 
 def test_every_list_of_the_table_and_what_a_change_carries() -> None:
     entries = [entry(f"terraform_data.n{i}", actions) for i, actions in enumerate(NINE)]
+    remote_state = {"mode": "data", "type": "terraform_remote_state", "name": "r"}
     entries += [
-        entry("data.terraform_remote_state.r", ["read"], mode="data", name="r"),
+        entry("data.terraform_remote_state.r", ["read"], **remote_state),
         entry("terraform_data.n0", ["delete"], deposed="00000001"),  # C5: next to the current
         entry("terraform_data.moved", ["no-op"], previous_address="terraform_data.old"),
         entry("module.a.module.b.terraform_data.c", module_address="module.a.module.b"),
@@ -116,7 +117,14 @@ def test_every_list_of_the_table_and_what_a_change_carries() -> None:
     assert by_key[("terraform_data.moved", "")].previous_address == "terraform_data.old"
     assert by_key[("module.a.module.b.terraform_data.c", "")].module_address == "module.a.module.b"
     assert by_key[("terraform_data.n1", "")].action_reason == "replace_because_tainted"
-    assert by_key[("data.terraform_remote_state.r", "")].mode == "data"
+    remote = by_key[("data.terraform_remote_state.r", "")]
+    # Fable review D1: the values of the fields the policies select by, not only the counts.
+    assert (remote.mode, remote.type, remote.name, remote.provider_name) == (
+        "data",
+        "terraform_remote_state",
+        "r",
+        "terraform.io/builtin/terraform",
+    )
 
 
 def test_the_digest_is_of_the_bytes_as_given() -> None:
@@ -135,6 +143,8 @@ def test_another_format_version_blocks(value: Any) -> None:
     blocked(read(plan(format_version=value)), "PLAN-FORMAT-002")
     # Security D3: the version is checked before the keys, so a newer format says so.
     blocked(read(plan(format_version=value, newer_key=1)), "PLAN-FORMAT-002")
+    # Fable review D3: a plan of a later tofu has both; the format is checked first.
+    blocked(read(plan(format_version=value, terraform_version="1.14.0")), "PLAN-FORMAT-002")
 
 
 @pytest.mark.parametrize(
@@ -244,6 +254,26 @@ ENTRY_ACCEPTED: dict[str, dict[str, Any]] = {
 @pytest.mark.parametrize("name", sorted(ENTRY_ACCEPTED))
 def test_an_entry_in_form_passes(name: str) -> None:
     accepted(read(plan(edited(ENTRY_ACCEPTED[name]))))
+
+
+# Every key OpenTofu v1.13.12 writes (internal/command/jsonplan/plan.go and resource.go, read
+# 2026-12-21); a bump of tofu changes this list together with the models (Fable review D2).
+PLAN_KEYS = ["format_version", "terraform_version", "variables", "planned_values"]
+PLAN_KEYS += ["resource_drift", "resource_changes", "output_changes", "prior_state"]
+PLAN_KEYS += ["configuration", "relevant_attributes", "checks", "timestamp", "errored"]
+ENTRY_KEYS = ["address", "previous_address", "module_address", "mode", "type", "name"]
+ENTRY_KEYS += ["index", "provider_name", "deposed", "change", "action_reason"]
+CHANGE_KEYS = ["actions", "before", "after", "after_unknown", "before_sensitive"]
+CHANGE_KEYS += ["after_sensitive", "replace_paths", "importing", "generated_config"]
+CHANGE_KEYS += ["before_identity", "after_identity"]
+IMPORTING_KEYS = ["id", "identity"]
+
+
+def test_a_plan_with_every_key_of_tofu_passes() -> None:
+    importing = {"importing": dict.fromkeys(IMPORTING_KEYS), "actions": ["create"]}
+    item = dict.fromkeys(ENTRY_KEYS) | entry(change=dict.fromkeys(CHANGE_KEYS) | importing)
+    accepted(read(dict.fromkeys(PLAN_KEYS) | plan(item)))
+    assert {*PLAN_KEYS, *ENTRY_KEYS, *CHANGE_KEYS, *IMPORTING_KEYS} == _KEYS
 
 
 def test_a_repeated_address_and_deposed_key_blocks() -> None:
@@ -357,9 +387,11 @@ def test_the_limit_of_depth() -> None:
     accepted(read_plan(raw, tofu_version=VERSION))
 
 
-def test_the_depth_scan_is_linear_on_a_hostile_text() -> None:
-    """Review W2: escaped quotes in a text cut by the end after a lone backslash."""
-    raw = ("[" * MAX_DEPTH + '"' + '\\"' * 100_000 + "\\").encode()
+@pytest.mark.parametrize("end", ["\\", "\\\n"])
+def test_the_depth_scan_is_linear_on_a_hostile_text(end: str) -> None:
+    """Review W2: escaped quotes in a text cut by the end after a lone backslash, also before
+    a new line (review r2, D5 and R2-D2: without re.DOTALL the scan is quadratic again)."""
+    raw = ("[" * MAX_DEPTH + '"' + '\\"' * 100_000 + end).encode()
     start = time.perf_counter()
     blocked(read_plan(raw, tofu_version=VERSION), "PLAN-FORMAT-001")
     assert time.perf_counter() - start < 2

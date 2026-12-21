@@ -2,7 +2,8 @@
 C5, C10-C13, WA-2), and the boundary of its helper, in every pull request and without tofu.
 
 The real test runs with ``INFRA_REAL_TOOLS=1``: in the step with the tools of the jobs on
-Linux and macOS through ``test_real_tools.py``, which imports it, and in the image. Its
+Linux, Windows and macOS (macOS in a pull request only when the lock changes, weekly on
+main) through ``test_real_tools.py``, which imports it, and in the image. Its
 output, trimmed, is ``tests/fixtures/plan/tofu-1.13.12-actions.json``: the reading of both
 must be the same, so the fixture of the unit tests is the real output.
 """
