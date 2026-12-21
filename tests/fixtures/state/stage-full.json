@@ -1,0 +1,15 @@
+{
+  "version": 4,
+  "terraform_version": "1.13.12",
+  "serial": 7,
+  "lineage": "5d1e2f3a-4b5c-4d6e-8f70-8192a3b4c5d6",
+  "outputs": {"connection_string": {"value": "SENTINEL-STATE-VALUE-0001", "type": "string", "sensitive": true}},
+  "resources": [
+    {"module": "module.bucket", "mode": "managed", "type": "aws_s3_bucket", "name": "this", "provider": "provider[\"registry.opentofu.org/hashicorp/aws\"]", "instances": [{"schema_version": 0, "attributes": {"bucket": "SENTINEL-STATE-VALUE-0001"}, "sensitive_attributes": [[{"type": "get_attr", "value": "SENTINEL-STATE-VALUE-0001"}]], "private": "SENTINEL-STATE-VALUE-0001"}]},
+    {"module": "module.bucket", "mode": "managed", "type": "aws_s3_bucket_versioning", "name": "this", "provider": "provider[\"registry.opentofu.org/hashicorp/aws\"]", "instances": [{"schema_version": 0, "attributes": {"bucket": "SENTINEL-STATE-VALUE-0001"}}]},
+    {"module": "module.app[0].module.queue", "mode": "managed", "type": "aws_sqs_queue", "name": "jobs", "each": "map", "provider": "provider[\"registry.opentofu.org/hashicorp/aws\"]", "instances": [{"index_key": "a-b", "status": "tainted", "schema_version": 0, "attributes": {}}, {"index_key": "c", "schema_version": 0, "attributes": {}}]},
+    {"mode": "managed", "type": "aws_iam_role", "name": "worker", "each": "list", "provider": "provider[\"registry.opentofu.org/hashicorp/aws\"]", "instances": [{"index_key": 0, "schema_version": 0, "attributes": {"name": "SENTINEL-STATE-VALUE-0001"}}]},
+    {"mode": "data", "type": "terraform_remote_state", "name": "bootstrap", "provider": "provider[\"terraform.io/builtin/terraform\"]", "instances": [{"schema_version": 0, "attributes": {"outputs": {"value": "SENTINEL-STATE-VALUE-0001"}}}]}
+  ],
+  "check_results": [{"object_kind": "resource", "config_addr": "module.bucket.aws_s3_bucket.this", "status": "fail", "objects": [{"object_addr": "module.bucket.aws_s3_bucket.this", "status": "fail", "failure_messages": ["SENTINEL-STATE-VALUE-0001"]}]}]
+}
