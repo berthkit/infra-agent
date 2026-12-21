@@ -129,6 +129,7 @@ def test_a_weakened_cooldown_is_found(case: str) -> None:
     project, lock = _toml("pyproject.toml"), _toml("uv.lock")
     _fresh(lock, seconds=0)  # right on the limit: old enough, so the trial starts clean
     assert check(project, lock, NOW)[1] == [], case
+    assert "uploaded" in "; ".join(check(project, lock, NOW - timedelta(seconds=1))[1]), case
     reason, weaken = WEAKENED[case]
     weaken(uv=project["tool"]["uv"], opt=lock["options"], lock=lock, pkg=_package(lock))
     assert reason in "; ".join(check(project, lock, NOW)[1]), case
