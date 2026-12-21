@@ -38,6 +38,7 @@ from state_guard.guard_data import (
     FULL_LINEAGE,
     KEY,
     OTHER_LINEAGE,
+    SENTINEL,
     VERSIONING_ADDRESS,
     backend,
     encoded,
@@ -137,6 +138,8 @@ def test_a_retired_stage_passes_only_with_its_own_state() -> None:
     )
     other = record(OTHER_LINEAGE, 7, retired=True)
     assert code(judge(read("stage-full.json"), other)) == "GUARD-STATE-001"
+    rolled_back = record(FULL_LINEAGE, 8, retired=True)
+    assert code(judge(read("stage-full.json"), rolled_back)) == "GUARD-STATE-002"
 
 
 def test_interrupted_first_apply_is_accepted() -> None:
@@ -168,6 +171,30 @@ def test_address_outside_the_grammar_blocks() -> None:
 
 def test_a_deposed_object_blocks_the_first_state() -> None:
     assert code(judge(read("deposed.json"), None, EXPECTED)) == "GUARD-STATE-007"
+
+
+_DEPOSED_ONLY = read_pulled_state(encoded(state(resource(instances=[{"deposed": "0a1b2c3d"}]))))
+_ODD_ONLY = read_pulled_state(encoded(state(resource(instances=[{"index_key": "Prod Key"}]))))
+
+
+@pytest.mark.parametrize("pulled", [_DEPOSED_ONLY, _ODD_ONLY])
+def test_a_state_of_only_deposed_or_odd_instances_is_not_empty(pulled: Pulled) -> None:
+    assert isinstance(pulled, PulledState)
+    assert (pulled.addresses, pulled.outside_grammar + pulled.deposed) == ((), 1)
+    assert code(judge(pulled, None, EXPECTED)) == "GUARD-STATE-007"
+    assert judge(pulled, record(FIRST_LINEAGE, 1)) == StateOk(reason="matches")
+
+
+def test_a_message_shows_three_addresses_and_a_cut_key() -> None:
+    names = ("a", "b", "c", "d", "e")
+    many = read_pulled_state(encoded(state(*(resource(name=name) for name in names))))
+    text = message(judge(many, None, EXPECTED))
+    assert "5 address(es) outside the package" in text
+    assert [name for name in names if f"aws_s3_bucket.{name}" in text] == ["a", "b", "c"]
+    where = message(judge(read("stage-full.json"), key="k/" + "a" * 1000))
+    kept = 300 - len("s3://infra-state-example/k/")
+    assert "a" * kept in where
+    assert "a" * (kept + 1) not in where
 
 
 @pytest.mark.parametrize(
@@ -239,11 +266,12 @@ def test_the_rules_take_only_required_named_arguments() -> None:
 
 
 def test_a_pulled_value_of_an_unknown_type_is_never_a_decision() -> None:
-    with pytest.raises(AssertionError):
-        judge("not a state")  # type: ignore[arg-type]
+    with pytest.raises(TypeError) as raised:
+        judge(SENTINEL.encode())  # type: ignore[arg-type]
+    assert SENTINEL not in repr(raised.value)
 
 
-_ODD_KEY = "shop/prod/da\nta x\u202e.tfstate"
+_ODD_KEY = "shop/prod/da\nta x\u202e\u0434.tfstate"  # a Cyrillic letter too
 _EVERY_CODE: list[tuple[Pulled, RegistryRecord | None, ExpectedFirstState | None]] = [
     (read_pulled_state(encoded(state(resource()))), record(OTHER_LINEAGE, 1), None),
     (read_pulled_state(encoded(state(resource()))), record(FIRST_LINEAGE, 2), None),
@@ -299,6 +327,7 @@ _RECORDS = [
     record(_L, _S - 2),
     record(_L, _S, retired=True),
     record(OTHER_LINEAGE, _S, retired=True),
+    record(_L, _S + 2, retired=True),
 ]
 
 
@@ -319,6 +348,7 @@ _PULLED: list[Pulled] = [
     _pulled(CREATES),
     _pulled((BUCKET_ADDRESS, "module.x.aws_s3_bucket.this")),
     _pulled((), outside=1),
+    _pulled((), deposed=1),
     _pulled((BUCKET_ADDRESS,), outside=1),
     _pulled((BUCKET_ADDRESS,), deposed=1),
 ]
@@ -331,12 +361,21 @@ _EXPECTED = [
 _OTHERS = [frozenset(), frozenset({_L}), frozenset({_OTHER})]
 
 
+def _no_instance(pulled: Pulled) -> bool:
+    """Emptiness from the fields, not from ``PulledState.empty``, which is under test."""
+    if isinstance(pulled, NoState):
+        return True
+    return isinstance(pulled, PulledState) and not (
+        pulled.addresses or pulled.outside_grammar or pulled.deposed
+    )
+
+
 def test_every_combination_keeps_the_properties_of_the_table() -> None:
     assert _pulled() == _DATA_ONLY
     for rec, pulled, expected, others in itertools.product(_RECORDS, _PULLED, _EXPECTED, _OTHERS):
         decision = judge(pulled, rec, expected, others)
         blocked = code(decision)
-        empty = isinstance(pulled, NoState) or (isinstance(pulled, PulledState) and pulled.empty)
+        empty = _no_instance(pulled)
         ours = expected is not None and expected.state_key == KEY
         if isinstance(pulled, PullFailed | UnreadableState):
             assert blocked == (
@@ -359,7 +398,7 @@ def test_every_combination_keeps_the_properties_of_the_table() -> None:
             again = judge(pulled, record(_L, _S), expected, others)
             assert again == StateOk(reason="matches")
         assert (decision == StateOk(reason="no-state")) == (rec is None and pulled == NoState())
-        first_empty = rec is None and isinstance(pulled, PulledState) and pulled.empty
+        first_empty = rec is None and isinstance(pulled, PulledState) and empty
         assert (decision == StateOk(reason="empty-first-state")) == (
             first_empty and ours and _L not in others
         )
@@ -367,6 +406,15 @@ def test_every_combination_keeps_the_properties_of_the_table() -> None:
             assert isinstance(decision, StateBlocked)
         if rec is not None and isinstance(pulled, PulledState) and rec.lineage != _L:
             assert blocked == "GUARD-STATE-001"
+        if rec is not None and isinstance(pulled, PulledState) and rec.lineage == _L:
+            if rec.serial > _S:
+                assert blocked == "GUARD-STATE-002"
+            elif rec.retired:
+                assert decision == StateOk(reason="retired")
+            elif empty:
+                assert blocked == "GUARD-STATE-005"
+            else:
+                assert decision == StateOk(reason="matches")
         if decision == StateOk(reason="retired"):
             assert rec is not None and rec.retired
         if rec is None and isinstance(pulled, PulledState) and _L in others:

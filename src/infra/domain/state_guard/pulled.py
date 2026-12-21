@@ -82,6 +82,8 @@ def strict_json(data: bytes) -> object:
     if text is None:
         return NOT_JSON
     try:
+        # A fraction becomes a Decimal, never a float: no field takes a fraction (they are
+        # refused by type), and a huge exponent gives no ``inf`` (W2: no value is converted).
         value = json.loads(
             text, object_pairs_hook=_object, parse_constant=_constant, parse_float=Decimal
         )

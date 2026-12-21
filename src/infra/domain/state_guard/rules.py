@@ -17,7 +17,7 @@ personal data (ADR-004): only the code of that block may go into the decision lo
 """
 
 from collections.abc import Callable
-from typing import Final, Literal, Self, assert_never
+from typing import Final, Literal, Never, NoReturn, Self
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -149,7 +149,11 @@ def _blocked(code: StateCode, message: str) -> StateBlocked:
 
 
 def judge_lock(*, backend: StateBackend, lock: StateLock | None) -> StateBlocked | None:
-    """``GUARD-STATE-003`` for every existing ``.tflock`` object; ``None`` without one."""
+    """``GUARD-STATE-003`` for every existing ``.tflock`` object; ``None`` without one.
+
+    The message carries ``Who`` of the lock file, which is personal data (ADR-004): only the
+    code of the block may go into the decision log, never the message.
+    """
     if lock is None:
         return None
     # Each field is None or of a closed shape of printable ASCII (lock.py).
@@ -263,6 +267,13 @@ def _known(
     )
 
 
+def _unknown(_: Never) -> NoReturn:
+    """``assert_never`` without the ``repr`` of the value, which may be a decrypted state, in
+    the exception (invariant 8)."""
+    msg = "pulled must be a result of the readers of the state guard"
+    raise TypeError(msg)
+
+
 def judge_state(
     *,
     backend: StateBackend,
@@ -302,4 +313,4 @@ def judge_state(
                 return _first(backend, pulled, expected, other_lineages)
             return _known(backend, pulled, record)
         case _:
-            assert_never(pulled)
+            _unknown(pulled)

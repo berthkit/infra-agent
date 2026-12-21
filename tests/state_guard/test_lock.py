@@ -94,3 +94,13 @@ def test_only_a_time_of_rfc_3339_is_kept(created: str, kept: bool) -> None:
 )
 def test_an_unreadable_lock_file_is_a_lock_with_no_fields(data: bytes) -> None:
     assert read_lock(data) == _UNKNOWN
+
+
+@pytest.mark.parametrize(("extra", "who"), [(0, "user@host.example"), (1, None)])
+def test_a_lock_file_of_the_limit_is_read_and_one_byte_more_is_not(
+    extra: int, who: str | None
+) -> None:
+    pad = MAX_LOCK_BYTES - len(encoded({"Who": "user@host.example", "Info": ""})) + extra
+    data = encoded({"Who": "user@host.example", "Info": " " * pad})
+    assert len(data) == MAX_LOCK_BYTES + extra
+    assert read_lock(data).who == who

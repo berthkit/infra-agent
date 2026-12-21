@@ -73,14 +73,19 @@ _BAD: list[tuple[str, bytes | dict[str, Any]]] = [
     ("json", encoded(state())[:-1] + b', "outputs2": NaN}'),
     ("json", encoded(state())[:-1] + b', "outputs2": -Infinity}'),
     ("json", b"[" * 200_000),
+    ("json", encoded(state()) + b"{}"),  # a second document after the first
+    ("json", encoded(state(outputs={"v": "x"})).replace(b'"x"', b'"\xff"')),  # bad UTF-8
     ("json", b'{"serial": 1' + b"0" * 5000 + b"}"),
     ("json", _with(("Lineage",), FIRST_LINEAGE)),
     ("json", _with(("SERIAL",), 1)),
     ("json", _with(("Resources",), [])),
     ("json", _with(("Version",), 4)),
+    ("json", _with(("\u017ferial",), 1)),  # "\u017f" folds to "s" (casefold, O7)
+    ("json", _with(("re\u017fources",), [])),
     ("version", _with(("version",), 3)),
     ("version", _with(("version",), 5)),
     ("version", _with(("version",), "4")),
+    ("version", _with(("version",), 4.0)),
     ("version", _with(("version",), ...)),
     ("lineage", _with(("lineage",), FIRST_LINEAGE.upper())),
     ("lineage", _with(("lineage",), FIRST_LINEAGE + "\n")),
@@ -104,6 +109,7 @@ _BAD: list[tuple[str, bytes | dict[str, Any]]] = [
     ("resources", _with((*_R, "Name"), "x")),
     ("resources", _with((*_R, "Module"), "module.a")),
     ("resources", _with((*_R, "Instances"), [])),
+    ("resources", _with((*_R, "in\u017ftances"), [])),
     ("instances", _with((*_R, "instances"), {})),
     ("instances", _with((*_R, "instances"), ...)),
     ("instances", _with(_I, [])),
@@ -118,6 +124,7 @@ _BAD: list[tuple[str, bytes | dict[str, Any]]] = [
     ("instances", _with((*_I, "Index_Key"), 0)),
     ("instances", _with((*_I, "Status"), "tainted")),
     ("instances", _with((*_I, "Deposed"), "1a2b3c4d")),
+    ("instances", _with((*_I, "\u017ftatus"), "tainted")),
     ("instances", state(resource(instances=[{}, {}]))),
 ]
 
