@@ -54,6 +54,7 @@ LOCAL_COMMANDS: frozenset[Path] = frozenset(
         ("validate",),
     }
 )
+CLOUD_COMMANDS: frozenset[Path] = frozenset({("log", "verify-bucket")})  # plan Z1.11.7i
 
 
 def is_group(command: Any) -> bool:
@@ -108,8 +109,12 @@ def test_every_command_of_infra_is_classified() -> None:
 
 def test_the_classification_of_todays_commands() -> None:
     kinds = {path: command_kinds(cmd.callback) for path, cmd in leaves(build_app()).items()}
-    assert kinds == dict.fromkeys(LOCAL_COMMANDS, (LOCAL,))
-    reasons = [local_reason(cmd.callback) for cmd in leaves(build_app()).values()]
+    assert kinds == dict.fromkeys(LOCAL_COMMANDS, (LOCAL,)) | dict.fromkeys(
+        CLOUD_COMMANDS, (CLOUD,)
+    )
+    reasons = [
+        local_reason(cmd.callback) for p, cmd in leaves(build_app()).items() if p in LOCAL_COMMANDS
+    ]
     assert all(reason and reason.strip() for reason in reasons), reasons
 
 
