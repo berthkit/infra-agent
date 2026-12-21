@@ -14,17 +14,33 @@ without logic over tuples of pairs (plan Z1.5.3a, D8), and parses them with
 """
 
 from collections.abc import Mapping
+from types import MappingProxyType
 from typing import Final
 
 from jinja2 import DictLoader, Environment, StrictUndefined, TemplateError, select_autoescape
 
 from infra.domain.render.hcl import HclText
 
-__all__ = ["TEMPLATES", "HclValue", "render_template", "template_environment"]
+__all__ = ["TEMPLATES", "TEMPLATE_OUTPUTS", "HclValue", "render_template", "template_environment"]
 
 TEMPLATES: Final = (  # sorted; one <name>.j2 each
-    *("backend.tf", "encryption.tf", "main.tf", "outputs.tf"),
-    *("providers.tf", "variables.tf", "versions.tf"),
+    *("backend.tf", "encryption.project.tf", "encryption.tf", "main.tf"),
+    *("outputs.tf", "providers.tf", "variables.tf", "versions.tf"),
+)
+# The file of a stage each template gives and its variant in the grammar of the product,
+# None for a file with one form (plan Z1.5.3b, D1, D4): the key of an environment in every
+# stage of an environment, the key of the project in the stage bootstrap.
+TEMPLATE_OUTPUTS: Final[Mapping[str, tuple[str, str | None]]] = MappingProxyType(
+    {
+        "backend.tf": ("backend.tf", None),
+        "encryption.project.tf": ("encryption.tf", "project"),
+        "encryption.tf": ("encryption.tf", "environment"),
+        "main.tf": ("main.tf", None),
+        "outputs.tf": ("outputs.tf", None),
+        "providers.tf": ("providers.tf", None),
+        "variables.tf": ("variables.tf", None),
+        "versions.tf": ("versions.tf", None),
+    }
 )
 
 # What a template gets: checked text, also inside the sequences and mappings a loop walks.

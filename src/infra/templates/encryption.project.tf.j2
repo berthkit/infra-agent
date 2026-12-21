@@ -1,0 +1,32 @@
+{# The key of the project encrypts the state and the plan of the stage bootstrap (ADR-040,
+   ADR-006; plan Z1.5.3b, D1). encrypted_metadata_alias is written into every encrypted
+   state and plan: a change makes them unreadable, so it is a constant here and never a
+   value, and never the one of the key of an environment. -#}
+# Written by infra. The key is the one of the project. Never change
+# encrypted_metadata_alias: the state could not be read any more.
+terraform {
+  encryption {
+    key_provider "aws_kms" "state_project" {
+      kms_key_id               = {{ key_arn }}
+      key_spec                 = "AES_256"
+      region                   = {{ region }}
+      {# Not counted as an account check; the S3 backend checks the account. #}
+      allowed_account_ids      = [{{ account }}]
+      encrypted_metadata_alias = "infra-state-project"
+    }
+
+    method "aes_gcm" "state_project" {
+      keys = key_provider.aws_kms.state_project
+    }
+
+    state {
+      method   = method.aes_gcm.state_project
+      enforced = true
+    }
+
+    plan {
+      method   = method.aes_gcm.state_project
+      enforced = true
+    }
+  }
+}

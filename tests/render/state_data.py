@@ -1,5 +1,6 @@
-"""The place of the state of acme/shop/dev/files and the lock of the bootstrap behind it
-(``valid_tenancy``: backend 012345678901 in eu-central-1, dev 123456789012)."""
+"""The place of the state of acme/shop/dev/files and of the stage bootstrap, and the lock of the
+bootstrap behind them (``valid_tenancy``: backend 012345678901 in eu-central-1, dev
+123456789012)."""
 
 from infra.adapters.catalog import load_catalogs
 from infra.domain.catalog.models import NameKind
@@ -17,6 +18,17 @@ DEV = StateBackend(
     account="012345678901",
     region="eu-central-1",
     credentials_account="123456789012",
+)
+# The state of the stage bootstrap of acme/shop: the key of the project, the credentials of
+# the backend (plan Z1.5.3b, D2).
+BOOTSTRAP = StateBackend(
+    bucket=BUCKET,
+    key="shop/_bootstrap.tfstate",
+    key_alias="acme-shop-project-state",
+    account="012345678901",
+    region="eu-central-1",
+    credentials_account="012345678901",
+    key_of="project",
 )
 
 

@@ -44,11 +44,13 @@ from infra.domain.render.providers import (
     PROVIDER_LOCKS,
     ProviderLock,
 )
+from infra.domain.render.stack import INPUTS_FILE
 from infra.domain.render.state import StateBackend, state_files
 from infra.domain.render.template import TEMPLATES
 from render.render_data import bucket, stage
 from render.render_repo import copied, run
 from render.stack_data import example_files, files
+from render.state_data import BOOTSTRAP
 from render.test_hcl import WORDS
 from render.test_stack import HOSTILE, render
 
@@ -277,12 +279,15 @@ _INVENTED = {"AWS_ACCESS_KEY_ID": "AKIAIOSFODNN7EXAMPLE", "AWS_SECRET_ACCESS_KEY
 
 
 def _stage(
-    tmp_path: Path, names: tuple[str, ...], edit: tuple[str, str, str] = ("", "", "")
+    tmp_path: Path,
+    names: tuple[str, ...],
+    edit: tuple[str, str, str] = ("", "", ""),
+    place: StateBackend = _STATE,
 ) -> Path:
     """A new directory with only the files infra rendered, ``edit`` applied to one of them."""
     directory = tmp_path / "stage"
     directory.mkdir()
-    for name, text in state_files(_STATE, load_templates()).items():
+    for name, text in state_files(place, load_templates()).items():
         if name in names:
             if name == edit[0]:
                 assert edit[1] in text, "the change does not apply"
@@ -359,6 +364,29 @@ def test_every_broken_file_of_the_helper_is_a_case_here() -> None:
     assert {case[:3] for case in _BROKEN} == BROKEN
 
 
+# T9 of plan Z1.5.3b: the files of the state of the stage bootstrap, encrypted by the key of
+# the project, stop at the credentials only, and a broken one at its error of the schema
+# (W7: the cases of BROKEN without a label).
+_PROJECT = {"encryption.tf": "project"}
+_WITHOUT_LABEL = [case for case in _BROKEN if case[2] in {"      # key_spec", "AES_257", "enforcd"}]
+
+
+def test_the_state_files_of_the_bootstrap_stop_at_the_credentials_only(tmp_path: Path) -> None:
+    stage = _stage(tmp_path, _BOTH, place=BOOTSTRAP)
+    code, output = init(stage, tmp_path / "home", variants=_PROJECT)
+    assert code == 1 and without_credentials(output, backend=False), output
+
+
+@pytest.mark.parametrize(("name", "old", "new", "error"), _WITHOUT_LABEL)
+def test_a_broken_file_of_the_bootstrap_stops_before_the_credentials(
+    tmp_path: Path, name: str, old: str, new: str, error: str
+) -> None:
+    assert len(_WITHOUT_LABEL) == 3
+    stage = _stage(tmp_path, _BOTH, (name, old, new), BOOTSTRAP)
+    code, output = init(stage, tmp_path / "home", broken=(name, old, new), variants=_PROJECT)
+    assert code == 1 and any(error in found for found in unexpected_errors(output)), output
+
+
 # --- the stage with buckets under tofu validate (plan Z1.5.3a, part d, T10-T13, T16) ---------
 
 _STUB = Path(__file__).resolve().parents[1] / "fixtures" / "modules" / "aws" / "s3-bucket"
@@ -408,6 +436,18 @@ def test_the_stage_with_buckets_is_valid_with_its_module(
     found = _with_outputs(example_files(), "assets", "logs-archive")
     assert found["versions.tf"] == synthetic_versions()  # the mirror has the provider of the stage
     runs = validate(_written(tmp_path / "stage", found), module, tmp_path / "home", mirror)
+    assert valid(runs), runs
+
+
+def test_the_stage_bootstrap_is_valid_in_the_variant_of_the_project(
+    tmp_path: Path, mirror: Path
+) -> None:
+    # T7 of plan Z1.5.3b: the files of the state with the key of the project, the provider,
+    # its lock and the variables, without modules; validate reads neither file of the state.
+    found = example_files() | state_files(BOOTSTRAP, load_templates())
+    names = ("backend.tf", "encryption.tf", "providers.tf", "versions.tf", PROVIDER_LOCK_FILE)
+    stage_dir = _written(tmp_path / "stage", found, *names, "variables.tf", INPUTS_FILE)
+    runs = validate(stage_dir, _STUB, tmp_path / "home", mirror, variants=_PROJECT)
     assert valid(runs), runs
 
 

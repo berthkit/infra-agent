@@ -21,6 +21,9 @@ that gets in changes the outcome and fails the test (T9).
 each in the grammar of its lines (``render.hcl_shape``; plan Z1.5.3a, D10): an
 ``encryption`` block with ``key_provider "external"`` runs a command at ``init``. The check
 comes before the home and before ``check_tools``; ``_OTHER_PROVIDER`` stays as a second net.
+A test names the variant of a file of ``VARIANTS`` by the name of the file (plan Z1.5.3b,
+W10): every other file goes to the grammar without one, and no variant is ever taken from
+the text of a file.
 
 One run has the network (plan Z1.5.3a, D11): ``provider_mirror`` fetches the provider of
 ``synthetic_versions()`` from the registry of OpenTofu, its signature required, and refuses
@@ -146,13 +149,20 @@ def _own_home(home: Path, env: Mapping[str, str]) -> None:
 
 
 def _checked(
-    directory: Path, names: frozenset[str], broken: tuple[str, str, str] | None = None
+    directory: Path,
+    names: frozenset[str],
+    broken: tuple[str, str, str] | None = None,
+    variants: Mapping[str, str] = {},
 ) -> dict[str, str]:
     """Refuse ``directory`` unless its files are some of ``names``, each in the grammar of
-    infra with ``broken`` taken back, and none has another key provider (D10, C6, C11)."""
+    infra with ``broken`` taken back, in the variant ``variants`` gives its name, and none
+    has another key provider (D10, C6, C11)."""
     paths = list(directory.iterdir())
     if not {path.name for path in paths} <= names or not all(map(Path.is_file, paths)):
         msg = "tofu runs only on the files infra wrote"
+        raise ValueError(msg)
+    if not set(variants) <= {path.name for path in paths}:
+        msg = "a variant names a file that is not there"
         raise ValueError(msg)
     texts = {path.name: path.read_bytes().decode("utf-8") for path in paths}
     shown = dict(texts)
@@ -172,7 +182,7 @@ def _checked(
         found
         for name, text in sorted(shown.items())
         if name != INPUTS_FILE  # data, not HCL
-        for found in shape_problems(name, text)
+        for found in shape_problems(name, text, variant=variants.get(name))
     ]
     if problems or any(_OTHER_PROVIDER.search(text) for text in texts.values()):
         msg = "tofu runs only on the files infra wrote: " + "; ".join(problems)
@@ -214,18 +224,20 @@ def init(
     leak: Mapping[str, str] = {},
     *,
     broken: tuple[str, str, str] | None = None,
+    variants: Mapping[str, str] = {},
 ) -> tuple[int, str]:
     """``tofu init`` of ``directory`` with ``home`` as its home: exit code and output.
 
     ``leak`` adds invented keys, only for the test that proves the check stops; ``broken``
-    is the one change of ``BROKEN`` the directory holds (T8).
+    is the one change of ``BROKEN`` the directory holds (T8); ``variants`` the variant of a
+    file by its name (plan Z1.5.3b, W10).
     """
     if not set(leak) <= LEAKS:
         msg = "leak takes only invented AWS keys"
         raise ValueError(msg)
     env = isolated_env(home) | dict(leak)
     _own_home(home, env)
-    _checked(directory, _STATE_FILES, broken)
+    _checked(directory, _STATE_FILES, broken, variants)
     return _run(("init", "-input=false", "-no-color"), directory, home, env)
 
 
@@ -289,12 +301,15 @@ def provider_mirror(mirror: Path, home: Path) -> None:
     checked_mirror(mirror, output, platform)
 
 
-def validate(stage: Path, module: Path, home: Path, mirror: Path) -> list[tuple[str, int, str]]:
+def validate(
+    stage: Path, module: Path, home: Path, mirror: Path, *, variants: Mapping[str, str] = {}
+) -> list[tuple[str, int, str]]:
     """``VALIDATE`` on a copy of the files of ``stage``, each source of a module swapped for
     a copy of ``module``, the provider from ``mirror`` only: (command, code, output) of
     each run up to the first that fails (D12, C8, C10, C18). ``module`` is trusted code: only
-    its links are checked, not its text, and an error of ``tofu`` may show what it reads."""
-    return _validate(stage, module, home, mirror, _STAGE_FILES)
+    its links are checked, not its text, and an error of ``tofu`` may show what it reads.
+    ``variants``: the variant of a file by its name, as for ``init``."""
+    return _validate(stage, module, home, mirror, _STAGE_FILES, variants)
 
 
 def validate_without_provider(stage: Path, module: Path, home: Path) -> list[tuple[str, int, str]]:
@@ -304,11 +319,17 @@ def validate_without_provider(stage: Path, module: Path, home: Path) -> list[tup
 
 
 def _validate(
-    stage: Path, module: Path, home: Path, mirror: Path, names: frozenset[str]
+    stage: Path,
+    module: Path,
+    home: Path,
+    mirror: Path,
+    names: frozenset[str],
+    variants: Mapping[str, str] = {},
 ) -> list[tuple[str, int, str]]:
     env = isolated_env(home)
     _own_home(home, env)
-    texts = _checked(stage, names)  # the text of the render, before the swap (C10)
+    # The text of the render, before the swap (C10).
+    texts = _checked(stage, names, None, variants)
     copied = [p for p in module.rglob("*") if ".terraform" not in p.relative_to(module).parts]
     if any(path.is_symlink() or path.is_junction() for path in (module, *copied)):
         msg = "the module must have no links"

@@ -17,6 +17,7 @@ import isolated_tofu
 import pytest
 
 from fs_links import symlink
+from infra.adapters.templates import load_templates
 from infra.adapters.tools.doctor import Launch
 from infra.adapters.tools.lock import current_platform
 from infra.adapters.tools.runner import ALWAYS_SET, BASE_ENV, build_env
@@ -27,7 +28,9 @@ from infra.domain.render.providers import (
     lock_file,
 )
 from infra.domain.render.stack import INPUTS_FILE
+from infra.domain.render.state import state_files
 from render.stack_data import example_files
+from render.state_data import BOOTSTRAP, DEV
 
 _HOSTILE = {
     "AWS_ACCESS_KEY_ID": "AKIAIOSFODNN7EXAMPLE",
@@ -207,9 +210,8 @@ def test_one_change_of_broken_reaches_tofu(tmp_path: Path, monkeypatch: pytest.M
 
 _STUB = Path(__file__).resolve().parents[1] / "fixtures" / "modules" / "aws" / "s3-bucket"
 _ALL = tuple(sorted(example_files()))
-_NO_PROVIDER = tuple(
-    name for name in _ALL if name not in {"providers.tf", "versions.tf", PROVIDER_LOCK_FILE}
-)
+_PROVIDER = ("providers.tf", "versions.tf", PROVIDER_LOCK_FILE)
+_NO_PROVIDER = tuple(name for name in _ALL if name not in _PROVIDER)
 _CONSOLE = ("variables.tf", INPUTS_FILE)
 _NULLABLE = ("variables.tf", "nullable = false", "nullable = true")
 
@@ -308,7 +310,7 @@ def test_a_source_outside_infra_is_refused_also_past_the_grammar(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     calls = _calls(monkeypatch)
-    monkeypatch.setattr(isolated_tofu, "shape_problems", lambda name, text: [])
+    monkeypatch.setattr(isolated_tofu, "shape_problems", lambda name, text, variant: [])
     stage = _write(tmp_path / "stage", _ALL, ("main.tf", '"oci://', '"git::https://'))
     with pytest.raises(ValueError, match="source of infra"):
         isolated_tofu.validate(stage, _STUB, tmp_path / "home", tmp_path / "mirror")
@@ -425,3 +427,57 @@ def test_a_warning_alone_makes_the_runs_not_valid(warning: str) -> None:
     assert isolated_tofu.valid([("fmt", 0, ""), ("init", 0, "ok\n"), done])
     assert not isolated_tofu.valid([("fmt", 0, ""), ("init", 0, f"ok\n{warning}\n"), done])
     assert not isolated_tofu.valid([("fmt", 0, ""), ("init", 0, "ok\n"), (*done[:2], "")])
+
+
+# --- the variant of a file (plan Z1.5.3b, W10, R4) ------------------------------------------
+
+_PROJECT = {"encryption.tf": "project"}
+_BOOTSTRAP = ("backend.tf", "encryption.tf", *_PROVIDER, "variables.tf", INPUTS_FILE)
+
+
+def _bootstrap(directory: Path, names: tuple[str, ...], key_of: str = "project") -> Path:
+    """``names`` of the stage bootstrap: its files of the state with the key ``key_of``."""
+    state = state_files(BOOTSTRAP if key_of == "project" else DEV, load_templates())
+    directory.mkdir()
+    for name in names:
+        text = state.get(name, example_files()[name])
+        (directory / name).write_text(text, encoding="utf-8", newline="\n")
+    return directory
+
+
+def test_the_stage_bootstrap_reaches_tofu_in_the_variant_of_the_project(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls, mirror = _calls(monkeypatch, code=0), _pinned(tmp_path / "mirror", monkeypatch)
+    stage = _bootstrap(tmp_path / "stage", _BOOTSTRAP)
+    isolated_tofu.validate(stage, _STUB, tmp_path / "one", mirror, variants=_PROJECT)
+    isolated_tofu.init(_bootstrap(tmp_path / "state", _B + _E), tmp_path / "two", variants=_PROJECT)
+    assert len(calls) == 4
+
+
+@pytest.mark.parametrize(
+    ("key_of", "variants", "error"),
+    [
+        ("project", {}, "files infra wrote"),  # the default variant is the environment
+        ("environment", _PROJECT, "files infra wrote"),
+        ("project", {"encryption.tf": "Project"}, "files infra wrote"),
+        ("project", {**_PROJECT, "backend.tf": "project"}, "files infra wrote"),
+        ("project", {**_PROJECT, "main.tf": "project"}, "not there"),
+    ],
+)
+def test_a_file_outside_its_variant_never_reaches_tofu(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    key_of: str,
+    variants: dict[str, str],
+    error: str,
+) -> None:
+    # R4: the helper takes the variant of the test, never one that fits the text.
+    calls, mirror = _calls(monkeypatch), _pinned(tmp_path / "mirror", monkeypatch)
+    stage = _bootstrap(tmp_path / "stage", _BOOTSTRAP, key_of)
+    state = _bootstrap(tmp_path / "state", _B + _E, key_of)
+    with pytest.raises(ValueError, match=error):
+        isolated_tofu.validate(stage, _STUB, tmp_path / "home", mirror, variants=variants)
+    with pytest.raises(ValueError, match=error):
+        isolated_tofu.init(state, tmp_path / "home", variants=variants)
+    assert calls == [] and not (tmp_path / "home").exists()
