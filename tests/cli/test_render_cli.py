@@ -1,0 +1,371 @@
+"""``infra render`` through ``main`` (plan Z1.5.9c, D1, D6, D7, D9; plan Z1.5.9e, T14; conditions
+W1, W5-W8, S8-S10, A1, A3, A5, Security 5-8). The tree is compared from the directory above
+the repository; the lock of modules of the tests comes only from ``with_test_modules``."""
+
+import inspect
+import json
+import os
+import shutil
+import sys
+from collections.abc import Callable, Iterator
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+import pytest
+import typer
+
+from fs_links import symlink, tree
+from infra.adapters.catalog import load_catalogs
+from infra.adapters.fs.discovery import discover, logical_cwd
+from infra.app import render as render_app
+from infra.cli import main as cli_main
+from infra.cli import render as render_cli
+from infra.cli.context_options import CONTEXT_COMMANDS
+from infra.cli.main import build_app, main
+from infra.cli.output import Envelope
+from infra.domain.render import GENERATED_FILES
+from render.render_data import bucket, stage_text
+from render.render_repo import FILES, copied, put, with_test_modules
+from render.render_repo import run as rendered
+from render.stack_data import TWO
+
+VALID = Path(__file__).resolve().parents[1] / "fixtures" / "tenancy" / "valid"
+GENERATED = f"{FILES}/generated"
+NAMES = f"{GENERATED}/names.lock.yaml"
+DATA = "projects/shop/envs/dev/stages/data/spec.yaml"
+PROD = "projects/shop/envs/prod/stages/net/spec.yaml"
+LISTED = [  # the files of the contract, in the order of sorted() (S8)
+    ".terraform.lock.hcl",
+    "backend.tf",
+    "encryption.tf",
+    "inputs.auto.tfvars.json",
+    "main.tf",
+    "names.lock.yaml",
+    "outputs.tf",
+    "providers.tf",
+    "variables.tf",
+    "versions.tf",
+]
+CANARY = "../zz-canary-7f3"
+WINDOWS = sys.platform == "win32"
+
+Run = Callable[..., tuple[int, str, str]]
+
+
+@pytest.fixture
+def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    for name in ("AWS_PROFILE", "AWS_DEFAULT_PROFILE", "SCW_PROFILE", "INFRA_DEBUG"):
+        monkeypatch.delenv(name, raising=False)
+    return copied(tmp_path)
+
+
+@pytest.fixture
+def run(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> Run:
+    def call(start: Path, *args: str, command: str = "render") -> tuple[int, str, str]:
+        monkeypatch.chdir(start)
+        monkeypatch.setenv("PWD", str(start))
+        code = main([command, *args])
+        captured = capsys.readouterr()
+        return code, captured.out, captured.err
+
+    return call
+
+
+@pytest.fixture
+def modules(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    with_test_modules(monkeypatch)
+    yield
+
+
+def envelope(out: str) -> dict[str, Any]:
+    Envelope.model_validate_json(out)
+    document: dict[str, Any] = json.loads(out)
+    return document
+
+
+def codes(out: str) -> list[str]:
+    return [f["code"] for f in envelope(out)["findings"]]
+
+
+def changed(before: dict[str, Any], after: dict[str, Any]) -> set[str]:
+    return {k for k in before.keys() | after.keys() if before.get(k) != after.get(k)}
+
+
+def clean(tmp_path: Path, *outputs: str) -> None:
+    """No absolute path, no bytes of a written file and no name from the lock (S7, S8)."""
+    both = "".join(outputs)
+    assert str(tmp_path) not in both and tmp_path.as_posix() not in both
+    assert "# Written by infra." not in both and "acme-shop-dev-" not in both
+
+
+def broken(repo: Path, rel: str) -> None:
+    text = (repo / rel).read_text(encoding="utf-8")
+    put(repo, rel, text.replace('owner: "platform-team"', 'owner: "Platform Team"').encode())
+
+
+# --- exit code 0 ---------------------------------------------------------------------------
+
+
+def test_a_render_writes_only_generated_of_the_stage(
+    repo: Path, run: Run, modules: None, tmp_path: Path
+) -> None:
+    expected = rendered(repo).files
+    assert b"# Written by infra." in expected["main.tf"]
+    assert b"acme-shop-dev-" in expected["names.lock.yaml"]
+    before = tree(tmp_path)
+    code, out, err = run(repo / FILES, "--json")
+    after = tree(tmp_path)
+    assert (code, err) == (0, "")
+    assert {k.rsplit("/", 1)[0] for k in changed(before, after)} <= {
+        f"repo/{FILES}",
+        f"repo/{GENERATED}",
+    }
+    assert {k: v for k, v in after.items() if k.startswith(f"repo/{GENERATED}/")} == {
+        f"repo/{GENERATED}/{name}": data for name, data in expected.items()
+    }
+    document = envelope(out)
+    data = document["data"]
+    assert (document["exit_code"], document["findings"]) == (0, [])
+    assert data == {
+        "project": "shop",
+        "environment": "dev",
+        "stage": "files",
+        "directory": GENERATED,
+        "files": LISTED,
+        "names_lock": "created",
+    }
+    assert sorted(GENERATED_FILES) == LISTED
+    clean(tmp_path, out, err)
+
+
+def test_the_state_of_the_lock_of_names_and_the_text(
+    repo: Path, run: Run, modules: None, tmp_path: Path
+) -> None:
+    assert run(repo / FILES)[0] == 0
+    code, out, err = run(repo / FILES)
+    assert (code, out, err) == (
+        0,
+        f"rendered {GENERATED} (10 files, names.lock.yaml unchanged)\n",
+        "",
+    )
+    assert "complete" not in out and "clean" not in out  # S9
+    put(repo, f"{FILES}/spec.yaml", stage_text(*TWO, bucket("media")).encode())
+    code, out, _ = run(repo, "files", "--project", "shop", "--env", "dev", "--json")
+    assert (code, envelope(out)["data"]["names_lock"]) == (0, "changed")
+    assert b"acme-shop-dev-media" in (repo / NAMES).read_bytes()
+    clean(tmp_path, out)
+
+
+def test_a_warning_of_the_day_of_the_cli_keeps_exit_code_zero(
+    repo: Path, run: Run, modules: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # W6, DevOps 3 of Z1.5.9a: the warning comes from a stage with postgres that is not rendered.
+    data = (VALID / "s3" / DATA).read_text(encoding="utf-8")
+    put(repo, DATA, data[: data.index('    - type: "bucket"')].encode())
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz: Any = None) -> Clock:
+            return cls(2028, 12, 1, tzinfo=UTC)  # 89 days before the end of postgres 16
+
+    monkeypatch.setattr(render_cli, "datetime", Clock)
+    code, out, err = run(repo / FILES)
+    assert code == 0 and "[SPEC-VERSION-002]" in err and out.startswith("rendered ")
+    code, out, _ = run(repo / FILES, "--json")
+    assert (code, codes(out)) == (0, ["SPEC-VERSION-002"])
+    assert envelope(out)["data"]["names_lock"] == "unchanged"
+
+
+# --- exit codes 1 and 2: the tree as it was --------------------------------------------------
+
+
+@pytest.mark.parametrize("rel", [f"{FILES}/spec.yaml", PROD], ids=["the-stage", "another-env"])
+def test_an_error_in_the_project_writes_nothing(
+    repo: Path, run: Run, modules: None, tmp_path: Path, rel: str
+) -> None:
+    if not (repo / rel).exists():
+        net = (repo / "projects/shop/envs/dev/stages/net/spec.yaml").read_text(encoding="utf-8")
+        prod = net.replace('environment: "dev"', 'environment: "prod"')
+        put(repo, rel, prod.replace('region: "eu-west-1"', 'region: "eu-central-1"').encode())
+    broken(repo, rel)
+    before = tree(tmp_path)
+    code, out, err = run(repo / FILES, "--json")
+    document = envelope(out)
+    assert (code, document["data"], err) == (1, None, "")
+    assert document["findings"] and "RENDER-WRITE-001" not in codes(out)
+    assert tree(tmp_path) == before and not (repo / GENERATED).exists()
+    clean(tmp_path, out)
+
+
+@pytest.mark.parametrize("earlier", [False, True], ids=["no-generated", "after-a-render"])
+def test_without_the_lock_of_modules_of_the_tests_nothing_is_written(
+    repo: Path, run: Run, tmp_path: Path, earlier: bool
+) -> None:
+    # D6, S8, Security 5: the product's lock of modules is empty until a release has one.
+    if earlier:
+        with pytest.MonkeyPatch.context() as patch:
+            with_test_modules(patch)
+            assert run(repo / FILES)[0] == 0
+    before = tree(tmp_path)
+    code, out, err = run(repo / FILES, "--json")
+    assert (code, envelope(out)["data"], err) == (2, None, "")
+    assert set(codes(out)) == {"RENDER-SUPPORT-001"}
+    assert tree(tmp_path) == before and (repo / GENERATED).exists() == earlier
+    clean(tmp_path, out)
+
+
+def test_a_catalogue_without_tags_is_blocked_at_the_cloud(
+    repo: Path, run: Run, modules: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    catalogs = load_catalogs()
+    untagged = {**catalogs, "aws": catalogs["aws"].model_copy(update={"tags": None})}
+    monkeypatch.setattr(render_cli, "load_catalogs", lambda: untagged)
+    before = tree(tmp_path)
+    code, out, _ = run(repo / FILES, "--json")
+    found = envelope(out)["findings"]
+    assert (code, envelope(out)["data"]) == (2, None)
+    assert {(f["code"], f["location"]["field"]) for f in found} == {
+        ("RENDER-SUPPORT-001", "spec.cloud")
+    }
+    assert tree(tmp_path) == before
+
+
+def test_a_stage_of_the_eu_provider_is_blocked(run: Run, modules: None, tmp_path: Path) -> None:
+    # Invariant 6: before any write, as every platform without a render.
+    root = tmp_path / "eu"
+    shutil.copytree(VALID / "scaleway", root)
+    text = stage_text(bucket("assets"), region="fr-par")
+    text = text.replace('cloud: "aws"', 'cloud: "scaleway"').replace('"dev"', '"eu"')
+    put(root, "projects/shop/envs/eu/stages/files/spec.yaml", text.encode())
+    before = tree(tmp_path)
+    code, out, _ = run(root / "projects/shop/envs/eu/stages/files", "--json")
+    found = [(f["code"], f["location"]["field"]) for f in envelope(out)["findings"]]
+    assert (code, found, envelope(out)["data"]) == (2, [("RENDER-SUPPORT-001", "spec.cloud")], None)
+    assert tree(tmp_path) == before
+
+
+@pytest.mark.parametrize("earlier", [False, True], ids=["no-generated", "after-a-render"])
+def test_another_client_is_blocked(
+    repo: Path, run: Run, modules: None, tmp_path: Path, earlier: bool
+) -> None:
+    # Security 7: one client per call.
+    if earlier:
+        assert run(repo / FILES)[0] == 0
+    before = tree(tmp_path)
+    code, out, _ = run(repo / FILES, "--client", "other", "--json")
+    assert (code, codes(out), envelope(out)["data"]) == (2, ["CONTEXT-CLIENT-001"], None)
+    assert tree(tmp_path) == before
+
+
+def test_repo_b_from_a_stage_of_repo_a_writes_only_in_b(
+    run: Run, modules: None, tmp_path: Path
+) -> None:
+    # Security 7: one repository per call.
+    first, second = copied(tmp_path / "a"), copied(tmp_path / "b")
+    before = tree(tmp_path)
+    code, out, _ = run(
+        first / FILES, "files", "--repo", str(second), "--project", "shop", "--env", "dev", "--json"
+    )
+    after = tree(tmp_path)
+    assert code == 0, out
+    assert {k.rsplit("/", 1)[0] for k in changed(before, after)} <= {
+        f"b/repo/{FILES}",
+        f"b/repo/{GENERATED}",
+    }
+    assert (second / NAMES).is_file() and not (first / GENERATED).exists()
+
+
+# --- STAGE is data (S10, Security 6) --------------------------------------------------------
+
+STAGES = [
+    "../x",
+    "files/../files",
+    "Files",
+    "..\\files",
+    "bootstrap",
+    "",
+    "files\x1b[31m",
+    "files/",
+    "files.",
+    "files ",
+    ".",
+    "net",
+    CANARY,
+]
+
+
+# "net" from the root is a stage of the environment, so only from the directory of "files".
+CASES = [(s, w) for s in STAGES for w in ("stage", "root") if (s, w) != ("net", "root")]
+
+
+@pytest.mark.parametrize(("stage", "where"), CASES, ids=[f"{s!r}-{w}" for s, w in CASES])
+def test_a_stage_that_is_not_the_one_of_the_directory_writes_nothing(
+    repo: Path, run: Run, modules: None, tmp_path: Path, stage: str, where: str
+) -> None:
+    start, more = (
+        (repo / FILES, ()) if where == "stage" else (repo, ("--project", "shop", "--env", "dev"))
+    )
+    before = tree(tmp_path)
+    expected = "CONTEXT-MISMATCH-001" if where == "stage" else "CONTEXT-STAGE-001"
+    for mode in ((), ("--json",)):
+        code, out, err = run(start, stage, *more, *mode)
+        assert code == 1
+        if mode:
+            assert (codes(out), envelope(out)["data"]) == ([expected], None)
+        else:
+            assert out == "" and f"[{expected}]" in err
+        assert tree(tmp_path) == before
+        assert CANARY not in out + err and "zz-canary" not in out + err
+        clean(tmp_path, out, err)
+
+
+# --- the contract of the command ------------------------------------------------------------
+
+
+def test_render_and_validate_start_from_the_same_directory(
+    repo: Path, run: Run, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # A1: the directory the user reached, also through a link (POSIX), not Path.cwd().
+    start = repo / FILES
+    if not WINDOWS:
+        symlink(tmp_path / "alias", start, directory=True)
+        start = tmp_path / "alias"
+    starts: list[tuple[Path, Path | None]] = []
+
+    def spied(real: Any) -> Any:
+        def call(begin: Path, explicit: Path | None) -> Any:
+            starts.append((begin, explicit))
+            return real(begin, explicit)
+
+        return call
+
+    monkeypatch.setattr(cli_main, "discover", spied(discover))
+    monkeypatch.setattr(render_cli, "discover", spied(discover))
+    assert run(start, command="validate")[0] == 0
+    assert run(start)[0] == 2
+    assert starts == [(start, None), (start, None)]
+    assert logical_cwd(os.environ) == start
+
+
+def test_the_parameters_are_those_of_the_contract() -> None:
+    # D1, D6, S8, Security 5: no hidden way to a lock of modules.
+    command = typer.main.get_command(build_app()).commands["render"]  # type: ignore[attr-defined]
+    params = [(p.name, p.opts) for p in command.params]
+    assert params == [
+        ("stage", ["stage"]),
+        ("repo", ["--repo"]),
+        ("client", ["--client"]),
+        ("project", ["--project"]),
+        ("env", ["--env"]),
+        ("aws_profile", ["--aws-profile"]),
+        ("scw_profile", ["--scw-profile"]),
+    ]
+    assert not any(
+        getattr(p, "hidden", False) or getattr(p, "envvar", None) for p in command.params
+    )
+    assert list(inspect.signature(render_cli.register_render).parameters) == ["app"]
+    assert render_cli.NO_MODULES is render_app.NO_MODULES and not render_cli.NO_MODULES
+    source = Path(inspect.getfile(render_cli)).read_text(encoding="utf-8")
+    assert "os.environ" not in source and "getenv" not in source and "import os" not in source
+    assert ("render",) in CONTEXT_COMMANDS

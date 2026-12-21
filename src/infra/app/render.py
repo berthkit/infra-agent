@@ -7,8 +7,9 @@ of every environment together show a collision; a stage that does not exist is
 stage, which is untrusted: no file is a first render, and any other problem stops before the
 mapping, never with names computed in place of frozen ones (D4). The sources of the modules
 and the place of the state run both, so every block comes at once (D5). Last the check of
-the product (``generated_files``). Nothing is written: the caller gets the bytes (D1; the
-writing comes with Z1.5.9c). The warnings of the checks travel with every result and stop.
+the product (``generated_files``). ``render_stage`` writes nothing: the caller gets the bytes
+(D1), and ``write_rendered`` hands them to the port of ``generated/`` (plan Z1.5.9e). The
+warnings of the checks travel with every result and stop.
 """
 
 import datetime as dt
@@ -16,7 +17,9 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 from types import MappingProxyType
-from typing import Final
+from typing import Final, Literal
+
+from pydantic import JsonValue
 
 from infra.app.state_backend import state_backend
 from infra.app.validate import EnvironmentsOf, ProjectCheck, ReaderOf, validate_project
@@ -40,13 +43,23 @@ from infra.domain.render import (
     stage_mapping,
     state_files,
 )
+from infra.domain.render.generated import LOCK_FILE
 from infra.domain.results import Blocked, Failed, Finding, Location
 from infra.domain.spec.check import SPEC
 from infra.domain.spec.rules import stage_dirs
+from infra.ports.generated_files import GeneratedFiles
 from infra.ports.names_lock import NamesLockFiles
 from infra.ports.repo_context import RepoContext
 
-__all__ = ["NO_MODULES", "STAGE", "RenderRequest", "RenderedStage", "render_stage"]
+__all__ = [
+    "NO_MODULES",
+    "STAGE",
+    "RenderRequest",
+    "RenderResult",
+    "RenderedStage",
+    "render_stage",
+    "write_rendered",
+]
 
 STAGE: Final = "CONTEXT-STAGE-001"
 # The lock of modules of this release of infra: empty until Z1.5.1, so every render blocks
@@ -192,3 +205,47 @@ def render_stage(
         before,
         warnings,
     )
+
+
+NamesLockChange = Literal["created", "changed", "unchanged"]
+
+
+def names_lock_change(before: bytes | None, after: bytes) -> NamesLockChange:
+    """``created`` without a lock before, ``unchanged`` for equal bytes, else ``changed``; from
+    the bytes alone, never from the disk (W5)."""
+    if before is None:
+        return "created"
+    return "unchanged" if before == after else "changed"
+
+
+@dataclass(frozen=True)
+class RenderResult:
+    """A stage written to its ``generated/``: names and states only, never the bytes of a
+    file or a name from the lock."""
+
+    rendered: RenderedStage
+    names_lock: NamesLockChange
+
+    def data(self) -> dict[str, JsonValue]:
+        stage = self.rendered
+        files: list[JsonValue] = list(sorted(stage.files))  # by code point on every system
+        return {
+            "project": stage.project,
+            "environment": stage.environment,
+            "stage": stage.stage,
+            "directory": stage.directory.as_posix(),
+            "files": files,
+            "names_lock": self.names_lock,
+        }
+
+    def text(self) -> str:
+        directory, count = self.rendered.directory.as_posix(), len(self.rendered.files)
+        return f"rendered {directory} ({count} files, {LOCK_FILE} {self.names_lock})\n"
+
+
+def write_rendered(rendered: RenderedStage, files: GeneratedFiles) -> RenderResult:
+    """Write ``rendered`` through the port, which alone fixes the order: the mapping goes as it
+    is (W3). Raises what the port raises: ``Failed``, or ``LeftBehind`` after an interruption."""
+    files.replace_generated(rendered.directory, rendered.files, rendered.lock_before)
+    after = rendered.files[LOCK_FILE]
+    return RenderResult(rendered, names_lock_change(rendered.lock_before, after))

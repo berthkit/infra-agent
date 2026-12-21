@@ -13,11 +13,19 @@ from typing import Annotated
 
 import typer
 
+from infra.adapters.fs.discovery import logical_cwd
 from infra.domain.context import ContextRequest
 
 # Command paths (without "infra") that resolve a context.
 CONTEXT_COMMANDS: frozenset[tuple[str, ...]] = frozenset(
-    {("context",), ("blueprint", "expand"), ("spec", "show"), ("log", "verify"), ("validate",)}
+    {
+        ("context",),
+        ("blueprint", "expand"),
+        ("spec", "show"),
+        ("log", "verify"),
+        ("validate",),
+        ("render",),
+    }
 )
 CONTEXT_OPTIONS = ("--repo", "--client", "--project", "--env", "--aws-profile", "--scw-profile")
 
@@ -66,3 +74,10 @@ def context_request(
         scw_profile_flag=scw_profile,
         scw_profile_env=environ.get("SCW_PROFILE"),
     )
+
+
+def start_directory(environ: Mapping[str, str] = os.environ) -> Path:
+    """The directory a command starts the search for the repository from: the one the user
+    reached (``PWD`` on POSIX), as in ``infra validate``; a command module then needs no
+    ``os.environ`` of its own (plan Z1.5.9e, A1)."""
+    return logical_cwd(environ)

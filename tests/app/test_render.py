@@ -1,11 +1,13 @@
 """``render_stage``: from a stage of the fixture repository to its files (plan Z1.5.9a, T1-T7;
-W4, W5, W7; conditions Security 6). The repository is the one of ``render.render_repo``."""
+W4, W5, W7; conditions Security 6), and ``write_rendered`` with a stand-in port (plan Z1.5.9e,
+T16). The repository is the one of ``render.render_repo``."""
 
 import dataclasses
 import datetime as dt
 import os
 import sys
 from pathlib import Path, PurePosixPath
+from types import MappingProxyType
 from typing import Any
 
 import pytest
@@ -232,3 +234,63 @@ def test_a_template_outside_the_checks_ends_the_render(repo: Path) -> None:
     found = raised(Failed, repo, templates=templates)
     assert {f.code for f in found} == {"RENDER-CODE-001"}
     assert all(f.message.startswith("outputs.tf:") and "calc" not in f.message for f in found)
+
+
+# --- write_rendered (plan Z1.5.9e, T16; W3, W5) -------------------------------------------
+
+
+class Port:
+    """A stand-in of GeneratedFiles that keeps its calls, or raises ``error``."""
+
+    def __init__(self, error: Failed | None = None) -> None:
+        self.calls: list[tuple[PurePosixPath, Any, bytes | None]] = []
+        self.error = error
+
+    def replace_generated(
+        self, directory: PurePosixPath, files: Any, lock_before: bytes | None
+    ) -> None:
+        self.calls.append((directory, files, lock_before))
+        if self.error is not None:
+            raise self.error
+
+
+def rendered(lock: bytes, before: bytes | None) -> render.RenderedStage:
+    files = MappingProxyType({"main.tf": b"m\n", "names.lock.yaml": lock, "backend.tf": b"b\n"})
+    directory = PurePosixPath(FILES, "generated")
+    return render.RenderedStage("shop", "dev", "files", directory, files, before, ())
+
+
+@pytest.mark.parametrize(
+    ("before", "state"),
+    [(None, "created"), (b"lock\n", "unchanged"), (b"other\n", "changed")],
+)
+def test_write_rendered_gives_the_port_the_stage_as_it_is(before: bytes | None, state: str) -> None:
+    # The mapping goes unsorted and uncopied: the adapter alone fixes the order (W3).
+    stage = rendered(b"lock\n", before)
+    port = Port()
+    result = render.write_rendered(stage, port)
+    ((directory, files, lock_before),) = port.calls
+    assert directory == stage.directory and files is stage.files and lock_before is before
+    assert list(files) == ["main.tf", "names.lock.yaml", "backend.tf"]
+    assert result.rendered is stage and result.names_lock == state
+    assert render.names_lock_change(before, b"lock\n") == state
+
+
+def test_the_result_names_files_and_the_state_of_the_lock_only() -> None:
+    result = render.write_rendered(rendered(b"secret-name\n", None), Port())
+    assert result.data() == {
+        "project": "shop",
+        "environment": "dev",
+        "stage": "files",
+        "directory": f"{FILES}/generated",
+        "files": ["backend.tf", "main.tf", "names.lock.yaml"],
+        "names_lock": "created",
+    }
+    assert result.text() == f"rendered {FILES}/generated (3 files, names.lock.yaml created)\n"
+
+
+def test_a_failure_of_the_port_passes_unchanged() -> None:
+    error = Failed(Finding(source="render", severity="error", code="RENDER-WRITE-001", message="x"))
+    with pytest.raises(Failed) as caught:
+        render.write_rendered(rendered(b"lock\n", None), Port(error))
+    assert caught.value is error
