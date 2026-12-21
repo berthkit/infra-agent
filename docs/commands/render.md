@@ -24,7 +24,9 @@ Before anything is written, the whole project passes the checks of [infra valida
 
 - With exit code 0 only the files of `generated/` of the stage were written; other entries in `generated/` (such as `override.tf`) stay as they are, and OpenTofu loads every `.tf` file there, so review a file that `infra` did not write before `tofu plan`.
 - Without `RENDER-WRITE-001` among the findings the repository is as it was before the call: `generated/` is not made, or stays as it was.
-- With `RENDER-WRITE-001` at most the files of `generated/` of this stage changed. Do not run `tofu` in it before a later `infra render` succeeds; that render writes all of the files.
+- With `RENDER-WRITE-001` at most the files of `generated/` of this stage changed. Do not run `tofu` in it before a later `infra render` succeeds; that render writes all of the files. An interruption (Ctrl+C) or an unexpected error after the first file was replaced, also while cleaning up, carries this code next to `CLI-INTERRUPTED-001` or `CLI-INTERNAL-001`.
+- Bounds: a run that ended without a result (process killed, console closed, power lost), or with exit code 1 and only `CLI-INTERRUPTED-001` or `CLI-OUTPUT-001`, may have changed `generated/`. The output does not tell whether writing had started, so treat every such run as `RENDER-WRITE-001`: run `infra render` successfully before `tofu`. A second interruption during the clean-up may leave `.<name>.infra-tmp-<hex>` files.
+- On Windows a temporary file opened through a link gives `INPUT-PATH-001` with `RENDER-WRITE-001`: an empty file may have been made at the target of the link, also outside the repository; inspect and remove it.
 - A leftover `.<name>.infra-tmp-<hex>` file in `generated/` can be removed; do not commit it.
 - On Windows a read-only file at the name of a file of `generated/` ends with `RENDER-WRITE-001`, and no file is replaced.
 - New files get the mode of the umask of the process (POSIX).

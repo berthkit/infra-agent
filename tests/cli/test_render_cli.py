@@ -5,6 +5,7 @@ the repository; the lock of modules of the tests comes only from ``with_test_mod
 import inspect
 import json
 import os
+import re
 import shutil
 import sys
 from collections.abc import Callable, Iterator
@@ -17,6 +18,7 @@ import typer
 
 from fs_links import symlink, tree
 from infra.adapters.catalog import load_catalogs
+from infra.adapters.fs import generated_files
 from infra.adapters.fs.discovery import discover, logical_cwd
 from infra.app import render as render_app
 from infra.cli import main as cli_main
@@ -97,6 +99,7 @@ def clean(tmp_path: Path, *outputs: str) -> None:
     both = "".join(outputs)
     assert str(tmp_path) not in both and tmp_path.as_posix() not in both
     assert "# Written by infra." not in both and "acme-shop-dev-" not in both
+    assert not re.search(r"infra-tmp-[0-9a-f]{16}", both)  # Security 9
 
 
 def broken(repo: Path, rel: str) -> None:
@@ -274,6 +277,112 @@ def test_repo_b_from_a_stage_of_repo_a_writes_only_in_b(
         f"b/repo/{GENERATED}",
     }
     assert (second / NAMES).is_file() and not (first / GENERATED).exists()
+
+
+# --- interrupted after the write started (E4, A4, A7; Security 1, 2, 9) ----------------------
+
+
+def after_first_replacement(monkeypatch: pytest.MonkeyPatch, error: BaseException) -> None:
+    """The first ``os.replace`` replaces its file, then ``error`` comes."""
+    original = os.replace
+
+    def replace(src: Any, dst: Any) -> None:
+        monkeypatch.setattr(os, "replace", original)
+        original(src, dst)
+        raise error
+
+    monkeypatch.setattr(os, "replace", replace)
+
+
+def files_of(repo: Path) -> dict[str, bytes]:
+    return {name: (repo / GENERATED / name).read_bytes() for name in GENERATED_FILES}
+
+
+@pytest.mark.parametrize("earlier", [False, True], ids=["made-now", "existing"])
+def test_an_interruption_after_the_first_replacement_carries_render_write(
+    repo: Path,
+    run: Run,
+    modules: None,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    earlier: bool,
+) -> None:
+    if earlier:
+        assert run(repo / FILES)[0] == 0
+    expected = dict(rendered(repo).files)
+    after_first_replacement(monkeypatch, KeyboardInterrupt())
+    code, out, err = run(repo / FILES, "--json")
+    assert (code, codes(out), envelope(out)["data"]) == (
+        1,
+        ["CLI-INTERRUPTED-001", "RENDER-WRITE-001"],
+        None,
+    )
+    assert "Nothing was replaced." not in out  # also next to a generated/ made by this run
+    clean(tmp_path, out, err)
+    assert run(repo / FILES)[0] == 0 and files_of(repo) == expected
+
+
+@pytest.mark.parametrize("earlier", [False, True], ids=["made-now", "existing"])
+def test_an_interruption_before_the_first_replacement_changes_nothing(
+    repo: Path,
+    run: Run,
+    modules: None,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    earlier: bool,
+) -> None:
+    # Phase 3, not os.replace: the code means that the tree may have changed (Security R2-2).
+    if earlier:
+        assert run(repo / FILES)[0] == 0
+    real, calls = os.fsync, []
+
+    def fsync(fd: int) -> None:
+        calls.append(fd)
+        if len(calls) == 3:
+            raise KeyboardInterrupt
+        real(fd)
+
+    monkeypatch.setattr(os, "fsync", fsync)
+    before = tree(tmp_path)
+    code, out, _ = run(repo / FILES, "--json")
+    assert (code, codes(out)) == (1, ["CLI-INTERRUPTED-001"])
+    assert tree(tmp_path) == before and (repo / GENERATED).exists() == earlier
+
+
+def test_an_interruption_of_the_last_clean_up_carries_render_write(
+    repo: Path, run: Run, modules: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A7, Security R2-3: the clean-up after the tenth replacement, not the one after an error.
+    expected, real, seen = dict(rendered(repo).files), generated_files._Write.clean, []
+
+    def interrupted(self: Any, made: Any) -> Any:
+        seen.append((self.replaced, len(self.temps)))
+        if len(seen) == 1:
+            raise KeyboardInterrupt
+        return real(self, made)
+
+    monkeypatch.setattr(generated_files._Write, "clean", interrupted)
+    code, out, err = run(repo / FILES, "--json")
+    clean(tmp_path, out, err)
+    found = envelope(out)["findings"]
+    assert seen[0] == (len(GENERATED_FILES), 0) and files_of(repo) == expected
+    assert (code, codes(out)) == (1, ["CLI-INTERRUPTED-001", "RENDER-WRITE-001"])
+    assert found[1]["location"]["path"] == GENERATED
+    assert "at this file" not in found[1]["message"] and "Nothing was replaced." not in out
+    code, out, _ = run(repo / FILES, "--json")
+    assert (code, envelope(out)["data"]["names_lock"]) == (0, "unchanged")
+
+
+def test_an_unexpected_error_after_the_first_replacement_carries_render_write(
+    repo: Path, run: Run, modules: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    after_first_replacement(monkeypatch, RuntimeError(f"{tmp_path} zz-secret"))
+    code, out, err = run(repo / FILES, "--json")
+    found = envelope(out)["findings"]
+    assert (code, codes(out)) == (1, ["CLI-INTERNAL-001", "RENDER-WRITE-001"])
+    assert found[0]["message"].startswith("Unexpected error: RuntimeError.")
+    assert "zz-secret" not in out + err
+    clean(tmp_path, out, err)
 
 
 # --- STAGE is data (S10, Security 6) --------------------------------------------------------

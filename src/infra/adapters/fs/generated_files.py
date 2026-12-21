@@ -11,19 +11,20 @@ missing or a regular file, and on Windows not read-only; (5) ``names.lock.yaml``
 again and must still be the lock the render read; (6) ``os.replace`` puts the lock first, then the
 other files by name, each target checked right before and its identity and path right after;
 (7) only the temporary files of this call are removed, and the ``generated`` it made when
-nothing was replaced, never recursively.
+nothing was replaced, never recursively; a temporary file counts as gone only below the same
+``generated`` as in (2) (plan Z1.5.9e, E5).
 
 Without ``RENDER-WRITE-001`` among the findings the repository is as it was before the call;
-with it at most the files of this ``generated/`` changed. Two bounds, on every system, for
-a process that may write in the directory of the stage. The replacement goes by path, so a
-window stays between the last check and ``os.replace``: swapping ``generated`` for a link or a
-junction in that window can move one file of the closed set of names outside the repository
-before the check after the replacement reports it (``INPUT-PATH-001`` with
-``RENDER-WRITE-001``). The clean-up checks only that the directory above a missing temporary
-file is a real directory, not that it is the same ``generated``: moving ``generated`` away,
-putting a junction and then an empty directory in its place and restoring it during the run
-can leave temporary files with ``INPUT-PATH-001`` alone (an identity check: Z1.5.9e). A
-finding names the kind of an error and a path of the closed set, never ``str(exc)`` or a
+with it at most the files of this ``generated/`` changed. Every failure, interruption or
+unexpected error from the first attempt to replace a file to the return, the final clean-up
+included, carries it: an interruption or another error comes as ``LeftBehind`` (E4). Bounds:
+a run killed without a result, an interruption after the return, and a second interruption
+during the clean-up are not covered. And one, on every system, for a process that may write
+in the directory of the stage: the replacement goes by path, so a window stays between the
+last check and ``os.replace``; swapping ``generated`` for a link or a junction in that window
+can move one file of the closed set of names outside the repository before the check after
+the replacement reports it (``INPUT-PATH-001`` with ``RENDER-WRITE-001``; ``dir_fd`` later).
+A finding names the kind of an error and a path of the closed set, never ``str(exc)`` or a
 temporary name.
 """
 
@@ -41,7 +42,7 @@ from infra.adapters.fs.paths import RepoRoot, check_opened, inside, is_link, pat
 from infra.adapters.fs.repo_files import TEMP_SUFFIX, UNKNOWN, Made, identity, make_dir
 from infra.domain.render.generated import GENERATED_FILES, LOCK_FILE
 from infra.domain.repo_paths import parts_problem, segment_problem
-from infra.domain.results import Failed, Finding, Location
+from infra.domain.results import Failed, Finding, LeftBehind, Location
 from infra.domain.yaml_input import MAX_BYTES
 
 WRITE: Final = "RENDER-WRITE-001"
@@ -81,6 +82,15 @@ _TEMP_LEFT: Final = (
     "A temporary file .<name>.infra-tmp-<hex> of this file could not be removed after an"
     " error; remove it and do not commit it."
 )
+_THROUGH_LINK: Final = (
+    "The temporary file of this file was opened through a link; on Windows an empty file may"
+    " have been made at its target: inspect and remove it."
+)
+_STOPPED: Final = (
+    "Writing generated/ stopped at this file; it and the files before it may be replaced, so"
+    " generated/ may be partly new."
+)
+_STOPPED_LAST: Final = "Writing generated/ stopped while cleaning up after every file was replaced."
 _DIR_LEFT: Final = (
     "The directory generated/ this run made could not be removed after an error; remove it"
     " when it is empty."
@@ -114,14 +124,15 @@ def _ordered(directory: PurePosixPath, files: Mapping[str, bytes]) -> list[str]:
 
 
 class _Write:
-    """The state of one write: its temporary files, in the order of the replacement, and
-    how many files were replaced."""
+    """The state of one write: its temporary files, in the order of the replacement, how
+    many files may be replaced and the identity of ``generated``."""
 
     def __init__(self, root: RepoRoot, directory: PurePosixPath) -> None:
         self.root = root
         self.directory = directory
         self.temps: list[Made] = []  # rel: the target; path: the temporary file
-        self.replaced = 0
+        self.replaced = 0  # counted before os.replace, taken back on its OSError (E4)
+        self.home = UNKNOWN  # the identity of generated from phase 2 (E5)
 
     def failure(self, rel: PurePosixPath, message: str) -> Finding:
         tail = _NOTHING if self.replaced == 0 else _PARTLY
@@ -131,6 +142,20 @@ class _Write:
             code=WRITE,
             message=message + tail + _ADVICE,
             location=Location(path=rel.as_posix()),
+        )
+
+    def stopped(self) -> Finding:
+        """E4: an interruption or an unexpected error after the first attempt to replace."""
+        rel, message = (
+            (self.temps[0].rel, _STOPPED) if self.temps else (self.directory, _STOPPED_LAST)
+        )
+        location = Location(path=rel.as_posix())
+        return Finding(
+            source=SOURCE,
+            severity="error",
+            code=WRITE,
+            message=message + _ADVICE,
+            location=location,
         )
 
     def os_failure(self, rel: PurePosixPath, verb: str, exc: OSError) -> Failed:
@@ -154,8 +179,11 @@ class _Write:
                 info = path.lstat()
             except OSError as exc:
                 raise self.os_failure(self.directory, "checked", exc) from None
+            if is_link(info):  # a junction is a directory to S_ISDIR (Security 4)
+                raise path_failure("The path goes through a link or a junction.", self.directory)
             if not stat.S_ISDIR(info.st_mode):
                 raise Failed(self.failure(self.directory, "generated is not a directory."))
+            self.home = identity(info)
             return None
         made: list[Made] = []
         try:
@@ -166,6 +194,7 @@ class _Write:
             if made and not _removed(made[0]):
                 raise Failed(*exc.findings, self.failure(self.directory, _DIR_LEFT)) from None
             raise
+        self.home = made[0].identity
         return made[0]
 
     def prepare(self, name: str, data: bytes) -> None:
@@ -186,11 +215,12 @@ class _Write:
                 try:
                     check_opened(self.root, temp_rel, path, handle.fileno(), single_link=True)
                 except Failed:  # the finding of check_opened names the temporary file
-                    raise path_failure(
+                    changed = path_failure(
                         "The temporary file of this file changed while it was being opened;"
                         " nothing was written to it.",
                         rel,
-                    ) from None
+                    )
+                    raise Failed(*changed.findings, self.failure(rel, _THROUGH_LINK)) from None
                 handle.write(data)
                 handle.flush()
                 os.fsync(handle.fileno())
@@ -235,11 +265,12 @@ class _Write:
 
     def _replace(self, own: Made) -> None:
         target = self.target(own.rel)
+        self.replaced += 1  # before the call: an interruption may come after the replacement
         try:
             own.path.replace(target)
         except OSError as exc:
+            self.replaced -= 1
             raise self.os_failure(own.rel, "replaced", exc) from None
-        self.replaced += 1
         self.temps.remove(own)
         try:
             info: os.stat_result | None = target.lstat()
@@ -253,16 +284,19 @@ class _Write:
         """Phase 7: remove the temporary files of this call, and ``made`` when nothing was
         replaced; only at the same identity, never a link or its target. The findings of
         what stayed."""
-        found = [self.failure(own.rel, _TEMP_LEFT) for own in self.temps if not _removed(own)]
+        found = [
+            self.failure(own.rel, _TEMP_LEFT) for own in self.temps if not _removed(own, self.home)
+        ]
         if made is not None and self.replaced == 0 and not _removed(made):
             found.append(self.failure(self.directory, _DIR_LEFT))
         return found
 
 
-def _removed(own: Made) -> bool:
+def _removed(own: Made, home: tuple[int, int] | None = None) -> bool:
     """Whether ``own`` (a file, or a directory without ``data``) is gone: removed now, missing
     or not this call's entry any more; a directory only by ``rmdir``. Missing counts only
-    below a real directory, whichever it is (impl-rv r1, 1; r2, 9: the bound above)."""
+    below a real directory, and with ``home`` (``generated`` for a temporary file) only
+    below that one: an unknown identity is never the same (plan Z1.5.9e, E5)."""
     try:
         info = own.path.lstat()
     except FileNotFoundError:
@@ -270,7 +304,8 @@ def _removed(own: Made) -> bool:
             above = own.path.parent.lstat()
         except OSError:
             return False
-        return stat.S_ISDIR(above.st_mode) and not is_link(above)
+        real = stat.S_ISDIR(above.st_mode) and not is_link(above)
+        return real and (home is None or (home != UNKNOWN and identity(above) == home))
     except OSError:
         return False
     if own.identity == UNKNOWN:
@@ -290,7 +325,9 @@ def _removed(own: Made) -> bool:
 def replace_generated(
     root: RepoRoot, directory: PurePosixPath, files: Mapping[str, bytes], lock_before: bytes | None
 ) -> None:
-    """The port ``GeneratedFiles`` (D2); raises ``Failed``."""
+    """The port ``GeneratedFiles`` (D2); raises ``Failed``, and ``LeftBehind`` when an
+    interruption or an unexpected error came after the first attempt to replace or left
+    something behind (E4)."""
     names = _ordered(directory, files)
     write = _Write(root, directory)
     made = write.made_directory()
@@ -301,9 +338,15 @@ def replace_generated(
             write.target(own.rel)
         write.same_lock(lock_before)  # right before the replacements (impl-rv r1, Security 7)
         write.replace_all()
+        left = write.clean(made)  # in the try too: an interruption here (Security 2)
     except Failed as exc:
         raise Failed(*exc.findings, *write.clean(made)) from None
-    except BaseException:
-        write.clean(made)
-        raise
-    write.clean(made)
+    except BaseException as exc:
+        found = write.clean(made)
+        if write.replaced:
+            found.insert(0, write.stopped())
+        if not found:
+            raise
+        raise LeftBehind(exc, *found) from exc
+    if left:
+        raise Failed(*left)
