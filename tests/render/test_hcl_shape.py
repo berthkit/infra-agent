@@ -10,6 +10,7 @@ import pytest
 
 from infra.adapters.templates import load_templates
 from infra.domain.render.providers import PROVIDER_LOCK_FILE
+from infra.domain.render.template import TEMPLATE_OUTPUTS
 from render.hcl_shape import GRAMMAR, shape_problems
 from render.stack_data import call_lines, files, module_lines
 
@@ -30,7 +31,8 @@ def after(name: str, line: str, extra: str) -> str:
 
 
 def test_the_grammar_has_the_seven_files_of_a_stage_and_the_lock() -> None:
-    assert sorted(GRAMMAR) == sorted((*load_templates(), PROVIDER_LOCK_FILE))
+    outputs = {output for output, _ in TEMPLATE_OUTPUTS.values()}
+    assert set(GRAMMAR) == {*outputs, PROVIDER_LOCK_FILE} and len(outputs) == 7
     assert {path.name for path in GOLDEN.rglob("*.tf")} == set(GRAMMAR) - {PROVIDER_LOCK_FILE}
 
 

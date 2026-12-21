@@ -13,10 +13,10 @@ import pytest
 
 from infra.adapters.templates import load_templates
 from infra.domain.naming import names_lock_bytes
-from infra.domain.render import GENERATED_FILES, generated, generated_files, shape
+from infra.domain.render import GENERATED_FILES, generated, generated_files, shape, state_files
 from infra.domain.results import Failed
 from render.stack_data import example_files
-from render.state_data import lock
+from render.state_data import BOOTSTRAP, lock
 from render.test_shape_corpus import P
 
 LOCK = names_lock_bytes(lock())
@@ -157,6 +157,18 @@ def test_without_both_checks_the_constructions_pass(monkeypatch: pytest.MonkeyPa
         assert generated_files(injected(snippet), LOCK)
 
 
+def test_the_render_of_an_environment_refuses_the_key_of_the_project() -> None:
+    # W1 of plan Z1.5.3b: the check of the product names no variant, so a whole encryption.tf
+    # of the key of the project is refused at each line that differs.
+    texts = example_files() | {
+        "encryption.tf": state_files(BOOTSTRAP, load_templates())["encryption.tf"]
+    }
+    assert problems(texts) == [
+        f"encryption.tf:{n}: outside the variant environment of the file"
+        for n in (5, 10, 13, 14, 18, 23)
+    ]
+
+
 def test_a_file_of_infra_without_a_grammar_ends_the_render(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -174,7 +186,8 @@ def test_every_file_meets_each_of_its_checks(name: str) -> None:
     # providers too; a comment only the list finds, in every .tf file.
     texts = example_files()
     end = texts[name].count("\n")
-    expected = [f"{name}:{end + 1}: outside the grammar of the file"]
+    grammar = "the variant environment" if name in shape.VARIANTS else "the grammar"
+    expected = [f"{name}:{end + 1}: outside {grammar} of the file"]
     texts[name] += "locals {\n"
     if name.endswith(".tf"):
         texts[name] += '# file("x")\n'

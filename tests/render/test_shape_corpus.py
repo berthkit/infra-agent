@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 from infra.domain.render import GENERATED_FILES
-from infra.domain.render.shape import GRAMMAR, forbidden_problems, shape_problems
+from infra.domain.render.shape import GRAMMAR, VARIANTS, forbidden_problems, shape_problems
 
 GOLDEN = Path(__file__).parents[1] / "golden" / "render"
 
@@ -123,7 +123,9 @@ def test_the_list_finds_a_token_a_block_and_a_type(line: str) -> None:
     assert forbidden_problems("main.tf", line + "\n") == [1]
 
 
-@pytest.mark.parametrize("path", sorted(GOLDEN.rglob("*.tf")), ids=lambda path: path.name)
+@pytest.mark.parametrize(
+    "path", sorted(GOLDEN.rglob("*.tf")), ids=lambda path: path.relative_to(GOLDEN).as_posix()
+)
 def test_every_golden_file_passes_the_list_alone(path: Path) -> None:
     assert forbidden_problems(path.name, path.read_text(encoding="utf-8")) == []
 
@@ -190,11 +192,25 @@ def test_the_grammar_of_every_file_refuses_every_hostile_line(name: str, line: s
     assert shape_problems(name, line + "\n")
 
 
+def whole(name: str) -> str:
+    """Nothing, or the golden file of a file with variants: a file of comments alone is no
+    whole variant (plan Z1.5.3b, D4)."""
+    return (GOLDEN / name).read_text(encoding="utf-8") if name in VARIANTS else ""
+
+
+@pytest.mark.parametrize("name", sorted(GRAMMAR))
+@pytest.mark.parametrize("line", CODE_LINES)
+def test_no_pattern_of_any_file_takes_a_hostile_line(name: str, line: str) -> None:
+    # Each pattern of GRAMMAR, so of every variant too (W5 of plan Z1.5.3b).
+    assert not any(pattern.fullmatch(line) for pattern in GRAMMAR[name])
+
+
 @pytest.mark.parametrize("name", sorted(n for n in GRAMMAR if n.endswith(".tf")))
 @pytest.mark.parametrize("line", COMMENT_LINES)
 def test_the_list_refuses_a_hostile_comment_in_every_tf_file(name: str, line: str) -> None:
-    assert shape_problems(name, line + "\n") == []
-    assert forbidden_problems(name, line + "\n") == [1]
+    text = whole(name) + line + "\n"
+    assert shape_problems(name, text) == []
+    assert forbidden_problems(name, text) == [text.count("\n")]
 
 
 @pytest.mark.parametrize("name", sorted(GRAMMAR))
@@ -203,7 +219,7 @@ def test_the_list_refuses_a_hostile_comment_in_every_tf_file(name: str, line: st
 )
 def test_every_file_refuses_a_character_outside_printable_ascii(name: str, text: str) -> None:
     # Security 5: a BOM, a mark of direction, NUL and DEL, also in a comment, and no LF.
-    assert shape_problems(name, "# x\n") == []
+    assert shape_problems(name, whole(name) + "# x\n") == []
     assert shape_problems(name, text) == [
         f"{name}: a character outside printable ASCII and LF, or no LF at the end"
     ]

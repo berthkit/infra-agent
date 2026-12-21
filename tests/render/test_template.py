@@ -10,10 +10,14 @@ from jinja2 import nodes
 import infra
 from infra.adapters.templates import load_templates
 from infra.domain.render.hcl import HclText, literal
-from infra.domain.render.providers import PROVIDER_LOCK_FILE
-from infra.domain.render.template import TEMPLATES, render_template, template_environment
+from infra.domain.render.template import (
+    TEMPLATE_OUTPUTS,
+    TEMPLATES,
+    render_template,
+    template_environment,
+)
 from render.hcl_shape import shape_problems
-from render.stack_data import example_files
+from render.stack_data import template_files
 
 SRC = Path(infra.__file__).resolve().parent  # also where the package is installed (image)
 
@@ -206,6 +210,7 @@ def test_a_plain_loop_over_pairs_keeps_the_rule() -> None:
 
 @pytest.mark.parametrize("name", TEMPLATES)
 def test_every_template_gives_a_file_in_its_grammar(name: str) -> None:
-    """With the values of a stage and of its state (T8): Z1.5.3b adds its files here."""
-    assert set(example_files()) - {"inputs.auto.tfvars.json", PROVIDER_LOCK_FILE} == set(TEMPLATES)
-    assert shape_problems(name, example_files()[name]) == []
+    """With the values of a stage and of its state (T8), as the file and in the variant of
+    ``TEMPLATE_OUTPUTS`` (plan Z1.5.3b, T5)."""
+    output, variant = TEMPLATE_OUTPUTS[name]
+    assert shape_problems(output, template_files()[name], variant=variant) == []

@@ -7,7 +7,7 @@ The OpenTofu code of a stage, in `generated/` of the directory of the stage. Onl
 | File | Content |
 | --- | --- |
 | `backend.tf` | the S3 backend of the state: bucket, key, region and account of the backend of the project |
-| `encryption.tf` | the encryption of the state and the plan with the key of the environment |
+| `encryption.tf` | the encryption of the state and the plan with the key of the environment; in the stage `bootstrap`, with the key of the project |
 | `versions.tf` | the provider `hashicorp/aws` at exactly one version, the same for every stage of one release of `infra` |
 | `.terraform.lock.hcl` | the sums of the package of each provider of the stage, as `tofu providers lock` writes them ([Provider lock](#provider-lock)) |
 | `providers.tf` | the block `provider "aws"`: region, allowed account and tags, all from variables |
@@ -61,7 +61,7 @@ The label of the block is the identifier of the component, so the addresses of i
 
 ## Encryption aliases
 
-`encryption.tf` names the metadata of the encrypted state with a fixed alias: `infra-state-environment` for the key of the environment and `infra-state-project` for the key of the project (a later version). The alias is written into every encrypted state and plan. After the first state it cannot change: a state written with another alias can no longer be read.
+`encryption.tf` names the metadata of the encrypted state with a fixed alias: `infra-state-environment` for the key of the environment and `infra-state-project` for the key of the project (the stage `bootstrap`). `infra` checks `encryption.tf` as the whole of one of the two forms, line by line; a stage of an environment takes only the form of the key of the environment. The alias is written into every encrypted state and plan. After the first state it cannot change: a state written with another alias can no longer be read.
 
 ## What stops the render
 
