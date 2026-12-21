@@ -1,18 +1,20 @@
 """The ci workflow keeps its ci-ok gate complete and fail-closed (plan Z1.1.8, P2, P6).
 
 weekly.yml runs what ci.yml leaves out of a pull request with the same steps (plan
-Z1.1.15, P1, P3).
+Z1.1.15, P1, P3): since plan Z1.5.0 its test-weekly is the whole matrix of test.
 """
 
 import ast
+import copy
 import re
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
 import pytest
 from ruamel.yaml import YAML
 
-from uv_pins import _combinations, current_texts, uv_problems
+from uv_pins import _combinations, _resolve, current_texts, uv_problems
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github" / "workflows" / "ci.yml"
@@ -71,7 +73,7 @@ def test_every_job_has_a_timeout() -> None:
 def test_a_label_does_not_start_a_run() -> None:
     # A labeled run would put a second ci-ok on the same commit (plan P3).
     pull_request = _workflow()["on"]["pull_request"]
-    assert pull_request["types"] == ["opened", "synchronize", "reopened"]
+    assert pull_request == {"types": ["opened", "synchronize", "reopened"]}  # no path filter
     text = WORKFLOW.read_text(encoding="utf-8")
     assert "github.event.label" not in text
     assert "ci:macos" not in text  # the label is gone (plan Z1.1.11, P4)
@@ -85,17 +87,29 @@ def test_ci_runs_on_pull_requests_and_by_hand_only() -> None:
     assert "not behind main" in header
 
 
-def test_only_the_macos_job_is_conditional() -> None:
+def _expected_jobs() -> object:
+    tree = ast.parse(SCRIPT.read_text(encoding="utf-8"))
+    (node,) = [n for n in tree.body if isinstance(n, ast.Assign) and "EXPECTED_JOBS" in ast.dump(n)]
+    return ast.literal_eval(node.value)
+
+
+def test_only_the_gate_is_conditional() -> None:
+    # Plan Z1.5.0, WI-1: test, macOS among its cells, runs in every pull request.
     jobs = _jobs()
-    assert {name for name, job in jobs.items() if "if" in job} == {GATE, "test-macos"}
-    assert jobs["test-macos"]["if"] == "needs.changes.outputs.lock == 'true'"
-    assert jobs["test-macos"]["needs"] == ["changes"]
+    assert {name for name, job in jobs.items() if "if" in job} == {GATE}
+    assert not {"if", "needs", "continue-on-error"} & set(jobs["test"])
+    assert tuple(sorted(jobs[GATE]["needs"])) == _expected_jobs()
 
 
 def test_macos_runs_on_arm64_only() -> None:
-    # Decision 2026-12-16: the Intel job was most of the cost of a run.
-    runners = {name: str(job["runs-on"]) for name, job in (_jobs() | _weekly_jobs()).items()}
-    assert {name: r for name, r in runners.items() if "macos" in r} == {"test-macos": "macos-26"}
+    # Decision 2026-12-16: the Intel job was most of the cost of a run. Every cell counts.
+    for jobs, test in ((_jobs(), "test"), (_weekly_jobs(), "test-weekly")):
+        runners = {
+            name: {str(_resolve(job["runs-on"], combo)) for combo in _combinations(job)}
+            for name, job in jobs.items()
+        }
+        assert {name for name, found in runners.items() if "macos" in str(found)} == {test}
+        assert {runner for runner in runners[test] if "macos" in runner} == {"macos-26"}
     assert _workflow()["on"]["workflow_dispatch"] is None  # no input can skip it
 
 
@@ -228,6 +242,8 @@ def test_every_workflow_reads_only_and_bounds_its_jobs(path: Path) -> None:
         assert set(job.get("permissions", {}).values()) <= {"read"}, name
         for step in job["steps"]:
             assert "${{" not in step.get("run", ""), (name, step.get("name"))
+            if str(step.get("uses")).startswith("actions/checkout@"):  # plan Z1.5.0, WI-2
+                assert step["with"]["persist-credentials"] is False, name
 
 
 def test_weekly_runs_on_a_schedule_and_by_hand() -> None:
@@ -239,8 +255,7 @@ def test_weekly_runs_on_a_schedule_and_by_hand() -> None:
         "network-tests",
         "catalog-dates",
         "image-scan",
-        "test-macos",
-        "test-windows-py315",
+        "test-weekly",
         "image-arm64",
     }
     runs = "\n".join(step.get("run", "") for job in data["jobs"].values() for step in job["steps"])
@@ -275,10 +290,33 @@ def test_ci_and_weekly_audit_the_same_files() -> None:
     assert audit_runs("ci.yml") == audit_runs("weekly.yml") != []
 
 
-def test_the_macos_job_installs_the_whole_lock() -> None:
-    runs = [step.get("run") for step in _steps(_jobs()["test-macos"])]
-    assert "uv sync --locked" in runs
-    assert "uv run --locked pytest -q -rs" in runs
+# Plan Z1.5.0, WI-10: no cell may skip a check; only these steps have a condition.
+STEP_IFS = Counter({"runner.os == 'Windows'": 1, "matrix.python == '3.14'": 4})
+CHECKS = (
+    "uv sync --locked",
+    "uv run --locked ruff check",
+    "uv run --locked ruff format --check",
+    "uv run --locked mypy",
+    "uv run --locked pytest -q -rs",
+)
+
+
+def _step_problems(job: dict[str, Any]) -> list[str]:
+    steps = _steps(job)
+    problems = [] if Counter(s["if"] for s in steps if "if" in s) == STEP_IFS else ["step if"]
+    runs = [step.get("run") for step in steps if "if" not in step]
+    return problems + [f"{check}: missing or conditional" for check in CHECKS if check not in runs]
+
+
+def test_every_test_cell_runs_every_check() -> None:
+    assert _step_problems(_jobs()["test"]) == []
+
+
+def test_a_check_skipped_on_macos_is_found() -> None:
+    job = copy.deepcopy(_jobs()["test"])
+    (step,) = [step for step in _steps(job) if step.get("run") == CHECKS[-1]]
+    step["if"] = "runner.os != 'macOS'"
+    assert _step_problems(job) != []
 
 
 # --- what ci.yml leaves to weekly.yml (plan Z1.1.15, P1, P3) ---------------------------
@@ -294,18 +332,40 @@ def _pairs(job: dict[str, Any], *keys: str) -> set[tuple[str, ...]]:
     return {tuple(str(combo[key]) for key in keys) for combo in _combinations(job)}
 
 
-def _full(job: dict[str, Any]) -> list[dict[str, Any]]:
-    """The combinations of a job's matrix as if it had no exclude."""
-    matrix = {k: v for k, v in job["strategy"]["matrix"].items() if k != "exclude"}
-    return _combinations({"strategy": {"matrix": matrix}})
+def _cells(job: dict[str, Any]) -> list[tuple[str, str]]:
+    """(os, python) of every cell, sorted; a cell without either fails (plan Z1.5.0, WI-5)."""
+    combos = _combinations(job)
+    assert all(isinstance(c.get("os"), str) and isinstance(c.get("python"), str) for c in combos)
+    return sorted((combo["os"], combo["python"]) for combo in combos)
 
 
-def test_a_pull_request_tests_windows_only_with_3_14() -> None:
-    assert _pairs(_jobs()["test"], "os", "python") == {
+STATIONS = ("macos-26", "ubuntu-24.04", "ubuntu-24.04-arm", "windows-2025")  # ADR-025
+
+
+def test_a_pull_request_tests_windows_and_macos_only_with_3_14() -> None:
+    # Plan Z1.5.0, D2 and W2: macOS arm64 runs in every pull request.
+    assert _cells(_jobs()["test"]) == [
+        ("macos-26", "3.14"),
         ("ubuntu-24.04", "3.14"),
         ("ubuntu-24.04", "3.15"),
         ("windows-2025", "3.14"),
-    }
+    ]
+
+
+def test_weekly_tests_every_station_with_every_python() -> None:
+    # ADR-034: every pair at least weekly; each cell of a pull request is a weekly cell.
+    weekly = _weekly_jobs()["test-weekly"]
+    assert _cells(weekly) == [(o, p) for o in STATIONS for p in ("3.14", "3.15")]
+    assert all(combo in _combinations(weekly) for combo in _combinations(_jobs()["test"]))
+    assert "exclude" not in weekly["strategy"]["matrix"]
+
+
+def test_a_cell_without_python_is_found() -> None:
+    # F17: an include entry for a runner outside os adds a cell of its own, without python.
+    job = copy.deepcopy(_jobs()["test"])
+    job["strategy"]["matrix"]["include"].append({"os": "ubuntu-24.04-arm", "uv_archive": "x"})
+    with pytest.raises(AssertionError):
+        _cells(job)
 
 
 def test_a_pull_request_builds_only_the_amd64_image() -> None:
@@ -314,7 +374,7 @@ def test_a_pull_request_builds_only_the_amd64_image() -> None:
 
 @pytest.mark.parametrize(
     ("ci_job", "weekly_job"),
-    [("test", "test-windows-py315"), ("test-macos", "test-macos"), ("image", "image-arm64")],
+    [("test", "test-weekly"), ("image", "image-arm64")],
 )
 def test_weekly_runs_its_ci_twin_unchanged(ci_job: str, weekly_job: str) -> None:
     ci, weekly = _jobs()[ci_job], _weekly_jobs()[weekly_job]
@@ -322,30 +382,6 @@ def test_weekly_runs_its_ci_twin_unchanged(ci_job: str, weekly_job: str) -> None
         assert weekly.get(key) == ci.get(key), key
     assert set(weekly) <= set(ci) - {"needs", "if"}
     assert "permissions" not in weekly
-
-
-@pytest.mark.parametrize(
-    ("ci_job", "weekly_job", "keys"),
-    [("test", "test-windows-py315", ("os", "python")), ("image", "image-arm64", ("arch",))],
-)
-def test_ci_and_weekly_together_cover_the_whole_matrix(
-    ci_job: str, weekly_job: str, keys: tuple[str, ...]
-) -> None:
-    ci, weekly = _jobs()[ci_job], _weekly_jobs()[weekly_job]
-    full = _full(ci) if "exclude" in ci["strategy"]["matrix"] else None
-    weekly_combos = _combinations(weekly)
-    if full is not None:  # each weekly combination is one ci.yml excludes, with its values
-        assert all(combo in full for combo in weekly_combos), weekly_combos
-        assert all(combo not in _combinations(ci) for combo in weekly_combos)
-    together = _pairs(ci, *keys) | _pairs(weekly, *keys)
-    expected = {
-        ("os", "python"): {
-            (o, p) for o in ("ubuntu-24.04", "windows-2025") for p in ("3.14", "3.15")
-        },
-        ("arch",): {("amd64",), ("arm64",)},
-    }[keys]
-    assert together == expected
-    assert not _pairs(ci, *keys) & _pairs(weekly, *keys)
 
 
 def test_the_weekly_arm64_image_runs_on_an_arm_runner() -> None:
@@ -741,7 +777,9 @@ def test_a_weakened_gitleaks_step_is_found(case: str) -> None:
 
 
 def test_link_tests_cannot_skip_in_any_test_job() -> None:
-    # Plan Z1.2.2, D11 and N7: the path guard is proven on Linux, Windows and macOS.
-    jobs = _jobs()
-    for name in ("test", "test-macos"):
-        assert jobs[name]["env"]["INFRA_REQUIRE_FS_LINKS"] == "1", name
+    # Plan Z1.2.2, D11 and N7: the path guard is proven on Linux, Windows and macOS; the
+    # GPG tests on every Ubuntu, arm64 too (plan Z1.5.0, WI-4).
+    for job in (_jobs()["test"], _weekly_jobs()["test-weekly"]):
+        assert job["env"]["INFRA_REQUIRE_FS_LINKS"] == "1"
+        gpgv = "${{ startsWith(matrix.os, 'ubuntu') && '1' || '' }}"
+        assert job["env"]["INFRA_REQUIRE_GPGV"] == gpgv
