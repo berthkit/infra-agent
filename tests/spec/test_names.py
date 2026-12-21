@@ -329,9 +329,9 @@ def test_the_account_of_the_eu_provider_is_the_project_of_its_section() -> None:
         Placement("scaleway", EU_PROJECT, "fr-par"),
     )
     environment_ = own.project.environments["eu"]
-    assert names._account(environment_, "scaleway") == EU_PROJECT
-    assert names._account(environment_, "aws") is None
-    assert names._account(own.project.environments["prod"], "scaleway") is None
+    assert names.platform_account(environment_, "scaleway") == EU_PROJECT
+    assert names.platform_account(environment_, "aws") is None
+    assert names.platform_account(own.project.environments["prod"], "scaleway") is None
 
 
 def test_a_stage_of_the_eu_provider_on_the_real_catalogue() -> None:

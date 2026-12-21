@@ -13,9 +13,11 @@ import pytest
 
 from field_syntax import FIELD, check_fields
 from infra.domain.results import Failed, Finding
-from infra.domain.spec.environment import StageFile, stacks_in
+from infra.domain.spec.environment import StageFile, project_names, stacks_in
+from infra.domain.spec.names import LOCK_COLLISION_MESSAGE
 from infra.domain.yaml_input import DataPath, parse
 from spec.spec_repo import DATA_SHOWN, DATA_TEXT, SHOWN, TEXT, TODAY, catalogs, check, tenancy
+from spec.test_frozen_names import lock_at, own, regional, stage_lock
 
 MARKERS = ("ZQ Marker 7F", "zqmarker7f")
 
@@ -97,3 +99,35 @@ def test_no_marker_in_a_finding(net: str, data: str) -> None:
 )
 def test_the_pattern_of_the_register(field: str, valid: bool) -> None:
     assert bool(FIELD.fullmatch(field)) is valid
+
+
+# --- the locks of the stages (plan Z1.3.9c, T14 in the domain; conditions 13 and 17) ---------
+
+
+def test_no_value_of_a_lock_in_a_finding() -> None:
+    """A marker in a frozen name, in metadata and in a key of another environment is in no
+    finding; the component is shown, an identifier of up to 20 characters (S3), and every
+    field keeps the syntax of the contract register."""
+    marker, longest = MARKERS[1], "c" * 20
+    same = {"bucket": regional(f"{marker}-name")}
+    locks = [
+        stage_lock("eu-west", "aa", {longest: same}),
+        stage_lock("eu", "bb", {"two": same}),
+        stage_lock("eu", "cc", {"two": same}, client=marker),
+        stage_lock("eu", "dd", {"two": same}, project=marker),
+        stage_lock("eu", "ee", {"two": same}, key=marker),
+        stage_lock(marker, "ff", {"two": same}),
+    ]
+    result = project_names([], own(), catalogs(), locks=locks)
+    fields = [f.location.field for f in result.findings if f.location]
+    assert fields == [f"names.eu-west.{longest}.bucket", "names.eu.two.bucket"]
+    assert [f.code for f in result.blocked] == ["NAMES-LOCK-001"] * 4
+    for finding in (*result.findings, *result.blocked):
+        place = finding.location
+        assert place is not None
+        assert marker not in finding.message and marker not in (place.field or "")
+        assert marker not in (place.path or "") or place.path == lock_at(marker, "ff")
+    check_fields(result.findings)
+    assert all(FIELD.fullmatch(field or "") for field in fields)
+    assert "never change" not in LOCK_COLLISION_MESSAGE
+    assert "restore the file from the history" in LOCK_COLLISION_MESSAGE
