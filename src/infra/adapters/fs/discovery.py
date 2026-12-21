@@ -25,6 +25,7 @@ from typing import Final
 from infra.adapters.fs.decision_queue import LocalDecisionQueue
 from infra.adapters.fs.environment import RENAME, levels, list_environments
 from infra.adapters.fs.files import read_bytes
+from infra.adapters.fs.generated_files import replace_generated
 from infra.adapters.fs.paths import RepoRoot, client_level_above, inside
 from infra.adapters.fs.stages import LocalEnvironmentFiles
 from infra.adapters.fs.tenancy import load_tenancy_with, read_client
@@ -176,6 +177,12 @@ class LocalRepoContext:
         if isinstance(spelled, Finding):
             raise Failed(spelled)
         return data
+
+    def replace_generated(
+        self, directory: PurePosixPath, files: Mapping[str, bytes], lock_before: bytes | None
+    ) -> None:
+        """The port ``GeneratedFiles`` (plan Z1.5.9c, D2)."""
+        replace_generated(self._root, directory, files, lock_before)
 
 
 def discover(start: Path, explicit: Path | None, listing: Lister = _listing) -> LocalRepoContext:
