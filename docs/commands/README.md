@@ -15,6 +15,7 @@ infra [--version] [--json] [--help] COMMAND [ARGS]...
 | [infra init](init.md) | lays out a client repository (`.gitignore`, `.gitattributes`, README) without overwriting |
 | [infra context](context.md) | shows the client, project, environment, stage and profiles of the call; one client per call |
 | [infra validate](validate.md) | checks every `spec.yaml` of the project against the rules of the environment and the catalogues, offline |
+| [infra render](render.md) | renders the OpenTofu code of one stage into its `generated/`, offline; ends with exit code 2 until this version of `infra` has published modules |
 | `infra blueprint` | group: blueprints, ready sets of `spec.yaml` files for new stages. A blueprint is data of the `infra` package, not a file of the client repository; the expanded files belong to you and pass the same validation as files written by hand. Blueprints of this version: `bucket` ([README](../../src/infra/blueprints/bucket/README.md)), `bucket-scratch` ([README](../../src/infra/blueprints/bucket-scratch/README.md)) and `data` ([README](../../src/infra/blueprints/data/README.md)) |
 | [infra blueprint expand](blueprint-expand.md) | writes the `spec.yaml` files of new stages of an environment from a blueprint, offline, all or nothing |
 | `infra spec` | group: the specification ([spec.yaml](../formats/spec.md)) |
