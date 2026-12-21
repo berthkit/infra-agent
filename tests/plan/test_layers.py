@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-DOMAIN = Path(__file__).resolve().parents[2] / "src" / "infra" / "domain"
+DOMAIN = Path(str(pytest.importorskip("infra.domain").__file__)).parent
 # What the reader may import: the standard library it names, Pydantic and the results.
 ALLOWED = {
     "collections.abc",
