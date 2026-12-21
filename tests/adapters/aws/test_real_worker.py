@@ -27,6 +27,7 @@ from aws_isolated import FAKE_WORKER, HELPER, PYTHON, build, process_config, req
 from s3_log import access_in, target
 
 import infra
+from cloud_fuse import FUSE
 from infra.adapters.aws import decision_log, identity
 from infra.adapters.aws.decision_log import AwsLogBackendAdapter, S3DecisionLog
 from infra.adapters.aws.files import TempConfigStore, UserFilesReader
@@ -59,6 +60,8 @@ WORKER_NAMES = frozenset({identity.MODULE, identity.MODULE + ".__main__"})
 NAMES_THE_PACKAGE = {
     TESTS / "test_botocore_boundary.py": "the import boundary of botocore; starts no process",
 }
+# The cloud fuse names the worker module to refuse it, and only that (plan Z1.11.7i, F2).
+FUSE_NAMES = {TESTS / "cloud_fuse.py": frozenset({"identity.MODULE"})}
 # Not collected by pytest (no test_ prefix): the manual probe for the sandbox (U14), which
 # is meant to reach STS on the sandbox account.
 OUTSIDE_PYTEST = TESTS / "sandbox"
@@ -282,7 +285,8 @@ PROBE = "guard_probe"
 PORTS = "aws_guard_ports"
 LOG_BACKEND = "aws_log_backend"
 GUARDS = "account_guards"
-COMPOSITION = (PORTS, LOG_BACKEND, GUARDS)
+CLOUD_PORTS = "real_cloud_ports"  # plan Z1.11.7i, D2, A4
+COMPOSITION = (PORTS, LOG_BACKEND, GUARDS, CLOUD_PORTS)
 
 
 def _is_probe(name: str | None) -> bool:
@@ -387,6 +391,8 @@ def starts_the_worker(tree: ast.AST) -> set[str]:
         ("guards = account_guards()", {GUARDS}),
         ("from infra.cli.cloud import account_guards as g", {GUARDS}),
         ("cloud_command(cloud.account_guards)", {GUARDS}),
+        ("from infra.cli.cloud import real_cloud_ports", {CLOUD_PORTS}),
+        ("build_app(cloud=cloud.real_cloud_ports())", {CLOUD_PORTS}),
         (
             "subprocess.run([sys.executable, '-m', 'infra.adapters.aws.worker', 'r.json'])",
             {"the worker module's name"},
@@ -422,6 +428,7 @@ def test_every_real_subprocess_in_the_tests_goes_through_real_worker() -> None:
         found = starts_the_worker(ast.parse(path.read_text(encoding="utf-8"), str(path)))
         if path in NAMES_THE_PACKAGE:
             found -= {"the worker module's name"}
+        found -= FUSE_NAMES.get(path, frozenset())
         if found:
             offending[path.relative_to(TESTS).as_posix()] = found
     assert offending == {}, (
@@ -432,6 +439,9 @@ def test_every_real_subprocess_in_the_tests_goes_through_real_worker() -> None:
         assert "the worker module's name" in starts_the_worker(
             ast.parse(path.read_text(encoding="utf-8"))
         ), f"{path.name} no longer needs its entry in NAMES_THE_PACKAGE"
+    for path, names in FUSE_NAMES.items():
+        found = starts_the_worker(ast.parse(path.read_text(encoding="utf-8")))
+        assert names <= found, f"{path.name} no longer needs its entry in FUSE_NAMES"
 
 
 def test_the_sandbox_probe_is_not_collected() -> None:
@@ -524,6 +534,28 @@ def test_an_unmarked_replacement_of_the_log_runner_is_checked(
         real_worker.run_log(access, access.paths.directory / "log-x" / "request.json")
     monkeypatch.setattr(decision_log, "run_tool", real_worker.stand_in(_log_answer(passed)))
     real_worker.run_log(access, access.paths.directory / "log-x" / "request.json")
+
+
+@pytest.mark.usefixtures("home")
+def test_only_the_real_branch_lifts_the_cloud_fuse(
+    materialize: Callable[[IsolatedAwsConfig], IsolatedPaths], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Plan Z1.11.7i, F4: one run after check_before_start; a stand-in never lifts it.
+    seen: list[bool] = []
+    early = _log_answer(LogAnswer(error_step="credentials", error="process-failed"))
+
+    def answer(*args: Any, **kwargs: Any) -> ToolRun:
+        seen.append(FUSE.active)
+        return early(*args, **kwargs)  # type: ignore[no-any-return]
+
+    config = process_config("fail")
+    access = access_in(materialize(config).directory, request_for(config))
+    request = access.paths.directory / "log-x" / identity.REQUEST_FILE
+    monkeypatch.setattr(decision_log, "run_tool", answer)
+    real_worker.run_log(access, request)
+    monkeypatch.setattr(decision_log, "run_tool", real_worker.stand_in(answer))
+    real_worker.run_log(access, request)
+    assert (seen, FUSE.active) == ([False, True], True)
 
 
 @pytest.mark.parametrize(

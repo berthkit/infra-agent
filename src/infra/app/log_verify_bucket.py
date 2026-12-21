@@ -1,5 +1,5 @@
 """``infra log verify-bucket``: the chain of one stage in the log bucket and its protection
-(ADR-017, "Integralność przy odczycie" and "Ochrona"; plan Z1.11.7i, D4, D5, D7, D8).
+(ADR-017, the integrity at reading and the protection; plan Z1.11.7i, D4, D5, D7, D8).
 
 The chain is the stage of the current directory; the bucket only the frozen name of
 ``names.lock.yaml`` (``log_bucket``). Behind the account guard, with its ``WorkerAccess``:
