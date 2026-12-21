@@ -62,6 +62,7 @@ def run(repo: Path, start: Path | None = None) -> ValidateResult:
         found,
         found.environments,
         found.environment_reader,
+        found,
         load_catalogs(),
         today=TODAY,
     )

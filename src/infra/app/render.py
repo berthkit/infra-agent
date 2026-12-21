@@ -165,7 +165,14 @@ def render_stage(
     validation, a read, ``RENDER-CODE-001``) or ``Blocked`` (2: ``RENDER-SUPPORT-001``,
     ``NAMES-LOCK-00x``). ``modules`` is the lock of modules, ``NO_MODULES`` until Z1.5.1."""
     checked = validate_project(
-        request.context, repo, environments, readers, catalogs, today=today, no_project=_NO_PROJECT
+        request.context,
+        repo,
+        environments,
+        readers,
+        locks,
+        catalogs,
+        today=today,
+        no_project=_NO_PROJECT,
     )
     context, warnings = checked.context, checked.warnings
     if request.stage is not None and context.stage not in (None, request.stage):
