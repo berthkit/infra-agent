@@ -40,10 +40,12 @@ PLAN_FORMAT_VERSION: Final = "PLAN-FORMAT-002"
 PLAN_TOFU: Final = "PLAN-TOFU-001"
 PLAN_ACTION: Final = "PLAN-ACTION-001"
 SOURCE: Final = "plan"
-# The largest plan.json read. The plan of a stage with every value, the configuration and
-# the prior state is about 1 KiB per resource (21 KiB for the 20 of the contract test), so a
-# stage of a thousand resources with large policies stays below a few MiB. The limit bounds
-# the memory of the parser; a caller reads at most MAX_PLAN_BYTES + 1 bytes.
+# The largest plan.json read; a caller reads at most MAX_PLAN_BYTES + 1 bytes. A resource of
+# a provider with its values, configuration and prior state takes a few KiB (5000 buckets
+# with policies: 5.9 MiB), terraform_data about 1 KiB (21 KiB for the 20 of the contract
+# test). Parsing takes up to about 28 times the bytes in memory (32 MiB of empty containers:
+# about 0.9 GiB, reviews of Z1.8.1), so plans of providers larger than this need a measured
+# new limit, not a larger runner.
 MAX_PLAN_BYTES: Final = 32 * 1024 * 1024
 # The deepest nesting of objects and arrays, the document itself the first level. The plan
 # of the contract test has 11 levels; values of deep blocks and modules add some. Far below
@@ -52,9 +54,10 @@ MAX_DEPTH: Final = 128
 # An address in a finding is cut like approvals cut it (infra.domain.approval.resource).
 _SHOWN_ADDRESS: Final = 512
 _VERSION: Final = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+")
-# A text, ended by its quote or by the end of the input, or a bracket: an unended text
-# takes the rest, so the scan is linear and never shallower than the parser gets.
-_TOKEN: Final = re.compile(r'"(?:[^"\\]|\\.)*+(?:"|\Z)|[\[\]{}]', re.DOTALL)
+# A text, ended by its quote or by the end of the input (after a lone backslash too), or a
+# bracket. A text always matches from its quote, an unended one takes the rest, so the scan
+# is linear (no search again from each later quote) and never shallower than the parser gets.
+_TOKEN: Final = re.compile(r'"(?:[^"\\]|\\.)*+(?:"|\\?\Z)|[\[\]{}]', re.DOTALL)
 _ADVICE: Final = "make the plan again with the tofu of tools.lock.yaml (infra tools install)"
 
 

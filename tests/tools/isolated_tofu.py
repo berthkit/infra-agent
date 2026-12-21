@@ -132,10 +132,11 @@ PLAN_COMMANDS: Final = (
     ("plan", "-refresh=false", "-lock=false", "-input=false", "-no-color", "-out=plan.bin"),
     ("show", "-json", "-no-color", "plan.bin"),
 )
-# C11, a net besides the pins: nothing that reads outside the directory at plan.
+# C11, a net besides the pins: nothing that reads outside the directory at plan. A function
+# that reads files is refused by its name, whatever stands before its parenthesis (review D1).
 _OUTSIDE: Final = re.compile(
-    r"terraform\s*\{|provider|encryption|key_provider|\bmodule\b|provisioner|file\(|filebase64"
-    r"|fileset\(|templatefile\(|pathexpand\(|abspath\(|\bbackend\b(?!\s*=\s*\"local\")"
+    r"terraform\s*\{|provider|encryption|key_provider|\bmodule\b|provisioner|\w*file\w*"
+    r"|pathexpand|abspath|\bbackend\b(?!\s*=\s*\"local\")"
     r'|"?\bpath"?\s*+[=:]\s*+(?!"[A-Za-z0-9_-]+\.tfstate")'
 )
 

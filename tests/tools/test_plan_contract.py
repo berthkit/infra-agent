@@ -1,9 +1,10 @@
 """The reader of plan.json on the output of the tofu of the lock (plan Z1.8.1, D8, D9; review r1,
 C5, C10-C13, WA-2), and the boundary of its helper, in every pull request and without tofu.
 
-The real test runs with ``INFRA_REAL_TOOLS=1``: the jobs with the tools on Linux, macOS and
-the image. Its output, trimmed, is ``tests/fixtures/plan/tofu-1.13.12-actions.json``: the
-reading of both must be the same, so the fixture of the unit tests is the real output.
+The real test runs with ``INFRA_REAL_TOOLS=1``: in the step with the tools of the jobs on
+Linux and macOS through ``test_real_tools.py``, which imports it, and in the image. Its
+output, trimmed, is ``tests/fixtures/plan/tofu-1.13.12-actions.json``: the reading of both
+must be the same, so the fixture of the unit tests is the real output.
 """
 
 import hashlib
@@ -16,7 +17,7 @@ from typing import Any
 import isolated_tofu
 import pytest
 
-from fs_links import symlink
+from fs_links import junction, symlink
 from infra.adapters.tools.doctor import Launch
 from infra.adapters.tools.lock import load_lock
 from infra.domain.plan import PlanChanges, read_plan
@@ -84,6 +85,14 @@ def test_the_reader_takes_the_plan_of_the_tofu_of_the_lock(tmp_path: Path) -> No
     assert not list((tmp_path / "home").rglob("plan.json"))
 
 
+def test_the_step_with_the_tools_collects_the_real_test() -> None:
+    """Review W1: the CI step with the tools runs test_real_tools.py alone."""
+    import test_real_tools
+
+    real = vars(test_real_tools).get("test_the_reader_takes_the_plan_of_the_tofu_of_the_lock")
+    assert real is test_the_reader_takes_the_plan_of_the_tofu_of_the_lock
+
+
 # --- the boundary of the helper, without tofu (C10, C11) -----------------------------------
 
 
@@ -109,6 +118,7 @@ def test_the_commands_change_nothing() -> None:
     assert [args[0] for args in isolated_tofu.PLAN_COMMANDS] == ["init", "plan", "show"]
     assert not NEVER & {arg for args in isolated_tofu.PLAN_COMMANDS for arg in args}
     assert {"-refresh=false", "-lock=false"} <= set(isolated_tofu.PLAN_COMMANDS[1])
+    assert isolated_tofu.PLAN_COMMANDS[2][:2] == ("show", "-json")
 
 
 def test_the_run_gets_its_isolation_and_the_pinned_bytes(
@@ -199,6 +209,32 @@ def test_a_linked_contract_and_a_used_home_are_refused(
     assert calls == []
 
 
+def test_a_junctioned_contract_is_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """C10 b, review D1: a junction is a link too (Windows only)."""
+    calls = _recorder(monkeypatch)
+    shutil.copytree(isolated_tofu.CONTRACT, tmp_path / "copy")
+    junction(tmp_path / "link", tmp_path / "copy")
+    with pytest.raises(ValueError, match="no links"):
+        isolated_tofu.plan_json(tmp_path / "home", tmp_path / "link")
+    assert calls == []
+
+
+def test_a_pinned_contract_that_reads_outside_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """C11, review D1: the net holds when the pin follows a changed main.tf."""
+    calls = _recorder(monkeypatch)
+    directory = tmp_path / "contract"
+    shutil.copytree(isolated_tofu.CONTRACT, directory)
+    data = (directory / "main.tf").read_bytes() + b'output "x" { value = file ("../a") }\n'
+    (directory / "main.tf").write_bytes(data)
+    pin = ("main.tf", hashlib.sha256(data).hexdigest())
+    monkeypatch.setitem(isolated_tofu.CONTRACT_FILES, "main.tf", pin)
+    with pytest.raises(ValueError, match="may read outside"):
+        isolated_tofu.plan_json(tmp_path / "home", directory)
+    assert calls == []
+
+
 @pytest.mark.parametrize(
     "text",
     [
@@ -209,6 +245,12 @@ def test_a_linked_contract_and_a_used_home_are_refused(
         'module "a" { source = "./a" }',
         'provisioner "local-exec" {}',
         'x = file("~/.aws/credentials")',
+        'x = file ("a")',
+        'x = file\t("a")',
+        'x = file /* a */ ("a")',
+        'x = filesha256("a")',
+        'x = fileexists("a")',
+        'x = templatefile ("a", {})',
         'x = filebase64("a")',
         'x = fileset(".", "*")',
         'x = templatefile("a", {})',

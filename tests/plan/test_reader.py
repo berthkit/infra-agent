@@ -8,12 +8,14 @@ changes one thing in it.
 import hashlib
 import json
 import random
+import time
 from typing import Any
 
 import pytest
 
 from infra.domain.approval.resource import _shown as approval_shown
 from infra.domain.plan import MAX_DEPTH, MAX_PLAN_BYTES, PlanChanges, read_plan
+from infra.domain.plan.reader import _TOKEN
 from infra.domain.results import Finding
 
 VERSION = "1.13.12"
@@ -353,6 +355,45 @@ def test_the_limit_of_depth() -> None:
     text = '"' + '\\"[' * (MAX_DEPTH + 5) + '"'
     raw = VALID.replace(b'"planned_values": {}', f'"planned_values": {{"a": {text}}}'.encode())
     accepted(read_plan(raw, tofu_version=VERSION))
+
+
+def test_the_depth_scan_is_linear_on_a_hostile_text() -> None:
+    """Review W2: escaped quotes in a text cut by the end after a lone backslash."""
+    raw = ("[" * MAX_DEPTH + '"' + '\\"' * 100_000 + "\\").encode()
+    start = time.perf_counter()
+    blocked(read_plan(raw, tofu_version=VERSION), "PLAN-FORMAT-001")
+    assert time.perf_counter() - start < 2
+
+
+def _value(generator: random.Random, depth: int) -> Any:
+    kind = generator.randrange(4 if depth < 5 else 2)
+    if kind == 0:
+        return "".join(generator.choice('a"\\[]{}/é\n') for _ in range(generator.randrange(5)))
+    if kind == 1:
+        return generator.choice([1, -2.5, True, None])
+    items = [_value(generator, depth + 1) for _ in range(generator.randrange(4))]
+    return items if kind == 2 else {str(item): _value(generator, depth + 1) for item in items}
+
+
+def _tokens(value: Any, ascii_only: bool) -> list[str]:
+    if isinstance(value, str):
+        return [json.dumps(value, ensure_ascii=ascii_only)]
+    if isinstance(value, list):
+        return ["[", *(t for item in value for t in _tokens(item, ascii_only)), "]"]
+    if isinstance(value, dict):
+        pairs = (t for key, item in value.items() for t in _tokens([key, item], ascii_only)[1:-1])
+        return ["{", *pairs, "}"]
+    return []
+
+
+def test_the_depth_scan_takes_the_tokens_of_the_parser() -> None:
+    """Review W2: on JSON the scan sees each text whole and the brackets outside texts."""
+    generator = random.Random(1812)  # noqa: S311 - a repeatable sample, no secret
+    for _ in range(300):
+        value = _value(generator, 0)
+        for ascii_only in (True, False):
+            text = json.dumps(value, ensure_ascii=ascii_only)
+            assert [m.group() for m in _TOKEN.finditer(text)] == _tokens(value, ascii_only)
 
 
 def test_the_limit_of_size() -> None:
