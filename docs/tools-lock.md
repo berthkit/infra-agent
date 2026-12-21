@@ -118,7 +118,7 @@ When you bump `tofu`, look at the newest patches of both lines (`gh release list
    ```
 3. Copy the lock to the golden file. Put its sums into `PROVIDER_LOCKS`, and write the command, the version of `tofu`, the key, the sha256 of the file and the date in the comment above the constant.
 4. The reviewer repeats steps 1 and 2 and compares the sha256 of the result with the golden file. Nobody can check a sum by eye, and the tests of a PR bind only the sums of `linux_amd64` and `windows_amd64` to a signed archive ([CONTRIBUTING.md](../CONTRIBUTING.md#what-ci-ok-does-not-protect)).
-5. A change of `providers.py` does not start `test-macos`, so start it by hand on the branch of the PR before the merge. The first weekly run after the merge confirms `linux_arm64` (`image-arm64`).
+5. Every PR runs macOS (`test (macos-26, 3.14)`). Until CI rebuilds the provider lock itself, the reviewer rebuilds it by hand as in step 4. The first weekly run after the merge confirms `linux_arm64` (`test-weekly`, `image-arm64`).
 
 ## In a pull request
 

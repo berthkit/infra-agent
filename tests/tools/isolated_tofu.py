@@ -31,6 +31,11 @@ an archive whose sha256 is not a ``zh:`` sum of the lock of the provider (plan Z
 before any ``init`` runs it. ``validate`` and ``console`` run with the network closed, the
 provider from that mirror; ``validate`` holds ``init`` to the lock of the render
 (``-lockfile=readonly``), and the test judges its warnings (D4).
+
+``plan_json`` runs ``plan`` on the contract of the reader of ``plan.json`` (plan Z1.8.1, D8,
+C10, C11): only the two pinned files of ``CONTRACT``, read once and checked by sha256 and by
+their text, written as those bytes into a new directory of the empty home; the built-in
+provider alone, the network closed, no apply; ``show -json`` goes from memory to the test.
 """
 
 import hashlib
@@ -43,7 +48,7 @@ from typing import Final
 
 from infra.adapters.tools.doctor import check_tools
 from infra.adapters.tools.lock import current_platform
-from infra.adapters.tools.runner import run_tool
+from infra.adapters.tools.runner import ToolRun, run_tool
 from infra.domain.render.hcl import MODULE_SOURCE
 from infra.domain.render.providers import AWS_PROVIDER, PROVIDER_LOCK_FILE, PROVIDER_LOCKS
 from infra.domain.render.stack import AWS_PROVIDER_VERSION, INPUTS_FILE
@@ -109,6 +114,30 @@ _ALLOWED: Final = tuple(
         _STS_REFUSED.pattern,
         r"Error: Invalid account ID",
     )
+)
+
+
+CONTRACT: Final = Path(__file__).resolve().parents[1] / "fixtures" / "plan_contract"
+# Each file of the contract, the name it gets and its sha256: a change of a file changes its
+# pin in the same pull request (C10 a).
+CONTRACT_FILES: Final = {
+    "main.tf": ("main.tf", "bb7df2116842c8c8a74c1cb1bb711597ff83e72be84ab016b8d3cfe19596ca34"),
+    "state.json": (
+        "terraform.tfstate",
+        "a26f8a86d61e10062e3f3b0c8efaa1681b496b41e91928d77be2ac4709a28449",
+    ),
+}
+PLAN_COMMANDS: Final = (
+    ("init", "-input=false", "-no-color"),
+    ("plan", "-refresh=false", "-lock=false", "-input=false", "-no-color", "-out=plan.bin"),
+    ("show", "-json", "-no-color", "plan.bin"),
+)
+# C11, a net besides the pins: nothing that reads outside the directory at plan. A function
+# that reads files is refused by its name, whatever stands before its parenthesis (review D1).
+_OUTSIDE: Final = re.compile(
+    r"terraform\s*\{|provider|encryption|key_provider|\bmodule\b|provisioner|\w*file\w*"
+    r"|pathexpand|abspath|\bbackend\b(?!\s*=\s*\"local\")"
+    r'|"?\bpath"?\s*+[=:]\s*+(?!"[A-Za-z0-9_-]+\.tfstate")'
 )
 
 
@@ -201,6 +230,20 @@ def _run(
     stdin: bytes | None = None,
 ) -> tuple[int, str]:
     """``tofu args`` in ``cwd``, after every check: the home and its ``tofurc`` only now."""
+    run = _launch(args, cwd, home, env, tofurc, timeout=timeout, stdin=stdin)
+    return run.returncode, run.stdout_text() + run.stderr_text()
+
+
+def _launch(
+    args: tuple[str, ...],
+    cwd: Path,
+    home: Path,
+    env: Mapping[str, str],
+    tofurc: str = "",
+    *,
+    timeout: float = 180.0,
+    stdin: bytes | None = None,
+) -> ToolRun:
     home.mkdir(exist_ok=True)
     (home / "tofurc").write_text(tofurc, encoding="utf-8", newline="\n")
     (check,) = check_tools(names=["tofu"])
@@ -215,7 +258,7 @@ def _run(
         set_env=dict(env),
         stdin_data=stdin,
     )
-    return run.returncode, run.stdout_text() + run.stderr_text()
+    return run
 
 
 def init(
@@ -405,3 +448,51 @@ def without_credentials(output: str, *, backend: bool = True) -> bool:
         and (_STS_REFUSED.search(output) is not None or not backend)
         and "amazonaws.com" not in output
     )
+
+
+def contract_problems(text: str) -> list[str]:
+    """What in ``main.tf`` of the contract could read outside its directory (C11)."""
+    return [found.group() for found in _OUTSIDE.finditer(text)]
+
+
+def contract_files(directory: Path = CONTRACT) -> dict[str, bytes]:
+    """The bytes of the contract by the names they get, each file read once and checked:
+    exactly the pinned files, no links (C10 a, b; C11)."""
+    paths = [directory, *directory.iterdir()]
+    if any(path.is_symlink() or path.is_junction() for path in paths) or not all(
+        path.is_file() for path in paths[1:]
+    ):
+        msg = "the contract must have no links"
+        raise ValueError(msg)
+    if sorted(path.name for path in paths[1:]) != sorted(CONTRACT_FILES):
+        msg = "the contract has exactly its pinned files"
+        raise ValueError(msg)
+    found: dict[str, bytes] = {}
+    for name, (target, pin) in CONTRACT_FILES.items():
+        data = (directory / name).read_bytes()
+        if hashlib.sha256(data).hexdigest() != pin:
+            msg = f"{name} of the contract is not the pinned file"
+            raise ValueError(msg)
+        found[target] = data
+    if contract_problems(found["main.tf"].decode("utf-8")):
+        msg = "main.tf of the contract may read outside its directory"
+        raise ValueError(msg)
+    return found
+
+
+def plan_json(home: Path, directory: Path = CONTRACT) -> bytes:
+    """``PLAN_COMMANDS`` on the contract in a new directory of the empty ``home``: the bytes
+    ``show -json`` wrote, never saved to a file (C10 d, e)."""
+    env = isolated_env(home)
+    _own_home(home, env)
+    files = contract_files(directory)
+    work = home / "contract"
+    work.mkdir(parents=True)
+    for name, data in files.items():
+        (work / name).write_bytes(data)
+    for args in PLAN_COMMANDS:
+        run = _launch(args, work, home, env)
+        if run.returncode != 0:
+            msg = f"tofu {args[0]} failed:\n{run.stdout_text()}{run.stderr_text()}"
+            raise ValueError(msg)
+    return run.stdout

@@ -35,6 +35,7 @@ Do not run the installer with `irm … | iex` or `curl … | sh`. The PowerShell
 | Windows x64 | `uv-x86_64-pc-windows-msvc.zip` | `0cdc5b38fe5a8168ed6a25814f5ba43c21d313dd3187314fccb37b7cec46e021` |
 | Linux x64 (also WSL) | `uv-x86_64-unknown-linux-gnu.tar.gz` | `c5221ff41b7892bfc223543883600125f6a47fe845093e0f5bdff4f359196d83` |
 | macOS arm64 | `uv-aarch64-apple-darwin.tar.gz` | `81b811b57e4624df7ed3aac148e0359100d9962f3d9dce00aec533dc2e086731` |
+| Linux arm64 (read 2026-12-21) | `uv-aarch64-unknown-linux-gnu.tar.gz` | `71279f8d3c67241e807b9d8db872d1bf541579fb9f08b7d1eb1682196d1e57dc` |
 
 - **The sum in the table:** the sums are stored in this repository, so a replaced release does not pass. CI checks the same sums every time it runs uv.
 - **The release attestation:** needs `gh` 2.102.0 or newer. The command checks that uv's release workflow built the archive from the branch `main`:
