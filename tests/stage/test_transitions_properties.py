@@ -94,6 +94,7 @@ VERIFIED_PATH: list[tuple[Command, dict[str, object]]] = [
         {
             "state_serial": 0,
             "first_state_of_package": True,
+            "plan_empty": True,
             "verification_ok": True,
             "retirement_spec": False,
         },
@@ -199,11 +200,10 @@ PROVED = {"state_serial": 8, "manifest_serial": 7, "lineage_matches": True}
             {"retirement_spec": True, "retirement_checks_ok": True},
             Step("applied", "retired", "recorded"),
         ),
-        (
-            {"retirement_spec": False, "verification_ok": True},
-            Step("applied", "verified", "recorded"),
-        ),
-        ({"retirement_spec": False, "verification_ok": False}, None),
+        (PROVEN, Step("applied", "verified", "recorded")),
+        # review S1: a proof and a plan that is not empty settle only the package.
+        (PROVEN | {"plan_empty": False}, None),
+        (PROVEN | {"verification_ok": False}, None),
     ],
 )
 def test_verify_settles_the_package_first_and_never_writes_three(
@@ -229,7 +229,7 @@ def _row_of(step: Step, command: Command, stage_facts: StageFacts) -> Edge:
     raise AssertionError(step)
 
 
-CHECKED, ERRORS = 50976, 18581
+CHECKED, ERRORS = 50976, 18653
 
 
 def test_the_exhaustive_review_of_the_reduced_domain() -> None:

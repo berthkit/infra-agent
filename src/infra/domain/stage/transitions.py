@@ -162,6 +162,8 @@ class StageFacts(BaseModel):
     - ``recorded_spec_hash``: the ``spec_hash`` of the last status entry of the stage;
       ``None`` only in ``planned`` and in ``held`` after a hold from ``planned`` (D3, D6).
     - ``before_hold``: the ``from`` of the entry ``-> held``; only in ``held``.
+    - ``plan_empty`` and ``verification_ok``: every row to ``verified`` needs both, so a
+      plan that is not empty is never a passed verification (ADR-013 "Drift", review S1).
     - ``state_serial``, ``manifest_serial``, ``lineage_matches``, ``first_state_of_package``:
       the raw inputs of ``execution_proved`` (D7). ``manifest_serial`` is the ``serial`` of
       the ``package`` entry of the package in the log, or compared with it; never only the
@@ -275,8 +277,11 @@ _PREDICATES: Final[dict[Condition, Callable[[StageFacts], bool]]] = {
     ),
     "empty-plan-verified": _empty_plan_verified,
     "execution-proved": _proved,
+    # A plan that is not empty is a difference, never a passed verification: a drift stays
+    # until a verify shows none (ADR-013 "Drift", review S1).
     "verification-ok": lambda f: (
-        _need(f.verification_ok, "verification_ok")
+        _need(f.plan_empty, "plan_empty")
+        and _need(f.verification_ok, "verification_ok")
         and not _need(f.retirement_spec, "retirement_spec")
     ),
     "drift": lambda f: (

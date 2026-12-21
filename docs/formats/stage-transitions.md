@@ -86,7 +86,7 @@ Within one pair (status, command) the rows are in the order of precedence: the f
 | `plan-to-package` | the plan is not empty and the checks are green |
 | `empty-plan-verified` | the stage has a state, the plan is empty, the verification passed and the spec is not a retirement spec |
 | `execution-proved` | the state proves that the package ran ([proof](#proof-of-execution)) |
-| `verification-ok` | the verification passed and the spec is not a retirement spec |
+| `verification-ok` | the plan is empty, the verification passed and the spec is not a retirement spec |
 | `drift` | the plan is not empty or the verification failed |
 | `planned-first` | always: in `planned` no hash was ever settled |
 | `spec-hash-changed` | the current `spec_hash` differs from that of the last status entry; an unknown recorded hash is different |
@@ -139,7 +139,7 @@ The entry `-> held` carries the `spec_hash` of the last status entry, `null` aft
 
 A higher `serial` proves a change of the state, not that this package made it; `infra guard` binds the apply to the package. `verified` still needs a passed verification.
 
-A repeated `verify` that shows a difference moves `verified -> applied`; a repair package then goes `applied -> package-ready`; the same holds for a failed verification and for an interrupted apply.
+A repeated `verify` that shows a difference moves `verified -> applied`; a repair package then goes `applied -> package-ready`; the same holds for a failed verification and for an interrupted apply. A plan that is not empty is a difference, so no row goes to `verified` with it: a stage with drift stays `applied` until a `verify` shows no difference.
 
 ## Where the facts come from
 

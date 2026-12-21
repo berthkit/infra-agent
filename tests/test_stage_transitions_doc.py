@@ -50,5 +50,6 @@ def test_the_page_states_the_limits_for_the_callers() -> None:
         "A higher `serial` proves a change of the state, not that this package made it",  # S5
         "never only from the manifest file",  # review R2-W1
         "accepted in a history, but `infra` does not write it",  # review R2-D2
+        "a stage with drift stays `applied` until a `verify` shows no difference",  # review S1
     ):
         assert sentence in text

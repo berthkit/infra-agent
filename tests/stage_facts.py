@@ -68,9 +68,9 @@ CASES: dict[str, tuple[dict[str, Any], dict[str, Any] | None, tuple[str, ...]]] 
         ("lineage_matches",),
     ),
     "verification-ok": (
-        {"verification_ok": True, "retirement_spec": False},
-        {"verification_ok": False, "retirement_spec": False},
-        ("verification_ok", "retirement_spec"),
+        {"plan_empty": True, "verification_ok": True, "retirement_spec": False},
+        {"plan_empty": False, "verification_ok": True, "retirement_spec": False},
+        ("plan_empty", "verification_ok", "retirement_spec"),
     ),
     "drift": (
         {"plan_empty": True, "verification_ok": False},

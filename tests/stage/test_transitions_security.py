@@ -60,9 +60,11 @@ def allowed(step: Step, command: Command, f: StageFacts) -> bool:
         drift = f.plan_empty is False or f.verification_ok is False
         return command == "verify" and s == "verified" and drift
     if t == "verified":
-        state = s == "applied" or (f.has_state is True and f.plan_empty is True)
+        # review S1: a plan that is not empty is a difference, never a passed verification.
+        state = s == "applied" or f.has_state is True
         return (
             command == "verify"
+            and f.plan_empty is True
             and f.verification_ok is True
             and f.retirement_spec is False
             and state
@@ -156,6 +158,15 @@ def test_retire_without_a_state_needs_a_confirmed_approval(status: Status) -> No
     for known in ({"has_state": False}, {"approval_confirmed": True}):
         with pytest.raises(ValueError):
             retire(**known)
+
+
+def test_a_drift_stays_until_a_verify_shows_no_difference() -> None:
+    # review S1 (ADR-013 "Drift"): the same facts again never give verified back.
+    drift = facts(plan_empty=False, has_state=True, verification_ok=True, retirement_spec=False)
+    assert decide("verified", "verify", drift) == Moved((Step("verified", "applied", "recorded"),))
+    assert decide("applied", "verify", drift) == Refused("condition")
+    fixed = drift.model_copy(update={"plan_empty": True})
+    assert decide("applied", "verify", fixed) == Moved((Step("applied", "verified", "recorded"),))
 
 
 def test_a_hold_without_entries_resumes_to_expanded() -> None:
