@@ -259,7 +259,7 @@ def _known(
         f"The state {where} is empty, but the decision log has a state of this stage: its "
         "resources or its state were removed outside infra. First check the versions of the "
         "state object and the decision log; only a person restores a version. Retiring the "
-        "stage cannot be undone: its identifier never comes back (ADR-035).",
+        "stage cannot be undone: its identifier never comes back.",
     )
 
 
