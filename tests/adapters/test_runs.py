@@ -95,20 +95,24 @@ def test_the_modes_are_owner_only_whatever_the_umask(
     assert sys.platform == "win32" or owners == {os.geteuid()}
 
 
+OWNER_ONLY_DACL = "D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;OW)"
+
+
 @windows_only
-def test_the_directories_have_a_protected_dacl_and_the_report_inherits_it(
+def test_the_directories_have_a_protected_dacl_and_the_report_gets_its_entries(
     store: HomeRunStore, root: Path, tmp_path: Path
 ) -> None:
     made = store.create_run()
     store.write_report(made.run_id, DATA)
     for level in (root.parent, root, made.path):
-        folder = _sddl(level, tmp_path / "dir.acl")
-        aces = folder.removeprefix("D:P(")[:-1].split(")(")
-        trustees = {ace.rsplit(";", 1)[1] for ace in aces}
-        assert folder.startswith("D:P(") and not trustees & {"WD", "AU", "BU"}, folder
+        assert _sddl(level, tmp_path / "dir.acl") == OWNER_ONLY_DACL
+    # Windows computes the file's DACL from the directory: the same three entries, marked
+    # inherited (ID) on Windows 11 and unmarked on the CI runner (Server 2025, elevated).
     report = _sddl(made.path / REPORT_FILE, tmp_path / "file.acl")
-    aces = report.removeprefix("D:AI(").removesuffix(")").split(")(")
-    assert not report.startswith("D:P") and all(";ID;" in ace for ace in aces), report
+    aces = report[report.index("(") + 1 : -1].split(")(")
+    assert {ace.replace(";ID;", ";;") for ace in aces} == {
+        f"A;;FA;;;{who}" for who in ("SY", "BA", "OW")
+    } and len(aces) == 3, report
 
 
 def test_a_taken_identifier_is_one_failed_try(
