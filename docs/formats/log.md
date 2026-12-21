@@ -79,6 +79,8 @@ Names as in the JSON. Every kind of entry has the `common` fields.
 
 Order of the statuses: `planned`, `expanded`, `spec-approved`, `package-ready`, `applied`, `verified`, `held`, `retired`.
 
+The transitions between them are in [stage-transitions.md](stage-transitions.md). In an entry `-> held`, `from` is the status `stage resume` goes back to, and `spec_hash` is that of the last status entry of the stage (`null` after a hold from `planned`), never the hash of the files.
+
 ## Values of mfa
 
 Values of the AWS guard: `checked-trust-policy`, `unchecked`, `absent`, `not-applicable`.
