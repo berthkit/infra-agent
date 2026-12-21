@@ -1,5 +1,5 @@
 """What ``decide`` must never do, checked without the data of the table (plan Z1.11.1a,
-I-3, I-4, I-6, I-7, I-9, I-10, D6, D8, D14; reviews R2-W2).
+I-3, I-4, I-6, I-7, I-8, I-9, I-10, D6, D8, D14; reviews R2-W2).
 
 The rules below are written from ADR-013, ADR-035 and ADR-043, not read from
 ``TRANSITIONS``: a row with a weaker condition, a wrong target or a hash from the files
@@ -22,6 +22,7 @@ from infra.domain.stage import (
     Step,
     decide,
     execution_proved,
+    history_problem,
     stage_kind,
 )
 from infra.domain.stage.transitions import ACTIVE, SPEC_CHANGE_COMMANDS, HashSource
@@ -291,3 +292,42 @@ def test_only_a_confirmed_spec_reaches_spec_approved_or_higher() -> None:
         good |= more
         grown = bool(more)
     assert {node for node in graph if node[0].status != "retired"} <= good
+
+
+# I-8: a log for each status a stage can be in before a command; held adds its own hold.
+LOG: dict[Status, list[tuple[Status, Status]]] = {
+    "planned": [],
+    "expanded": [("planned", "expanded")],
+    "spec-approved": [("planned", "expanded"), ("expanded", "spec-approved")],
+}
+LOG["package-ready"] = [*LOG["spec-approved"], ("spec-approved", "package-ready")]
+LOG["applied"] = [*LOG["package-ready"], ("package-ready", "applied")]
+LOG["verified"] = [*LOG["applied"], ("applied", "verified")]
+
+
+def test_an_interrupted_move_agrees_with_the_table_and_the_command_again_ends_it() -> None:
+    # I-8: a write that stops after the first entry leaves a history that agrees with the
+    # table and a status no higher than intended: expanded, or the package settled as
+    # applied on its own proof; the same command with the same facts writes exactly the rest.
+    interrupted = 0
+    for status, command, f in domain():
+        try:
+            outcome = decide(status, command, f)
+        except ValueError:
+            continue
+        if not isinstance(outcome, Moved):
+            continue
+        before = f.before_hold
+        log = LOG[status] if before is None else [*LOG[before], (before, "held")]
+        steps = [(step.source, step.target) for step in outcome.entries]
+        assert history_problem(log + steps) is None, (status, command, steps)
+        if len(steps) == 1:
+            continue
+        interrupted += 1
+        first = outcome.entries[0]
+        assert history_problem(log + steps[:1]) is None
+        assert first.target in ("expanded", "applied"), (status, command, steps)
+        recorded = f.spec_hash if first.spec_hash_source == "current" else f.recorded_spec_hash
+        again = f.model_copy(update={"recorded_spec_hash": recorded, "before_hold": None})
+        assert decide(first.target, command, again) == Moved(outcome.entries[1:])
+    assert interrupted > 0

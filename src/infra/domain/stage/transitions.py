@@ -10,14 +10,14 @@ This module never imports ``infra.domain.log``: the log imports the statuses, so
 takes pairs of statuses, not entries (plan, D1).
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Annotated, Final, Literal, NamedTuple, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, field_validator
 
 from infra.domain.digests import Sha256Hex
-from infra.domain.stage.status import Status
+from infra.domain.stage.status import STATUSES, Status
 
 # The commands that change a status: the CLI path joined with "-" (``infra stage hold`` is
 # ``stage-hold``). Reading and local commands have no row (ADR-013, ADR-017).
@@ -460,3 +460,58 @@ def _no_move(status: Status, command: Command, facts: StageFacts, own: tuple[Edg
         if status == "package-ready" and facts.plan_empty is False:
             return Stayed("not-applied")
     return Refused("condition")
+
+
+# The closed list of the problems of a history (D9), in the order they are checked.
+HistoryRule = Literal[
+    "unknown-status",
+    "after-retired",
+    "first-from",
+    "chain",
+    "not-a-transition",
+    "resume-target",
+]
+HISTORY_RULES: Final[tuple[HistoryRule, ...]] = get_args(HistoryRule)
+
+
+def history_problem(pairs: Sequence[tuple[Status, Status]]) -> str | None:
+    """The first problem of the pairs (from, to) of one stage's status entries, or ``None``.
+
+    The pairs come in the order of ``seq``: the first ``from`` is ``planned``, each ``from``
+    is the previous ``to``, each pair is in ``TRANSITION_PAIRS``, a resume goes back to the
+    status before its hold or to ``expanded``, and nothing follows ``retired`` (plan, D9).
+    The problem is ``"pair <n>: <rule>"`` with ``n`` counted from 1 and the rule from
+    ``HISTORY_RULES``; never a value of the log, which is untrusted.
+
+    ``None`` means the pairs agree with the table, not where they came from: it proves no
+    status. The caller gives the pairs of one stage after the check of the log's chain, and
+    applies the rule of the queue ``.infra/pending-log/`` itself.
+    """
+    previous: tuple[Status, Status] | None = None
+    for number, pair in enumerate(pairs, start=1):
+        rule = _history_rule(previous, pair)
+        if rule is not None:
+            return f"pair {number}: {rule}"
+        previous = pair
+    return None
+
+
+def _history_rule(
+    previous: tuple[Status, Status] | None, pair: tuple[Status, Status]
+) -> HistoryRule | None:
+    source, target = pair
+    if source not in STATUSES or target not in STATUSES:
+        return "unknown-status"
+    if previous is None:
+        if source != "planned":
+            return "first-from"
+    elif previous[1] == "retired":
+        return "after-retired"
+    elif source != previous[1]:
+        return "chain"
+    if pair not in TRANSITION_PAIRS:
+        return "not-a-transition"
+    # A held source has a previous pair: the first one starts in planned.
+    if previous is not None and source == "held" and target not in ("expanded", previous[0]):
+        return "resume-target"
+    return None
