@@ -68,6 +68,7 @@ from scw_guard_fixtures import (
     KEY_QUERY,
     OPERATORS,
     OTHER_APPLICATION,
+    PERSON_MARK,
     PLAN_FIELDS,
     PROJECT_NAME,
     PROJECTS,
@@ -76,6 +77,7 @@ from scw_guard_fixtures import (
     ScwApiStub,
     ScwFiles,
     ScwStore,
+    access_key,
     alert,
     answer,
     backend_facts,
@@ -83,9 +85,11 @@ from scw_guard_fixtures import (
     iam_id,
     iam_policies,
     key_body,
+    listed_key,
     projects_body,
     rule,
     scw_config,
+    user_body,
 )
 
 ARGS = ["--json", "plan", "--project", "shop", "--env", "dev", "--aws-profile", "dev"]
@@ -685,6 +689,40 @@ def test_a_foreign_project_of_the_organization_is_reported_without_a_value(
         assert sorted(codes(json.loads(output))) == ["GUARD-INCOMPLETE-001", "GUARD-ORG-001"]
     else:
         assert "GUARD-ORG-001" in output
+
+
+@pytest.mark.parametrize("json_mode", [True, False], ids=["json", "text"])
+def test_the_keys_of_the_organization_are_reported_without_a_value(
+    scw_repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    json_mode: bool,
+) -> None:
+    # Plan Z1.2.5p: a number for a stranger's key, a place in project.yaml for our own.
+    long = {"expires_at": "2026-12-11T12:00:00Z"}
+    keys = [listed_key(), listed_key(1, **long), listed_key(2, application_id=iam_id(9))]
+    api = ScwApiStub(keys=keys, users={ADMIN: answer(user_body(ADMIN, type=PERSON_MARK))})
+    code, output = scw_online_run(scw_repo, monkeypatch, capsys, api, Store(), json_mode)
+    assert (code, set(api.secrets)) == (2, {PROFILE_SECRET})
+    for value in (PROFILE_SECRET, ANSWER_SECRET, "192.0.2.1", iam_id(9), PERSON_MARK, ADMIN):
+        assert value not in output
+    assert not [n for n in range(3) if access_key(n) in output]
+    assert "has 1 active API key(s) of neither" in " ".join(output.split())
+    found = {"GUARD-IDENTITY-009", "GUARD-ORG-003", "GUARD-SESSION-001", "GUARD-INCOMPLETE-001"}
+    if not json_mode:
+        assert all(one in output for one in found)
+        return
+    assert set(codes(json.loads(output))) == found
+
+    def place(envelope: Any) -> Any:
+        (one,) = (f for f in envelope["findings"] if f["code"] == "GUARD-SESSION-001")
+        return one["location"]["field"]
+
+    # W-A1: the same code for the key of the profile differs in ``location``.
+    api = ScwApiStub(key=answer(key_body(**long)))
+    _, own = scw_online_run(scw_repo, monkeypatch, capsys, api, Store(), True)
+    assert place(json.loads(output)) == "identities.scaleway.operators[0].application_id"
+    assert place(json.loads(own)) == "scaleway-api GetAPIKey"
 
 
 @pytest.mark.parametrize("json_mode", [True, False], ids=["json", "text"])

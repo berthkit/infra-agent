@@ -41,6 +41,7 @@ from infra.domain.guard.scw_identity import (
     list_request,
     project_request,
     rules_request,
+    user_request,
 )
 from infra.domain.results import Finding
 from scw_guard_fixtures import ACCESS_KEY, DATE, ORGANIZATION, PROJECT, SECRET_KEY
@@ -52,6 +53,11 @@ LIMITS = [
     pytest.param(REQUEST, 64 * 1024, id="GetAPIKey"),
     pytest.param(project_request(PROJECT), 64 * 1024, id="GetProject"),
     pytest.param(list_request("ListProjects", ORGANIZATION, 1), 1024 * 1024, id="ListProjects"),
+    pytest.param(list_request("ListAPIKeys", ORGANIZATION, 1), 1024 * 1024, id="ListAPIKeys"),
+    pytest.param(
+        list_request("ListApplications", ORGANIZATION, 1), 1024 * 1024, id="ListApplications"
+    ),
+    pytest.param(user_request(PROJECT), 64 * 1024, id="GetUser"),
     pytest.param(list_request("ListGroups", ORGANIZATION, 1), 1024 * 1024, id="ListGroups"),
     pytest.param(list_request("ListPolicies", ORGANIZATION, 1), 1024 * 1024, id="ListPolicies"),
     pytest.param(rules_request(PROJECT, 1), 1024 * 1024, id="ListRules"),

@@ -6,7 +6,7 @@ status 200 and one page prove nothing. ``add_page`` takes the answers one by one
 read the next page (``PartialList``), the list is complete (``CompleteList``) or a finding,
 which ends the reading. Only this module decides that; ``app/`` sends the requests, and the
 rules of one list (its fields, the objects that must be on it) belong to its caller:
-``scw_organization``, ``scw_policies`` and ``scw_alerts``.
+``scw_organization``, ``scw_keys``, ``scw_policies`` and ``scw_alerts``.
 
 A list is complete when the number of different identifiers equals ``total_count``, the same on
 every page (W-B2). The page size is a request, not a promise: a page shorter than
@@ -21,8 +21,10 @@ organization in a run (plan Z1.2.5n, D6, W-N1).
 
 Two limits (W-B2, R1, R2). A project deleted and another created between the reads of two
 pages can hide an object on their border while ``total_count`` agrees; only lists of several
-pages, and the next run reads the list again. And ``total_count`` counts what the key may see:
-a list cut by permissions is complete here. The caller's anchors narrow that gap;
+pages, and the next run reads the list again. For the API keys ``scw_keys`` closes it by their
+creation dates (plan Z1.2.5p, D19); for every other list the limit stays. And
+``total_count`` counts what the key may see: a list cut by permissions is complete here. The
+caller's anchors narrow that gap;
 ``scw_policies`` closes it by the permission sets of the plan application, on the assumption
 that a read set in the scope of the organization gives the whole list (plan Z1.2.5n,
 assumption 1, not measured yet).
@@ -112,18 +114,19 @@ class ReadCounter:
 
     used: int = 0
 
-    def take[T](self, query: ListQuery[T]) -> Finding | None:
+    def take(self, operation: Operation, shorten: str) -> Finding | None:
         """Counts the next request, or ``GUARD-API-005`` at the operation whose request may not
-        leave any more (W-N13)."""
+        leave any more (W-N13); ``shorten`` says what to delete. ``GetUser`` counts here too,
+        though it is no list (plan Z1.2.5p, D7)."""
         if self.used < MAX_ORGANIZATION_READS:
             self.used += 1
             return None
         message = (
             "The organization has more objects on its lists than the guard reads"
             f" ({MAX_ORGANIZATION_READS} requests for all of them together), so it cannot check"
-            f" every one. {query.shorten}"
+            f" every one. {shorten}"
         )
-        return list_finding(query.operation, LIST_TOO_LONG, message)
+        return list_finding(operation, LIST_TOO_LONG, message)
 
 
 def ends_reads(found: tuple[Finding, ...]) -> bool:

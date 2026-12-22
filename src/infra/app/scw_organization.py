@@ -1,22 +1,35 @@
-"""The reads of the client's Scaleway organization (plan Z1.2.5b, D2, D6, D7; plan Z1.2.5n,
-D6-D8; plan Z1.2.5q; ADR-029 P2, P11, P13, A2a).
+"""The reads of the client's Scaleway organization (plan Z1.2.5b, D2, D6, D7; plan Z1.2.5p,
+D5-D7; plan Z1.2.5n, D6-D8; plan Z1.2.5q; ADR-029 P1-P3, P11, P13, A1, A2a).
 
-``online_org_projects``, ``online_iam_policies`` and ``online_audit_alerts`` are the
-``org-projects``, ``iam-policies`` and ``audit-alerts`` phases of ``ScalewayAccountGuard``. They
-start only after ``online_key_identity`` found nothing: before that the key could belong to
-another organization, and the guard reads nobody else's (invariant 5). Every list of a run
-counts its requests to the same ``ReadCounter``.
+``online_org_projects``, ``online_iam_keys_users``, ``online_iam_policies`` and
+``online_audit_alerts`` are the ``org-projects``, ``iam-keys-users``, ``iam-policies`` and
+``audit-alerts`` phases of ``ScalewayAccountGuard``. They start only after
+``online_key_identity`` found nothing: before that the key could belong to another organization,
+and the guard reads nobody else's (invariant 5). Every request of them counts to the same
+``ReadCounter``.
 """
 
 from collections.abc import Sequence
 
 from infra.domain.guard.scw_alerts import alerts_query, check_alerts
+from infra.domain.guard.scw_identity import user_request
+from infra.domain.guard.scw_keys import (
+    SHORTEN_KEYS,
+    KeysCheck,
+    applications_query,
+    check_applications,
+    check_keys,
+    check_user,
+    keys_query,
+    people,
+)
 from infra.domain.guard.scw_lists import (
     CompleteList,
     ListQuery,
     PartialList,
     ReadCounter,
     add_page,
+    ends_reads,
 )
 from infra.domain.guard.scw_organization import check_projects, projects_query
 from infra.domain.guard.scw_policies import (
@@ -41,7 +54,7 @@ def read_list[T](
     counter is used up; the first finding ends it."""
     read: PartialList[T] = PartialList()
     while True:
-        refused = counter.take(query)
+        refused = counter.take(query.operation, query.shorten)
         if refused is not None:
             return refused
         step = add_page(read, api.get(query.request(read.next_page), profile.secret_key), query)
@@ -58,6 +71,43 @@ def online_org_projects(
     if isinstance(projects, Finding):
         return (projects,)
     return check_projects(profile, tenancy, projects)
+
+
+def online_iam_keys_users(
+    api: ScwApi,
+    profile: IsolatedScwProfile,
+    tenancy: Tenancy,
+    counter: ReadCounter,
+    application_id: str,
+) -> KeysCheck:
+    """The keys, the applications and every person of ``project.yaml``. A finding of one read
+    leaves the others, unless it ends the reads (D6). ``application_id`` is the plan application
+    of the key, from the phase before."""
+    keys = read_list(api, profile, counter, keys_query(profile.organization_id))
+    if isinstance(keys, Finding):
+        checked = KeysCheck((keys,), None)
+    else:
+        checked = check_keys(profile, tenancy, application_id, keys)
+    found = checked.findings
+    if ends_reads(found):
+        return checked
+    listed = read_list(api, profile, counter, applications_query(profile.organization_id))
+    if isinstance(listed, Finding):
+        found += (listed,)
+    else:
+        found += check_applications(tenancy, application_id, listed)
+    for person in people(tenancy):
+        if ends_reads(found):
+            break
+        answer = counter.take("GetUser", SHORTEN_KEYS)
+        if answer is None:
+            request = user_request(person.identifier)
+            found += check_user(
+                profile.organization_id, person, api.get(request, profile.secret_key)
+            )
+        else:
+            found += (answer,)
+    return KeysCheck(tuple(dict.fromkeys(found)), checked.active)
 
 
 def online_iam_policies(
