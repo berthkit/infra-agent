@@ -381,6 +381,10 @@ def test_an_entry_and_its_retention_come_from_one_run(access: WorkerAccess) -> N
     runner = FakeRunner(_chain(2)[0], batch, reads(b"3\n"), reads("missing"))
     log = AwsLogBackendAdapter(runner).open_locked(access, target(), "acme", "shop")
     assert runner.requests == [] and "create" not in dir(LockedLog)
+    # Plan Z1.11.7i, D6, S5: no way to write, also not through a public attribute.
+    assert not hasattr(log, "create")
+    public = [getattr(log, name) for name in dir(log) if not name.startswith("_")]
+    assert [value for value in public if hasattr(value, "create")] == []
     log.list_chain(PROD)
     assert log.read_locked(PROD, 2) == LockedEntry(b"2\n", EntryLock("GOVERNANCE", T0, True))
     assert log.read(PROD, 2) == b"2\n"
@@ -390,6 +394,25 @@ def test_an_entry_and_its_retention_come_from_one_run(access: WorkerAccess) -> N
     assert len(runner.requests) == 2  # the listing and one batch
     assert log.read_locked(PROD, 3) == LockedEntry(b"3\n", EntryLock(None, None, False))
     assert log.read_locked(PROD, 4) is None
+
+
+@pytest.mark.parametrize(("count", "runs"), [(0, 2), (3, 3), (17, 4)])
+def test_one_counter_of_runs_for_the_lock_and_the_reading_from_the_end(
+    access: WorkerAccess, count: int, runs: int
+) -> None:
+    # Plan Z1.11.7i, D6, A5: the configuration, the listing and a batch per 16 entries.
+    listing, objects = _chain(count)
+    lock = result(LockResult(enabled=True, mode="GOVERNANCE", days=1))
+    runner = FakeRunner(lock, listing, stored(objects), stored(objects))
+    backend = AwsLogBackendAdapter(runner)
+    log = backend.open_locked(access, target(), "acme", "shop")
+    backend.bucket_lock(access, target())
+    log.list_chain(PROD)
+    for seq in range(count, 0, -1):
+        assert log.read_locked(PROD, seq) is not None
+    if count:
+        assert log.read_locked(PROD, 1) is not None  # in the memory: no run
+    assert log.runs == runs == len(runner.requests)
 
 
 @pytest.mark.parametrize("status", get_args(Gone))

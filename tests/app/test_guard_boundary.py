@@ -23,6 +23,11 @@ never a port of the backend's guard (W-R2). ``scw_tool_env`` stays inside
 ``cli/cloud.py`` (plan Z1.2.5i). Since Z1.2.5j only it passes the
 offline result to ``guard_aws`` and the stage's TLS lists to ``offline_aws_check``, and
 only ``offline_aws_check`` passes them on to ``env_findings`` (W-P2, W-P3, W-Q3).
+
+Since Z1.11.7i (D2, D9; S2, S3) ``cli/cloud.py`` also hands out ``CloudPorts``,
+``real_cloud_ports`` and the type ``GuardedSession``: the rest of ``cli/`` may name the type,
+but only ``cli/cloud.py`` builds a session, and nothing in ``src/`` gives ``build_app`` an
+argument, so only a test chooses other ports.
 """
 
 import ast
@@ -201,7 +206,9 @@ CLOUD_MODULE = "infra.cli.cloud"
 CLOUD_EXPORTS = frozenset(
     {"cloud_command", "local_command", "aws_guard_ports", "command_kinds", "local_reason"}
     | {"account_guards", "CLOUD", "LOCAL"}
+    | {"CloudPorts", "real_cloud_ports", "GuardedSession"}  # plan Z1.11.7i, D2, S3
 )
+SESSION_CALL = "GuardedSession("
 
 
 PLATFORM_PACKAGES = frozenset({"aws", "scaleway"})
@@ -250,6 +257,8 @@ def cloud_references(tree: ast.AST, package: str = "infra.cli") -> set[str]:
             found.add(node.id)
         elif isinstance(node, ast.Attribute) and node.attr in GUARD_NAMES:
             found.add(node.attr)
+        elif isinstance(node, ast.Call) and _tail(node.func) == "GuardedSession":
+            found.add(SESSION_CALL)  # the type may be named, a session never built (S3)
         elif (
             isinstance(node, ast.Attribute)
             and node.attr in PLATFORM_PACKAGES
@@ -339,6 +348,8 @@ def test_the_cli_scan_finds_any_import_of_the_aws_adapters() -> None:
         "x = guards.AwsAccountGuard(ports)": {"AwsAccountGuard"},
         "ScalewayAccountGuard(ports)": {"ScalewayAccountGuard"},
         "from .cloud import ScalewayAccountGuard": {"infra.cli.cloud.ScalewayAccountGuard"},
+        "session = GuardedSession(context, tenancy)": {SESSION_CALL},
+        "x = types.GuardedSession(*args)": {SESSION_CALL},
     }
     for source, expected in hits.items():
         assert cloud_references(ast.parse(source)) == expected, source
@@ -357,6 +368,8 @@ def test_the_cli_scan_finds_any_import_of_the_aws_adapters() -> None:
         "from . import output",
         "self.aws = 1\nconfig.aws.region",
         "import infra.adapters.fs\ninfra.adapters.fs.discovery.discover()",
+        "from infra.cli.cloud import CloudPorts, GuardedSession, real_cloud_ports",
+        "def body(session: GuardedSession) -> None:\n    pass",
     ]
     for source in misses:
         assert cloud_references(ast.parse(source)) == set(), source
@@ -590,3 +603,36 @@ def test_the_tls_scans_hit_and_miss() -> None:
         assert client_seams(ast.parse(source)) == expected, source
     for source in ["ScwHttpApi()", "x.where()", "certifi.__version__"]:
         assert client_seams(ast.parse(source)) == set(), source
+
+
+# --- the ports of the cloud commands (plan Z1.11.7i, D2, S2) ------------------------------
+
+
+def ports_passed(tree: ast.AST) -> list[int]:
+    """Lines of the calls of ``build_app`` with an argument."""
+    return [
+        node.lineno
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and _tail(node.func) == "build_app"
+        and (node.args or node.keywords)
+    ]
+
+
+def test_nothing_in_src_chooses_the_ports_of_the_cloud_commands() -> None:
+    found = {
+        f"{path.relative_to(SRC).as_posix()}:{n}"
+        for path in _sources()
+        for n in ports_passed(_parse(path))
+    }
+    assert found == set(), "only a test gives build_app other ports (P8 A)"
+    hits = "build_app(cloud=ports)\nmain.build_app(ports)\nbuild_app(**options)"
+    assert ports_passed(ast.parse(hits)) == [1, 2, 3]
+    assert ports_passed(ast.parse("build_app()\nbuild_apps(cloud=x)\nx = build_app")) == []
+    # The real choice reads no environment variable and no option.
+    (factory,) = [
+        node
+        for node in ast.walk(_parse(CLOUD_FILE))
+        if isinstance(node, ast.FunctionDef) and node.name == "real_cloud_ports"
+    ]
+    assert references(factory, frozenset({"environ", "getenv", "argv", "options"})) == set()

@@ -8,18 +8,21 @@ fails every unmarked command, every command with both marks, a cloud mark on a g
 callback and a cloud command outside ``CONTEXT_COMMANDS``.
 
 A cloud command's body takes ``session: GuardedSession``, which Typer never sees (the
-wrapper's ``__signature__`` drops it). Before the body the wrapper resolves the context from
-the command's context options, gives the guard and the body the same read of
-``project.yaml`` (D5) and calls ``run_guarded``: the body runs only behind the account
-guard of the stage's platform (D2; plan Z1.2.5a, D1). ``local_command`` is a declaration,
-not a proof; the structural scan of ``cli/`` keeps the guard and the cloud adapters in this
-file.
+wrapper's ``__signature__`` drops it), and may take ``repo_context``, the same read of the
+client repository as the guard's, hidden the same way (plan Z1.11.7i, D3): only for files
+such as ``names.lock.yaml`` and the queue, never for the tenancy or the context, which come
+from ``session``. Before the body the wrapper resolves the context from the command's
+context options, gives the guard and the body the same read of ``project.yaml`` (D5) and
+calls ``run_guarded``: the body runs only behind the account guard of the stage's platform
+(D2; plan Z1.2.5a, D1). ``local_command`` is a declaration, not a proof; the structural scan
+of ``cli/`` keeps the guard and the cloud adapters in this file.
 
-``account_guards`` (through ``aws_guard_ports``) is the only place in ``cli/`` that builds the
-guards of both platforms with the real subprocess and files, and nothing passes it by
-default (D7): tests hand ``cloud_command`` stand-ins. The same holds
-for the log mode's subprocess and ``aws_log_backend`` (plan Z1.11.7g, D12); no command uses
-it yet (Z1.10.5, Z1.5.8b).
+``account_guards`` (through ``aws_guard_ports``) and ``aws_log_backend`` (plan Z1.11.7g, D12)
+are the only places in ``cli/`` that build the guards of both platforms and the decision
+log's backend with the real subprocess and files. ``real_cloud_ports`` hands both factories
+to ``build_app``, and tests give it stand-ins as ``build_app(cloud=...)`` (plan Z1.11.7i, D2,
+P8 A, replacing "no parameter to swap the guard" of plan Z1.2.6, Z5); nothing in ``src/``
+passes another, and a factory runs only when a command runs.
 """
 
 import functools
@@ -27,6 +30,7 @@ import inspect
 import os
 import sys
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from typing import Any, Final
 
 from infra.adapters.aws.decision_log import AwsLogBackendAdapter, WorkerLogRunner
@@ -37,13 +41,8 @@ from infra.adapters.scaleway.files import ScwConfigReader
 from infra.adapters.scaleway.http import ScwHttpApi
 from infra.adapters.scaleway.store import TempScwConfigStore
 from infra.app.context import resolve_context
-from infra.app.guard import (
-    AwsAccountGuard,
-    AwsGuardPorts,
-    GuardedSession,
-    merge_findings,
-    run_guarded,
-)
+from infra.app.guard import AwsAccountGuard, AwsGuardPorts, merge_findings, run_guarded
+from infra.app.guard import GuardedSession as GuardedSession  # for the bodies, as a type only
 from infra.app.scw_guard import ScalewayAccountGuard
 from infra.cli.context_options import context_request
 from infra.cli.output import CommandResult
@@ -59,6 +58,8 @@ LOCAL: Final = "local"
 _CLOUD_MARK: Final = "__infra_cloud_command__"
 _LOCAL_MARK: Final = "__infra_local_command__"
 SESSION: Final = "session"
+REPO_CONTEXT: Final = "repo_context"
+HIDDEN: Final = (SESSION, REPO_CONTEXT)
 CONTEXT_PARAMETERS: Final = ("repo", "client", "project", "env", "aws_profile", "scw_profile")
 
 Body = Callable[..., CommandResult]
@@ -97,7 +98,8 @@ def cloud_command(guards: Callable[[], Guards]) -> Callable[[Body], Body]:
     """Run the command's body only behind the account guard (plan Z1.2.6, D2-D5).
 
     ``guards`` builds the guards of the platforms per call: ``account_guards`` in a real
-    command, stand-ins in tests. The function needs the context options and ``session``.
+    command, stand-ins in tests. The function needs the context options and ``session``, and
+    gets ``repo_context`` when it has the parameter.
     """
 
     def decorate(func: Body) -> Body:
@@ -107,8 +109,9 @@ def cloud_command(guards: Callable[[], Guards]) -> Callable[[Body], Body]:
             msg = f"cloud command {func.__name__} needs the parameters {', '.join(missing)}"
             raise TypeError(msg)
         visible = signature.replace(
-            parameters=[p for p in signature.parameters.values() if p.name != SESSION]
+            parameters=[p for p in signature.parameters.values() if p.name not in HIDDEN]
         )
+        repo_wanted = REPO_CONTEXT in signature.parameters
 
         @functools.wraps(func)
         def guarded(*args: Any, **kwargs: Any) -> CommandResult:
@@ -116,7 +119,7 @@ def cloud_command(guards: Callable[[], Guards]) -> Callable[[Body], Body]:
             # Typer passes every option; a caller outside Typer (a test, MCP in M3.8) gets the
             # defaults instead of a KeyError (impl-rv Z1.2.6 r1, note 6).
             bound.apply_defaults()
-            return _run(func, bound.arguments, guards())
+            return _run(func, bound.arguments, guards(), repo_wanted)
 
         # Typer reads __signature__ (F9); mypy does not know the attribute on a function.
         guarded.__signature__ = visible  # type: ignore[attr-defined]
@@ -126,7 +129,7 @@ def cloud_command(guards: Callable[[], Guards]) -> Callable[[Body], Body]:
     return decorate
 
 
-def _run(func: Body, options: dict[str, Any], guards: Guards) -> CommandResult:
+def _run(func: Body, options: dict[str, Any], guards: Guards, repo_wanted: bool) -> CommandResult:
     # One snapshot of the environment for the context, the start directory and the guard.
     environ = dict(os.environ)
     request = context_request(
@@ -144,7 +147,8 @@ def _run(func: Body, options: dict[str, Any], guards: Guards) -> CommandResult:
     tenancy = None if context.project is None else found.tenancy(context.project)
 
     def body(session: GuardedSession) -> CommandResult:
-        return func(**options, session=session)
+        hidden = {REPO_CONTEXT: found} if repo_wanted else {}
+        return func(**options, session=session, **hidden)
 
     try:
         run = run_guarded(context, tenancy, environ, guards, body, windows=sys.platform == "win32")
@@ -182,3 +186,16 @@ def aws_log_backend() -> AwsLogBackend:
     """The real backend of the decision log: the log mode's subprocess (plan Z1.11.7g, D12).
     Building it starts nothing; each run needs the guard's ``WorkerAccess``."""
     return AwsLogBackendAdapter(WorkerLogRunner())
+
+
+@dataclass(frozen=True)
+class CloudPorts:
+    """The factories of the cloud commands' ports, each called per run of a command."""
+
+    guards: Callable[[], Guards]
+    log_backend: Callable[[], AwsLogBackend]
+
+
+def real_cloud_ports() -> CloudPorts:
+    """The real factories (plan Z1.11.7i, D2); calling this builds and starts nothing."""
+    return CloudPorts(guards=account_guards, log_backend=aws_log_backend)
