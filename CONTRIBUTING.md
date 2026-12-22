@@ -76,12 +76,15 @@ Only the generator writes these files ([docs/tools-lock.md](docs/tools-lock.md))
 - `src/infra/adapters/tools/tools.lock.yaml`
 - `src/infra/adapters/tools/checkov.requirements.txt`
 - the pins in `docker/Dockerfile` (image digests and the download of tini)
+- `src/infra/modules.lock.yaml`, the lock of modules ([docs/modules-lock.md](docs/modules-lock.md)), read by `src/infra/adapters/modules_lock.py`
 
 `src/infra/adapters/tools/checkov.overrides.txt` is an input of the generator: a person edits it, with a reason and a condition for removal in a comment, then refreshes the Checkov lock.
 
 A bump is its own commit made with `--write`, and the result of `--check` (`identical`) goes into the description of the PR. The trust anchors in `src/infra/adapters/tools/_lockgen/` (`sources.py`, `keys/`, `verify.py`) change in a separate commit that names the source of the new value and the date it was read.
 
-A PR that changes anything in `src/infra/adapters/tools/` or `docker/Dockerfile` runs the job `lockgen`, which rebuilds the lock files from the publishers' releases. When a publisher moved the tag of a base image, `lockgen` is red through no fault of the author: add a commit made with `--write --refresh-images`.
+A module gets into the lock of modules by its own commit, made with `python -m infra.adapters.tools._lockgen.modules --write --set <tag>` after the release of the module, and the same commit removes it from `UNPUBLISHED` in `tests/render/test_modules_lock.py`. A rule of the process: one version of a module until the stages have a manifest of their modules. The generator refuses another tag, commit or digest for a module that has an entry, but a hand edit of the file skips that, so the review checks it too.
+
+A PR that changes anything in `src/infra/adapters/tools/`, `docker/Dockerfile` or the lock of modules and its reader runs the job `lockgen`, which rebuilds the lock files from the publishers' releases and verifies every package of a module again. When a publisher moved the tag of a base image, `lockgen` is red through no fault of the author: add a commit made with `--write --refresh-images`.
 
 ## macOS in a pull request
 

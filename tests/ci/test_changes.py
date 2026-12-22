@@ -12,6 +12,7 @@ from types import ModuleType
 
 import pytest
 
+from infra.adapters import modules_lock
 from infra.adapters.tools import checkov_env, lock
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -122,6 +123,8 @@ def test_the_rendered_bytes_are_a_platform_change(path: str) -> None:
     "path",
     [
         "docs/tools-lock.md",
+        "docs/modules-lock.md",
+        "src/infra/catalog/aws.yaml",  # beside the lock of modules, not read by it
         "README.md",
         "src/infra/domain/results.py",
         "src/infra/domain/spec.py",
@@ -345,6 +348,9 @@ def _shipped_dir(package: str) -> str:
         ("infra.adapters.tools", "checkov.overrides.txt"),
         ("infra.adapters.tools._lockgen", "sources.py"),
         ("infra.adapters.tools._lockgen", "keys"),
+        ("infra", modules_lock.LOCK_FILE),
+        ("infra.adapters", "modules_lock.py"),
+        ("infra.adapters.tools._lockgen", "modules.py"),
     ],
 )
 def test_locks_and_trust_anchors_are_under_the_lock_prefixes(package: str, name: str) -> None:

@@ -83,6 +83,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }} # gh api and gh attestation verify, read only
         run: uv run --locked python -m infra.adapters.tools._lockgen --check --fail-on-stale
+      # Every entry of the lock of modules: tag, commit, digest, attestation and ancestry
+      # (plan Z1.5.1a, D3); an empty lock needs no network.
+      - name: the lock of modules still matches its packages
+        if: needs.changes.outputs.lock != 'false'
+        env:
+          GH_TOKEN: ${{ github.token }} # gh api and gh attestation verify, read only
+        run: uv run --locked python -m infra.adapters.tools._lockgen.modules --check
 
   lint:
     name: lint

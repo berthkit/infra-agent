@@ -4,8 +4,9 @@ plan Z1.1.15, P1, P2).
 Writes two outputs to GITHUB_OUTPUT:
 
 - lock=true when anything in src/infra/adapters/tools/ changed (the locks, the generator's trust
-  anchors and the code that reads the locks) or docker/Dockerfile (LOCK_PATHS,
-  LOCK_PREFIXES): the lockgen job then rebuilds every lock from the publishers;
+  anchors and the code that reads the locks), docker/Dockerfile, or the lock of modules or its
+  reader (LOCK_PATHS, LOCK_PREFIXES): the lockgen job then rebuilds every lock from the
+  publishers and verifies every package of a module;
 - platform=true when OS-dependent code or its tests changed (PLATFORM_PREFIXES,
   PLATFORM_PATHS: processes, signals, paths, the tool install, the network guard, the
   rendered bytes, the Python and dependency pins, ci.yml). Since plan Z1.5.0 every pull
@@ -33,7 +34,12 @@ from pathlib import Path
 # The whole tools package, not only the lock files: the code that decides which lock is
 # read (lock.py, checkov_env.py) and how it is used (_fetch.py, install.py) can redirect
 # a check as surely as an edited lock (implementation review r1, D1).
-LOCK_PATHS = ("docker/Dockerfile",)
+LOCK_PATHS = (
+    "docker/Dockerfile",
+    # The lock of modules and the code that decides which file is read (plan Z1.5.1a, D3).
+    "src/infra/modules.lock.yaml",
+    "src/infra/adapters/modules_lock.py",
+)
 LOCK_PREFIXES = ("src/infra/adapters/tools/",)
 # Code that behaves differently per OS, and what pins Python and the dependencies (plan
 # Z1.1.15, P1; research F10). tests/ci/test_changes.py fails when a file with an OS
