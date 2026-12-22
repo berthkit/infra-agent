@@ -1,0 +1,218 @@
+# The fixed texts of a readiness report in Polish: the same keys and the same {names} as in
+# texts.en.yaml. A count stands after a colon, because a Polish noun changes with its number.
+text:
+  title: "Raport gotowości do wyjścia z AWS"
+  confidential: "Poufne: dane konta klienta."
+  synthetic: "Dane syntetyczne: ten raport nie opisuje żadnego prawdziwego konta."
+  # The first page.
+  verdict: "{verdict}, dla ocenionych pozycji inwentarza w liczbie {rated}; pozycje bez oceny: {not_rated}; pozycje poza infra: {outside}; zasoby wymienione, ale nieocenione: {unassessed_resources} z {resources}."
+  ratings: "Oceny wybranych opcji: pełny {full}, częściowy {partial}, brak {none}."
+  definition: "Pełny: cel ma tę usługę bez znanej różnicy w faktach, a każdy parametr porównano albo oznaczono jako „nie dotyczy”. Częściowy: usługa istnieje i różni się co najmniej jeden fakt. Brak: cel nie ma takiej usługi. Ocena „częściowy” nie mówi, jak duża jest różnica."
+  tested: "Przetestowane: pozycje inwentarza w zakresie zweryfikowanego testu na danych syntetycznych: {items}."
+  tested_nothing: "Test zweryfikowano, ale w jego zakresie nie było żadnej pozycji inwentarza."
+  not_tested: "Plan nie był testowany."
+  accepted: "Luki z wagą „do przyjęcia”: {count}."
+  critical: "{count}; bez wiersza w planie testu: {untested}"
+  not_applicable_count: "pozycje inwentarza z parametrem ochronnym, który autor oznaczył jako „nie dotyczy”: {count}"
+  parameters_count: "pozycje inwentarza, których parametrów nie oceniono: {count}"
+  remains_count: "rodzaje zasobów, które zostają w AWS: {count}"
+  no_compensation: "Autorzy nie otrzymują wynagrodzenia od dostawcy docelowego."
+  compensation: "Autorzy otrzymują wynagrodzenie od dostawcy docelowego:"
+  no_solution: "brak znanego rozwiązania"
+  none_recorded: "nic nie zapisano"
+  not_compared: "nie porównano"
+  # Where a value comes from.
+  provenance: "({claim}, {origin})"
+  origin: "({origin})"
+  author: "(tekst autora)"
+  author_assessment: "(ocena autora)"
+  read: "(odczyt {date})"
+  no_source: "(nie podano źródła)"
+  snippet: "(do potwierdzenia: odczytano tylko wynik wyszukiwania)"
+  customer_document: "dokument klienta, niepubliczny"
+  invisible: "tekst bez widocznych znaków"
+  not_assessed: "nie oceniono: {reason}"
+  # Scope.
+  redaction: "Autor deklaruje, że przy zbieraniu danych identyfikatory konta zastąpiono etykietami. Czytnik infra sprawdził plik tylko pod kątem znanych postaci identyfikatorów."
+  no_call_list: "brak listy wywołań"
+  nothing_named: "nic nie podano"
+  # Inventory and mapping.
+  resources: "{region}, liczba: {count}"
+  no_component: "brak komponentu infra"
+  not_read: "nie odczytano"
+  volume: "{size} GB"
+  objects: "liczba obiektów: {count}"
+  no_objects: "liczba obiektów: nie dotyczy"
+  no_service: "brak odpowiednika usługi"
+  no_option: "wybór bez opcji z katalogu"
+  first_option: "Przyjęto pierwszą opcję; nie podano priorytetu."
+  by_priority: "wybór według priorytetu: {priority}"
+  by_default: "Przyjęto pierwszą opcję:"
+  by_author: "Wybór autora:"
+  module: "{module}, od wersji {version} narzędzia infra"
+  milestone: "kamień milowy {milestone}"
+  support_by_author: "Ten status wpisał autor; nie porównano go z wydanymi modułami."
+  support_axis: "Ocena mówi, czy cel ma daną usługę. Wiersz „infra” mówi, czy infra umie ją wdrożyć."
+  other_target: "{provider}, poza infra"
+  # Data, costs and plan.
+  each_period: "{amount} {period}"
+  no_parameters: "Parametrów nie oceniono."
+  until_write: "do upływu terminu po ostatnim zapisie (liczba dni: {days})"
+  no_point: "nie wskazano kroku"
+  step: "krok {seq}"
+  unknown: "nieznane: {reason}"
+  whole_service: "cała usługa {service}, także jej nieocenione zasoby"
+  no_row: "brak osobnej kwoty w pliku"
+  cost_note: "Ostatnia kolumna porównuje tylko dwie kwoty tego samego zasobu w tej samej walucie i za ten sam okres. Sumy obu stron obejmują różne zasoby, dlatego raport nie podaje różnicy między nimi."
+  no_costs: "nie podano kosztów"
+  sum_whole: "wszystkie kwoty znane"
+  sum_mixed: "Kwot w różnych walutach albo za różne okresy nie dodaje się do siebie."
+  sum_missing: "Ta suma nie obejmuje wszystkich kwot. nieznane kwoty: {unknown}; zasoby bez wiersza: {missing}"
+  material: "To jest materiał do testu, a nie dowód, że test wykonano."
+  no_plan: "bez wiersza w planie testu"
+  manifest: "źródło {source}; cel {target}; liczba obiektów: {count}"
+  no_manifests: "brak manifestów"
+  no_row_checks: "brak kontroli wierszy"
+  no_log_entries: "brak wpisów w logu"
+  no_reviewer: "nikt"
+  no_proof: "brak dowodu"
+  no_version: "nie podano"
+section:
+  summary: "Pierwsza strona"
+  scope: "Zakres"
+  inventory: "Inwentarz"
+  mapping: "Usługi u celu"
+  gaps: "Luki"
+  dataAndState: "Dane i stan"
+  cost: "Koszty"
+  exitPlan: "Plan wyjścia"
+  testPlan: "Materiał do testu"
+  evidence: "Dowody"
+  limitations: "Ograniczenia"
+  sources: "Źródła"
+  attestation: "Oświadczenia"
+label:
+  accounts: "Konta"
+  access: "Dostęp"
+  alternative: "Alternatywa"
+  amount_aws: "W AWS"
+  amount_target: "U celu"
+  attributes: "Atrybuty"
+  blockers: "Blokady i decyzje do podjęcia"
+  call_list: "Lista wywołań"
+  commitments: "Zobowiązania"
+  comparison: "Cel minus AWS"
+  confirm: "Do potwierdzenia"
+  covers: "Dotyczy"
+  critical: "Funkcje krytyczne lub istotne"
+  customer: "Klient"
+  data_read: "Dowód, że nie czytano danych"
+  declarations: "Deklaracje"
+  dependencies: "Zależności"
+  differences: "Różnice"
+  downtime: "Dopuszczalny przestój"
+  duration: "Czas trwania"
+  ends: "Koniec"
+  equivalent: "Ocena"
+  expected: "Oczekiwany dowód"
+  from: "Od"
+  id: "Identyfikator"
+  identity: "Sprawdzenie tożsamości"
+  infra: "infra"
+  items: "Zasoby"
+  kind: "Rodzaj"
+  manifests: "Manifesty"
+  method: "Metoda"
+  mode: "Kto wypełnił plik"
+  no_return: "Punkt bez powrotu"
+  not_examined: "Nie zbadano"
+  one_off: "Koszty jednorazowe"
+  option: "Wybór"
+  other_target: "Inny cel"
+  parameters: "Parametry"
+  payment: "Wynagrodzenie od dostawcy"
+  plan: "Wiersz planu testu"
+  prepared: "Kto przygotował"
+  priority: "Priorytet"
+  proof: "Dowód deklaracji"
+  provenance: "Pochodzenie"
+  read: "Odczyt"
+  ref: "Odwołanie"
+  regions: "Regiony"
+  remains: "Zostaje w AWS"
+  requirement: "Wymaganie"
+  requirements: "Wymagania"
+  requires: "Wymaga"
+  resource: "Zasób"
+  result: "Wynik"
+  reviewed: "Kto sprawdził"
+  role: "Odpowiedzialna rola"
+  rollback: "Droga powrotna"
+  scenario: "Scenariusz"
+  service: "Usługa"
+  severity: "Waga"
+  state_of: "Stan z dnia"
+  step: "Krok"
+  stores: "Przeniesienie danych"
+  sum: "Suma"
+  target: "Cel"
+  tested: "Test"
+  text: "Opis"
+  to: "Do"
+  treatment: "Sposób rozwiązania"
+  unassessed: "Wymienione, nieocenione"
+  until: "Do kiedy"
+  versions: "Wersje infra i jej katalogu"
+  volume: "Ilość danych"
+  weaker: "Słabsze aspekty"
+# Labels of the closed lists of the format.
+words:
+  Verdict: {not_assessed: "Nie oceniono wykonalności", blocked: "Zablokowane", feasible_with_changes: "Wykonalne ze zmianami", feasible: "Wykonalne"}
+  Mode: {manual: "człowiek", tool: "infra", mixed: "człowiek i infra"}
+  Priority: {fewest-changes: "najmniej zmian", most-managed: "najwięcej po stronie dostawcy", undeclared: "nie podano"}
+  Origin: {tool: "z infra", catalog: "z katalogu infra", customer: "od klienta", manual: "od autora"}
+  Claim: {fact: "fakt", assumption: "założenie", assessment: "ocena"}
+  Reason: {not_in_scope: "poza zakresem", no_access: "brak dostępu", no_tool_support: "infra jeszcze tego nie obsługuje", no_source: "brak źródła", no_equivalent: "brak odpowiednika usługi", pending_decision: "decyzja jeszcze nie zapadła"}
+  Via: {page: "strona", api: "API", search_snippet: "tylko wynik wyszukiwania"}
+  Access: {customer_export: "eksport wykonany przez klienta", customer_identity: "tożsamość klienta", cross_account_role: "rola z innego konta", tool_discover: "rola infra tylko do odczytu"}
+  Component: {network: "sieć", postgres: "PostgreSQL", bucket: "bucket", service: "usługa"}
+  AuroraMode: {provisioned: "o stałej wielkości", serverless-v2: "Serverless v2"}
+  SizeClass: {small: "mała", medium: "średnia", large: "duża", no_neutral_class: "brak wspólnej klasy"}
+  Rating: {full: "pełny", partial: "częściowy", none: "brak"}
+  DifferenceKind: {fact: "fakt", boundary: "granica infra"}
+  Parameter: {size: "wielkość", high-availability: "wysoka dostępność", backups: "kopie zapasowe", encryption: "szyfrowanie", private-network: "sieć prywatna", versions: "wersje", limits: "limity"}
+  ParameterState: {same: "bez różnic", differs: "różni się", absent: "brak u celu", not-assessed: "do potwierdzenia, nie oceniono", not-applicable: "nie dotyczy"}
+  Aspect: {availability: "dostępność", durability: "trwałość", outside-infra: "poza infra", security: "bezpieczeństwo"}
+  GapKind: {no_equivalent: "brak odpowiednika", capability_difference: "różnica możliwości", field_unsupported: "nieobsługiwane pole", tool_not_supported_yet: "infra jeszcze tego nie obsługuje", data_residency: "miejsce danych", operational: "eksploatacja", contractual: "umowa"}
+  Severity: {blocker: "blokada", redesign: "przeprojektowanie", accept: "do przyjęcia"}
+  CopyMethod: {object_copy: "kopia obiektów", dump_restore: "zrzut i odtworzenie", other: "inna"}
+  Verification: {manifest: "manifest", row_counts_checksums: "liczby wierszy i sumy kontrolne"}
+  CostMethod: {billing: "rachunek", list_price: "cena z cennika"}
+  Period: {month: "miesięcznie", year: "rocznie"}
+  OneOffKind: {transfer_out: "transfer danych na zewnątrz", parallel_run: "praca równoległa obu stron", labor: "praca ludzi", commitment_exit: "zakończenie zobowiązania", other: "inne"}
+  StepKind: {preflight: "kontrole przed startem", build_target: "budowa celu", snapshot: "migawka", lower_ttl: "obniżenie TTL", freeze_writes: "wstrzymanie zapisów", copy: "kopiowanie", dump_restore: "zrzut i odtworzenie", post_data: "indeksy i ograniczenia", verify: "weryfikacja", cutover: "przełączenie", monitor: "obserwacja", decommission: "usunięcie źródła"}
+  TestResult: {verified: "zweryfikowany", not_verified: "niezweryfikowany"}
+  Support: {module: "wdraża to moduł", after_parameter_change: "moduł wdraża to z innymi parametrami", planned: "planowane w późniejszej wersji", outside: "Poza infra: katalog nie ma dla tego celu ani komponentu, ani kamienia milowego. To nie jest status wsparcia."}
+  DataReadCheck: {policy_simulation: "symulacja polityk", declared: "deklaracja"}
+  Identity: {match: "tożsamość się zgadzała", mismatch: "tożsamość się nie zgadzała"}
+  DataClass: {internal: "dane wewnętrzne", personal: "dane osobowe", undeclared: "nie podano klasy danych"}
+  Critical: {"yes": "wspiera funkcję krytyczną lub istotną", "no": "nie wspiera funkcji krytycznej ani istotnej", undeclared: "nie podano, czy wspiera funkcję krytyczną"}
+  ManagedBy: {cloudformation: "zarządza CloudFormation", terraform: "zarządza Terraform", none: "nie zarządza tym żadne narzędzie", unknown: "nie wiadomo, co tym zarządza"}
+  Attribute: {engine: "silnik", engine_version: "wersja", aurora_mode: "Aurora", size_class: "wielkość", aws_class: "klasa AWS", storage_gb: "dysk w GB", versioning: "wersjonowanie", encrypted: "szyfrowanie", high_availability: "wysoka dostępność"}
+  Flag: {"yes": "tak", "no": "nie"}
+# Statements that every report has, whatever its file says.
+fixed:
+  L1: "Raport opisuje stan z dnia podanego na pierwszej stronie. Nie monitoruje konta."
+  L2: "Raport powstał bez czytania danych: obiektów, wierszy, wartości sekretów, skryptów startowych i zmiennych środowiskowych. Wiadomo z niego tylko, że one istnieją."
+  L3: "Zasoby wymienione, ale nieocenione, nie mają w raporcie oceny ani ceny."
+  L4: "Ocena mówi, czy dostawca ma odpowiednik usługi. To, czy infra umie go wdrożyć i od której wersji, raport podaje osobno."
+  L5: "Ceny pochodzą z publicznych cenników odczytanych w podanym dniu. Nie obejmują rabatów, zobowiązań ani umów indywidualnych, chyba że raport wymienia je w zobowiązaniach."
+  L6: "Raport nie jest ofertą dostawcy i nie obiecuje oszczędności."
+  L7: "Raport nie jest opinią prawną i nie stwierdza, że spełniono jakiekolwiek przepisy."
+  L8: "Plan nazywamy przetestowanym tylko wtedy, gdy co najmniej jeden test ma wynik „zweryfikowany”. W każdym innym przypadku plan nie był testowany."
+  L9: "Dopóki infra nie obsługuje backendu u dostawcy z UE, jej stan, klucze i log zostają w AWS, więc migracja jest częściowa."
+  L10: "Według dokumentacji dostawcy logi żądań do Object Storage u celu nie zawierają tożsamości ani klucza dostępu, a Object Storage nie jest objęty Audit Trail; na podstawie tych logów żądania do danych nie da się przypisać do klucza ani tożsamości. Logi żądań zawierają ścieżkę żądania, czyli nazwy obiektów, i adres źródłowy. Są trzymane domyślnie 7 dni (ustawienie od 1 do 1825 dni), a skrócenie retencji nieodwracalnie usuwa starsze logi. To stan dokumentacji z dnia podanego przy źródle, a nie wynik testu."
+  L12: "Materiał do testu opisuje testy, które trzeba wykonać. Nie dowodzi, że jakiś test wykonano, i nie stwierdza, że plan przetestowano wystarczająco."
+  F1: "Według dokumentacji dostawcy na podstawie logów żądań u celu żądań do danych nie da się przypisać do klucza ani tożsamości; logi te zawierają nazwy obiektów i adres źródłowy i trwają domyślnie 7 dni (ustawienie od 1 do 1825 dni)."
+  F2: "Gdy człowiek uruchamia kopiowanie ze swojej stacji roboczej, dane przechodzą przez tę stację."
+  F3: "Dopóki stan, klucze i log zostają w AWS, przeniesienie jest tylko częściowe."

@@ -22,7 +22,7 @@ from test_readiness_check import TEXT, _reversed, data, written
 from infra.adapters.report import load_report
 from infra.domain.readiness import models as m
 from infra.domain.readiness.check import check_readiness
-from infra.domain.readiness.html import HEADER, STYLE, TEMPLATE, environment, render_html
+from infra.domain.readiness.html import HEADER, LANGUAGES, STYLE, TEMPLATE, environment, render_html
 from infra.domain.readiness.summary import summarize
 from infra.domain.readiness.view import build_view
 
@@ -148,9 +148,10 @@ def replaced(node: Any, path: str, value: object) -> Any:
     return tuple(replaced(x, rest, value) if str(n) == step else x for n, x in enumerate(node))
 
 
-def full() -> m.Readiness:
+def full(language: str = "en") -> m.Readiness:
     """The fixture with the variants that it leaves out."""
     changed = data()
+    changed["meta"]["language"] = language
     changed["scope"]["identityCheck"] = {
         **{"status": "assessed", "method": "Made-up method", "result": "match"},
         "date": "2026-11-02",
@@ -170,9 +171,10 @@ def full() -> m.Readiness:
     return report(changed)
 
 
+@pytest.mark.parametrize("language", LANGUAGES)
 @pytest.mark.parametrize("payload", PAYLOADS)
-def test_a_payload_in_every_text_is_shown_and_does_not_run(payload: str) -> None:
-    spoiled = clean = full()
+def test_a_payload_in_every_text_is_shown_and_does_not_run(payload: str, language: str) -> None:
+    spoiled = clean = full(language)
     found = sorted(places(clean, is_text))
     assert len(found) > 55
     marks = {path: f"[{n}]{payload}[{n}]" for n, path in enumerate(found)}
@@ -184,22 +186,24 @@ def test_a_payload_in_every_text_is_shown_and_does_not_run(payload: str) -> None
     assert [path for path, mark in marks.items() if mark not in page.isolated] == []
 
 
+@pytest.mark.parametrize("language", LANGUAGES)
 @pytest.mark.parametrize("payload", PAYLOADS)
-def test_a_payload_in_the_name_of_a_resource_does_not_run(payload: str) -> None:
+def test_a_payload_in_the_name_of_a_resource_does_not_run(payload: str, language: str) -> None:
     changed = data()
     changed["inventory"]["items"][0]["label"] = payload
     refused, found, _ = check_readiness(written(changed), "r.yaml")
     assert refused is None
     assert [f.location.field for f in found if f.location] == ["inventory.items[0].label"]
     # Past the reader the page still shows it as text.
-    page = assert_inert(render(replaced(report(), ".inventory.items.0.label", payload)))
+    page = assert_inert(render(replaced(full(language), ".inventory.items.0.label", payload)))
     assert payload in page.text
 
 
+@pytest.mark.parametrize("language", LANGUAGES)
 @pytest.mark.parametrize("payload", PAYLOADS)
-def test_a_payload_past_the_model_does_not_run(payload: str) -> None:
+def test_a_payload_past_the_model_does_not_run(payload: str, language: str) -> None:
     """Dates, numbers, words, identifiers and keys, which the reader never lets through."""
-    spoiled = clean = full()
+    spoiled = clean = full(language)
     found = [path for path in places(clean, is_other) if path != ".meta.language"]
     assert len(found) > 200
     for number, path in enumerate(found):
@@ -215,11 +219,12 @@ def test_a_payload_past_the_model_does_not_run(payload: str) -> None:
     assert payload in assert_inert(render(keys, clean)).text
 
 
-def test_a_payload_in_the_texts_of_the_package_does_not_run() -> None:
-    english = ASSETS.texts["en"]
-    texts = english.model_copy(update={"fixed": {**english.fixed, "L1": PAYLOADS[0]}})
-    assets = type(ASSETS)(ASSETS.template, ASSETS.style, {"en": texts})
-    page = assert_inert(render_html(report(), summarize(report()), assets))
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_a_payload_in_the_texts_of_the_package_does_not_run(language: str) -> None:
+    clean, texts = full(language), ASSETS.texts[language]
+    texts = texts.model_copy(update={"fixed": {**texts.fixed, "L1": PAYLOADS[0]}})
+    assets = type(ASSETS)(ASSETS.template, ASSETS.style, {language: texts})
+    page = assert_inert(render_html(clean, summarize(clean), assets))
     assert PAYLOADS[0] in page.text
 
 
@@ -234,8 +239,9 @@ def test_a_text_that_shows_nothing_is_named(blank: str) -> None:
 # --- the policy and the document -------------------------------------------------------------
 
 
-def test_the_policy_allows_the_style_sheet_and_nothing_else() -> None:
-    html = render(report())
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_the_policy_allows_the_style_sheet_and_nothing_else(language: str) -> None:
+    html = render(full(language))
     [style] = re.findall(r"<style>(.*?)</style>", html, re.DOTALL)
     digest = base64.b64encode(hashlib.sha256(style.encode()).digest()).decode()
     [policy] = [value for value in Page(html).values("content") if "default-src" in value]
@@ -247,10 +253,11 @@ def test_the_policy_allows_the_style_sheet_and_nothing_else() -> None:
     }
 
 
-def test_the_document_starts_with_its_encoding_and_policy() -> None:
-    html = render(report())
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_the_document_starts_with_its_encoding_and_policy(language: str) -> None:
+    html = render(full(language))
     start = re.compile(
-        r'<!doctype html>\n<html data-report="infra\.readiness" lang="en">\n<head>\n'
+        r'<!doctype html>\n<html data-report="infra\.readiness" lang="' + language + r'">\n<head>\n'
         r'<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="[^"<>]+">\n'
     )
     found = start.match(html)

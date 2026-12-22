@@ -19,6 +19,8 @@ ROOT = Path(__file__).resolve().parents[1]
 FULL = (ROOT / "README.md").is_file() and (ROOT / "src").is_dir()
 SKIPPED = {".venv", ".git", "node_modules", ".pytest_cache"}
 PRIVATE_FILES = {".git", ".env", ".coverage"}  # never in the repository
+# The Polish texts of the readiness report: data of the product, chosen by `meta.language`.
+POLISH_FILE = "src/infra/report/texts.pl.yaml"
 POLISH = re.compile(r"[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ„]")
 WORDS = re.compile(
     r"\b(albo|bez|czy|decyzja|dla|etap|etapu|gdy|jak|jest|jako|każdy|klienta|klient|które|który"
@@ -120,7 +122,8 @@ def test_the_pages_are_found() -> None:
 
 def test_the_pages_are_in_english() -> None:
     assert {page: found for page in pages() if (found := polish(read(page)))} == {}
-    assert {f: found for f in texts() if (found := polish(read(f)))} == {}
+    # Exactly one file may be in Polish, and no other name, place or language.
+    assert [f for f in texts() if polish(read(f))] == ([POLISH_FILE] if FULL else [])
 
 
 def test_the_pages_have_no_private_references() -> None:

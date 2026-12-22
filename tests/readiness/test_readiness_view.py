@@ -16,7 +16,7 @@ from test_readiness_html import ASSETS, Page, full, places, render, replaced, re
 from infra.domain.readiness import models as m
 from infra.domain.readiness import summary, view
 from infra.domain.readiness import values as v
-from infra.domain.readiness.html import render_html
+from infra.domain.readiness.html import LANGUAGES, render_html
 from infra.domain.readiness.view import FIXED, FIXED_DATA
 from test_public_docs import private
 
@@ -41,9 +41,12 @@ def shown(change: Change | None = None) -> dict[str, str]:
     changed = data()
     if change is not None:
         change(changed)
-    found = sections(render(report(changed)))
-    for key in STATEMENTS:  # condition 35: in every report
-        assert TEXTS.fixed[key] in found["dataAndState" if key[0] == "F" else "limitations"], key
+    for language in reversed(LANGUAGES):  # English last
+        changed["meta"]["language"] = language
+        found = sections(render(report(changed)))
+        for key in STATEMENTS:  # condition 35: in every report
+            place = found["dataAndState" if key[0] == "F" else "limitations"]
+            assert ASSETS.texts[language].fixed[key] in place, (language, key)
     return found
 
 

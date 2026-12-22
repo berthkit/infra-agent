@@ -88,7 +88,7 @@ A name in *italics* is a list of [words](#words). `origin`, `claim` and `sources
 | `classification`, `redaction` | `confidential-customer-account-data`, `collected` |
 | `mode`, `synthetic` | *Mode*: who filled in the file; `true` for made-up data |
 | `priority` | *Priority* of the choice between options |
-| `language` | language of the fixed texts of the report: `en` |
+| `language` | language of the fixed texts of the report: `en` or `pl`; it translates no text of the file |
 | `toolVersion`, `catalogVersion`, `scanDate` | version or `null`; date of the described state |
 | `target`, `targetRegion` | `scaleway`; region of every mapping without its own |
 | `customer` | text |
