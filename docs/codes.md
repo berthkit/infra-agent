@@ -355,6 +355,11 @@ A separate approval by a person ([approval.md](formats/approval.md)). A command 
 | `APPROVAL-PREFIX-001` | `approval_required` | no confirmation: 3 wrong answers or the end of the input (for example Ctrl+D, Ctrl+Z) | run the command again and type the first 8 characters of the shown hash |
 | `APPROVAL-ADDRESS-001` | `blocked` | a change that needs an approval has an address outside the grammar of approvals (a key of `for_each` with a space, a capital letter, a dot or a character outside ASCII; a data source) or longer than 512 characters | change the key of the resource (`for_each`, `count`) to lowercase letters, digits, `_` and `-`, or change the change itself |
 | `APPROVAL-ACTION-001` | `blocked` | a change that needs an approval has a list of actions outside the table of approvals (for example `["forget","create"]`, or a value that is not a list of texts) or is a change of a deposed object | split the change into changes infra knows (for example apply the removal first), finish or undo the earlier replacement, or report the plan as a bug |
+| `APPROVAL-MISSING-001` | `approval_required` | a change of the run report that needs an approval has no request in `approvals.yaml` of the stage ([approvals.md](formats/approvals.md)); nothing is asked, the location is the address of the change, and the `--json` data carries `approvals_file` (`path`, `exists`, `snippet`) | paste the snippet from the output under the key `requests:` with an indent of 2 (remove an empty list `[]`; without a file save the snippet as the file), write the reason and run the command again |
+| `APPROVAL-REQUEST-001` | `warning` | a request in `approvals.yaml` matches no change of the run report | remove the request if the change is no longer planned |
+| `APPROVAL-RUN-001` | `error` | there is no report of this run on this computer | copy the `run_id` from the output of the plan on this computer, or plan again |
+| `APPROVAL-SECRET-001` | `error` | a key in `approvals.yaml` is named like a credential | remove the field |
+| `APPROVAL-SECRET-002` | `error` | a value, key or comment in `approvals.yaml` looks like a credential | remove the secret from the file and from git history and revoke it with its issuer; if it is the address of a resource, rename the resource or the key of `for_each` or `count` |
 
 ### Confirmation in the terminal
 
@@ -398,7 +403,7 @@ Reading `plan.json` ([plan-json.md](plan-json.md)). Severity `blocked`, exit cod
 
 ## RUN codes
 
-The directories of runs outside the client repository and their reports ([run.md](formats/run.md)). Every code has the severity `error` (exit code 1). The location shows the place in the form `~/.infra/runs/<run_id>/…`, never the expanded home directory, and a message never repeats a value or a key of a report. No command of this version starts a run yet.
+The directories of runs outside the client repository and their reports ([run.md](formats/run.md)). Every code has the severity `error` (exit code 1), except `RUN-CONTEXT-001`, which is `blocked` (exit code 2). The location shows the place in the form `~/.infra/runs/<run_id>/…`, never the expanded home directory, and a message never repeats a value or a key of a report. No command of this version starts a run yet.
 
 | Code | Severity | When | What to do |
 | --- | --- | --- | --- |
@@ -406,6 +411,7 @@ The directories of runs outside the client repository and their reports ([run.md
 | `RUN-DIR-001` | `error` | `~/.infra`, `~/.infra/runs` or the directory of a run is a link, a junction or not a directory; on Linux and macOS `~/.infra` belongs to another user or lets the group or others write, or `runs/` or the directory of a run belongs to another user or does not have exactly mode `0700`. `infra` changes nothing in it | replace a link with a directory; correct the owner and the mode, or remove the directory and let `infra` create it; run the command again |
 | `RUN-WRITE-001` | `error` | a directory or the report could not be created, or when a report is written or read, a directory could not be checked: permissions, free space, a home directory (`HOME`, `USERPROFILE`) that is not set, not an absolute path, has a `..` part or is the root of a file system, a run identifier that is already taken, a missing directory of the run, a report that already exists (also as a link) | remove the cause in the message and start the run again; on Windows a directory created from an elevated (administrator) shell may be usable only from an elevated shell: remove it there |
 | `RUN-REPORT-001` | `error` | the report is not a regular file, is larger than 1 MiB, cannot be read, is not a valid report `infra.run/v0` in its canonical form, or belongs to another run | start the run again; do not edit a report by hand |
+| `RUN-CONTEXT-001` | `blocked` | the run report belongs to another client, project, environment or stage than the repository and the directory (or the flags), or the directory of its stage is not in this repository spelled as its identifiers; the message names the level, never a value of the report | run the command in the repository and directory the plan was made for (for another stage, change to its directory), or plan again |
 
 ## Retired codes and values
 
