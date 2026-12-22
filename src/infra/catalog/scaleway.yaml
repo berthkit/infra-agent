@@ -108,7 +108,7 @@ sources:
     ref: "scaleway/docs-content@11781ff3f1df:pages/serverless-sql-databases/faq.mdx"
     read: 2026-12-22
   scw-sql-differences:
-    title: "Scaleway Serverless SQL Databases, known differences from PostgreSQL: unsupported features and features without a guarantee"
+    title: "Scaleway Serverless SQL Databases, known differences from PostgreSQL: unsupported features and features without a guarantee; Managed Databases for strict compatibility"
     ref: "scaleway/docs-content@11781ff3f1df:pages/serverless-sql-databases/reference-content/known-differences.mdx"
     read: 2026-12-22
   scw-sql-import:
@@ -254,6 +254,50 @@ sources:
   aws-ecs-rollback:
     title: "Amazon ECS deployment circuit breaker: an option to roll a failed deployment back"
     ref: "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-circuit-breaker.html"
+    read: 2026-12-22
+  scw-k8s-faq:
+    title: "Scaleway Kubernetes FAQ: a pool scales its nodes between a minimum and a maximum; persistent volumes for a stateful application"
+    ref: "scaleway/docs-content@11781ff3f1df:pages/kubernetes/faq.mdx"
+    read: 2026-12-22
+  scw-k8s-service:
+    title: "Scaleway managed Kubernetes, service definition: Scaleway manages the control plane and the images of the nodes; the user deploys with kubectl, applies patches and updates and is advised to replace each node within 30 days"
+    ref: "scaleway/docs-content@11781ff3f1df:pages/kubernetes/service-definition/managed-kubernetes-service-definition.mdx"
+    read: 2026-12-22
+  scw-k8s-multi-az:
+    title: "Scaleway Kapsule in several zones: access to the control plane through a Load Balancer in the primary zone of the region; persistent volumes limited to their Availability Zone"
+    ref: "scaleway/docs-content@11781ff3f1df:pages/kubernetes/advanced-operations/multi-az-clusters.mdx"
+    read: 2026-12-22
+  scw-k8s-network:
+    title: "Scaleway Kapsule and Private Networks: nodes with public IP addresses by default, without them only with a Public Gateway; no control plane without a public IP address"
+    ref: "scaleway/docs-content@11781ff3f1df:pages/kubernetes/networking/secure-cluster-with-private-network.mdx"
+    read: 2026-12-22
+  scw-k8s-expose:
+    title: "Scaleway Kubernetes, services exposed to the internet: a Load Balancer service works at the level L4 and takes TCP traffic"
+    ref: "scaleway/docs-content@11781ff3f1df:pages/kubernetes/networking/exposing-services.mdx"
+    read: 2026-12-22
+  scw-k8s-arm:
+    title: "Scaleway Kubernetes, images for x86 and ARM: a cluster may have nodes of both architectures"
+    ref: "scaleway/docs-content@11781ff3f1df:pages/kubernetes/advanced-operations/deploy-x86-arm-images.mdx"
+    read: 2026-12-22
+  aws-fargate:
+    title: "AWS Fargate for Amazon ECS: no clusters of virtual machines to provision, configure or scale"
+    ref: "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/AWS_Fargate.html"
+    read: 2026-12-22
+  aws-fargate-maintenance:
+    title: "AWS Fargate, maintenance: AWS maintains the infrastructure and updates its operating system and container runtime"
+    ref: "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task-maintenance.html"
+    read: 2026-12-22
+  aws-ecs-scaling:
+    title: "Amazon ECS service auto scaling: the number of tasks of a service changes automatically by scaling policies"
+    ref: "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/service-auto-scaling.html"
+    read: 2026-12-22
+  aws-ecs-task-definition:
+    title: "Amazon ECS task definition: a text file in JSON that describes the containers of an application"
+    ref: "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task_definitions.html"
+    read: 2026-12-22
+  aws-efs-zones:
+    title: "Amazon EFS: compute instances in several Availability Zones of a region can access one file system"
+    ref: "https://docs.aws.amazon.com/efs/latest/ug/how-it-works.html"
     read: 2026-12-22
 cost:
   source: "unknown"
@@ -434,6 +478,42 @@ differences:
     kind: "boundary"
     scope: "platform"
     text: "The default project of the organization is outside the check of contents of the guard: the stages of infra never use it, and validation rejects it in the files of the client (ADR-029)."
+  kapsule-control-plane-one-zone:
+    kind: "fact"
+    scope: "ecs"
+    concerns: ["high-availability"]
+    text: "Node pools can run in several zones, but the control plane is reached through a Load Balancer in the primary zone of the region: when that zone fails, the control plane cannot be reached, even for a cluster that spans several zones."
+    sources: ["scw-k8s-multi-az"]
+  kapsule-kubernetes-api:
+    kind: "fact"
+    scope: "ecs"
+    concerns: []
+    text: "An application is deployed to a cluster of Kubernetes with its own interfaces, such as kubectl. Amazon ECS takes a task definition, a JSON file of another form."
+    sources: ["aws-ecs-task-definition", "scw-k8s-service"]
+  kapsule-node-pools:
+    kind: "fact"
+    scope: "ecs"
+    concerns: ["size"]
+    text: "The user chooses the type and number of the nodes of a pool; with autoscaling enabled the number follows the load between a minimum and a maximum. Fargate has no servers to choose or scale."
+    sources: ["aws-fargate", "scw-k8s-faq"]
+  kapsule-public-addresses:
+    kind: "fact"
+    scope: "ecs"
+    concerns: ["private-network"]
+    text: "New clusters are in a Private Network, but by default the nodes also have public IP addresses for outgoing traffic. Nodes without them are an option that needs a Public Gateway. A control plane without a public IP address is not possible."
+    sources: ["scw-k8s-network"]
+  kapsule-user-updates:
+    kind: "fact"
+    scope: "ecs"
+    concerns: []
+    text: "Scaleway manages the control plane and provides the images of the nodes. The user is expected to apply patches and security updates to the cluster regularly and advised to replace each node within 30 days. AWS maintains the infrastructure under Fargate tasks."
+    sources: ["aws-fargate-maintenance", "scw-k8s-service"]
+  kapsule-volumes-one-zone:
+    kind: "fact"
+    scope: "ecs"
+    concerns: []
+    text: "According to the documentation, a persistent volume is limited to its Availability Zone, and an application must replicate its data between volumes in different zones. An Amazon EFS file system can be accessed from several zones of a region."
+    sources: ["aws-efs-zones", "scw-k8s-multi-az"]
   network-acl-between-networks:
     kind: "fact"
     scope: "network"
@@ -603,6 +683,9 @@ differences:
 # state of a parameter says what the platform can give, not what infra sets (plan Z2.7b.1b).
 equivalents:
   s3:
+    recommended:
+      fewest-changes: {option: "object-storage", aspects: [], conditions: [], weaker: []}
+      most-managed: {option: "object-storage", aspects: [], conditions: [], weaker: []}
     options:
       - id: "object-storage"
         target: "Object Storage"
@@ -618,7 +701,11 @@ equivalents:
           encryption: {state: "differs", sources: [], reason: null}
           private-network: {state: "differs", sources: [], reason: null}
           limits: {state: "not-assessed", sources: [], reason: "The size of an object, the number of buckets and the rate of requests are not compared."}
+        profile: null
   rds-postgresql:
+    recommended:
+      fewest-changes: {option: "managed-postgres", aspects: [], conditions: [], weaker: []}
+      most-managed: {option: "managed-postgres", aspects: [], conditions: [], weaker: []}
     options:
       - id: "managed-postgres"
         target: "Managed Database for PostgreSQL"
@@ -636,7 +723,11 @@ equivalents:
           private-network: {state: "differs", sources: [], reason: null}
           versions: {state: "differs", sources: [], reason: null}
           limits: {state: "differs", sources: [], reason: null}
+        profile: null
   aurora-postgresql:
+    recommended:
+      fewest-changes: {option: "managed-postgres", aspects: [], conditions: [], weaker: []}
+      most-managed: {option: "managed-postgres", aspects: [], conditions: [], weaker: []}
     options:
       - id: "managed-postgres"
         target: "Managed Database for PostgreSQL"
@@ -654,7 +745,11 @@ equivalents:
           private-network: {state: "differs", sources: [], reason: null}
           versions: {state: "differs", sources: [], reason: null}
           limits: {state: "differs", sources: [], reason: null}
+        profile: null
   aurora-postgresql-serverless-v2:
+    recommended:
+      fewest-changes: {option: "managed-postgres", aspects: ["compatibility", "migration"], conditions: [], weaker: []}
+      most-managed: {option: "serverless-sql", aspects: ["operations", "scaling"], conditions: [], weaker: ["availability", "durability", "outside-infra", "security"]}
     options:
       - id: "managed-postgres"
         target: "Managed Database for PostgreSQL"
@@ -672,6 +767,14 @@ equivalents:
           private-network: {state: "differs", sources: [], reason: null}
           versions: {state: "differs", sources: [], reason: null}
           limits: {state: "differs", sources: [], reason: null}
+        profile:
+          compatibility: {effect: "neutral", text: "For strict compatibility with all features of PostgreSQL the documentation names this service instead of Serverless SQL Databases. Features of AWS alone, such as its extensions, are listed with the differences.", sources: ["scw-rdb-extensions", "scw-sql-differences"]}
+          migration: {effect: "neutral", text: "Data comes in with a dump and restore, or without downtime with logical replication into PostgreSQL 16 or higher.", sources: ["scw-rdb-migration", "scw-rdb-replication"]}
+          operations: {effect: "neutral", text: "A managed service: Scaleway provisions the database and handles its high availability and automated backups.", sources: ["scw-rdb-faq"]}
+          scaling: {effect: "loss", text: "The node type is changed by hand, with several seconds of unavailability. Aurora serverless scales and pauses by itself.", sources: ["aws-aurora-pause", "aws-aurora-serverless", "scw-rdb-nodes"]}
+          security: {effect: "loss", differences: ["postgres-no-private-filter", "postgres-platform-key"], sources: []}
+          durability: {effect: "loss", differences: ["postgres-daily-backups"], sources: []}
+          availability: {effect: "loss", differences: ["postgres-ha-one-data-centre"], sources: []}
       - id: "serverless-sql"
         target: "Serverless SQL Database"
         value: "partial"
@@ -688,7 +791,18 @@ equivalents:
           private-network: {state: "differs", sources: [], reason: null}
           versions: {state: "differs", sources: [], reason: null}
           limits: {state: "differs", sources: [], reason: null}
+        profile:
+          compatibility: {effect: "loss", text: "Temporary tables and PREPARE TRANSACTION are not supported. LISTEN, NOTIFY and advisory locks work without a guarantee, so code that relies on them has to change.", sources: ["scw-sql-differences"]}
+          migration: {effect: "loss", text: "Subscriptions cannot be created, so logical replication cannot bring the data in. The methods described use pg_dump and pg_restore and suit databases below about 100 GB.", sources: ["scw-sql-differences", "scw-sql-import"]}
+          operations: {effect: "neutral", text: "A fully managed database that scales its storage and compute; backups run automatically every day.", sources: ["scw-sql-backups", "scw-sql-overview"]}
+          scaling: {effect: "neutral", text: "Compute follows the load by itself and stops when no query comes, as Aurora serverless does. The maximum is lower: 15 vCPU with 4 GB of memory each.", sources: ["aws-aurora-pause", "aws-aurora-serverless", "scw-sql-overview"]}
+          security: {effect: "loss", differences: ["serverless-sql-public-access"], sources: []}
+          durability: {effect: "loss", differences: ["serverless-sql-backups"], sources: []}
+          availability: {effect: "loss", differences: ["serverless-sql-one-region"], sources: []}
   vpc:
+    recommended:
+      fewest-changes: {option: "vpc", aspects: [], conditions: [], weaker: []}
+      most-managed: {option: "vpc", aspects: [], conditions: [], weaker: []}
     options:
       - id: "vpc"
         target: "VPC, Private Networks and Public Gateway"
@@ -702,7 +816,11 @@ equivalents:
           high-availability: {state: "differs", sources: [], reason: null}
           private-network: {state: "differs", sources: [], reason: null}
           limits: {state: "not-assessed", sources: [], reason: "The numbers of networks, routes and rules of a network ACL are not compared."}
+        profile: null
   ecs:
+    recommended:
+      fewest-changes: {option: "serverless-containers", aspects: ["migration"], conditions: ["container-amd64-only", "container-http-only", "container-stateless"], weaker: []}
+      most-managed: {option: "serverless-containers", aspects: ["operations", "scaling"], conditions: ["container-amd64-only", "container-http-only", "container-stateless"], weaker: []}
     options:
       - id: "serverless-containers"
         target: "Serverless Containers"
@@ -718,3 +836,33 @@ equivalents:
           encryption: {state: "absent", sources: [], reason: null}
           private-network: {state: "differs", sources: [], reason: null}
           limits: {state: "differs", sources: [], reason: null}
+        profile:
+          compatibility: {effect: "loss", text: "The service must handle requests over HTTP, HTTP/2, WebSockets or gRPC, need no persistent local storage and have an image for linux/amd64.", sources: ["scw-container-faq", "scw-container-limits"]}
+          migration: {effect: "neutral", text: "The task definition is not used: its values, such as the port, vCPU and memory, have to be entered again as settings of the container. An image that meets the conditions is used as it is, and there is no server to provision.", sources: ["aws-ecs-task-definition", "scw-container-faq", "scw-container-limits"]}
+          operations: {effect: "neutral", text: "There are no servers to provision, scale or maintain, as with Fargate.", sources: ["aws-fargate", "scw-container-faq"]}
+          scaling: {effect: "neutral", text: "The platform starts and stops instances of the container with the load. Amazon ECS changes the number of tasks automatically by scaling policies.", sources: ["aws-ecs-scaling", "scw-container-faq"]}
+          security: {effect: "loss", differences: ["container-network-filtering", "container-no-disk-encryption"], sources: []}
+          durability: {effect: "loss", differences: ["container-stateless"], sources: []}
+          availability: {effect: "unknown", differences: [], sources: []}
+      - id: "kapsule"
+        target: "Kubernetes Kapsule"
+        value: "partial"
+        component: null
+        milestone: null
+        differences: ["kapsule-control-plane-one-zone", "kapsule-kubernetes-api", "kapsule-node-pools", "kapsule-public-addresses", "kapsule-user-updates", "kapsule-volumes-one-zone"]
+        sources: ["scw-k8s-service"]
+        note: null
+        parameters:
+          size: {state: "differs", sources: [], reason: null}
+          high-availability: {state: "differs", sources: [], reason: null}
+          encryption: {state: "not-assessed", sources: [], reason: "The encryption at rest of the disks of the nodes and of the volumes is not compared."}
+          private-network: {state: "differs", sources: [], reason: null}
+          limits: {state: "not-assessed", sources: [], reason: "The vCPU and memory of a node and the duration of a request are not compared."}
+        profile:
+          compatibility: {effect: "neutral", text: "A Load Balancer service takes TCP traffic, a cluster may have ARM nodes, and a stateful application can use persistent volumes.", sources: ["scw-k8s-arm", "scw-k8s-expose", "scw-k8s-faq"]}
+          migration: {effect: "loss", text: "The task definition has to be written again for Kubernetes, and a cluster with its node pools has to be created first.", sources: ["aws-ecs-task-definition", "scw-k8s-service"]}
+          operations: {effect: "loss", text: "Scaleway manages the control plane, but the user applies the patches and updates of the cluster and replaces its nodes. Fargate has no servers to maintain.", sources: ["aws-fargate-maintenance", "scw-k8s-service"]}
+          scaling: {effect: "loss", text: "The user chooses the type and number of the nodes of a pool, or the minimum and maximum for its autoscaling. Fargate has no servers to choose or scale.", sources: ["aws-fargate", "scw-k8s-faq"]}
+          security: {effect: "loss", differences: ["kapsule-public-addresses", "kapsule-user-updates"], sources: []}
+          durability: {effect: "loss", differences: ["kapsule-volumes-one-zone"], sources: []}
+          availability: {effect: "loss", differences: ["kapsule-control-plane-one-zone"], sources: []}

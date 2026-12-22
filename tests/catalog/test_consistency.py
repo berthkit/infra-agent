@@ -26,10 +26,13 @@ from infra.domain.catalog.allowed_types import TYPE_MODES
 from infra.domain.catalog.models import (
     AWS_SERVICES,
     PARAMETERS,
+    PROTECTION_PARAMETERS,
+    AspectEffect,
     AwsService,
     Catalog,
     DifferenceBoundary,
     DifferenceFact,
+    EquivalentOption,
     FieldAny,
     FieldRange,
     FieldSizes,
@@ -39,6 +42,7 @@ from infra.domain.catalog.models import (
     ModuleSupport,
     ParameterState,
     PlannedSupport,
+    ProtectionEffect,
     RegionList,
     RegionsAny,
 )
@@ -530,6 +534,12 @@ EQUIVALENT_FACTS = {
         "container-no-rollback",
         "container-size-limit",
         "container-stateless",
+        "kapsule-control-plane-one-zone",
+        "kapsule-kubernetes-api",
+        "kapsule-node-pools",
+        "kapsule-public-addresses",
+        "kapsule-user-updates",
+        "kapsule-volumes-one-zone",
     },
     "network": {"network-acl-between-networks", "network-gateway-zonal", "network-no-flow-logs"},
     "postgres": {
@@ -566,6 +576,9 @@ CONCERNS = {
     "container-network-filtering": ("private-network",),
     "container-no-disk-encryption": ("encryption",),
     "container-size-limit": ("limits", "size"),
+    "kapsule-control-plane-one-zone": ("high-availability",),
+    "kapsule-node-pools": ("size",),
+    "kapsule-public-addresses": ("private-network",),
     "network-acl-between-networks": ("private-network",),
     "network-gateway-zonal": ("high-availability",),
     "postgres-aws-extensions": ("versions",),
@@ -632,6 +645,7 @@ def test_each_source_of_scaleway_names_what_it_says() -> None:
         "scw-storage-classes": ("3 Availability Zones", "varies by region"),
         "scw-container-limits": ("6000 mvCPU", "12228 MB", "60 minutes"),
         "aws-fargate-tasks": ("32 vCPU", "244 GB"),
+        "scw-k8s-service": ("within 30 days",),
         "aws-fargate-storage": ("1.4.0 or later",),
         "aws-fargate-network": ("up to 5 security groups",),
     }.items():
@@ -651,7 +665,10 @@ OPTIONS: dict[AwsService, list[tuple[str | None, ...]]] = {
     "aurora-postgresql": [MANAGED],
     SERVERLESS: [MANAGED, ("serverless-sql", "Serverless SQL Database", "partial", None, None)],
     "vpc": [("vpc", "VPC, Private Networks and Public Gateway", "partial", "network", "MD.6")],
-    "ecs": [("serverless-containers", "Serverless Containers", "partial", None, "M5.9")],
+    "ecs": [
+        ("serverless-containers", "Serverless Containers", "partial", None, "M5.9"),
+        ("kapsule", "Kubernetes Kapsule", "partial", None, None),
+    ],
 }
 # The state of every parameter of every option, in the order of PARAMETERS (condition S34):
 # d differs, a absent, n not-assessed, s same, - does not apply.
@@ -663,6 +680,7 @@ STATES = {
     (SERVERLESS, "serverless-sql"): "dndnddd",
     ("vpc", "vpc"): "-d--d-n",
     ("ecs", "serverless-containers"): "dn-ad-d",
+    ("ecs", "kapsule"): "dd-nd-n",
 }
 # The only differences an option leaves out though they have its scope (D5), with the reason.
 LEFT_OUT = {
@@ -682,6 +700,9 @@ def test_the_options_of_a_service(service: AwsService) -> None:
     for option in options:
         scope = option.component or service
         expected = {key for key, (_, of) in SCALEWAY_DIFFERENCES.items() if of == scope}
+        if service == "ecs":  # two options of one scope
+            own = "kapsule-" if option.id == "kapsule" else "container-"
+            expected = {key for key in expected if key.startswith(own)}
         assert set(option.differences) == expected - LEFT_OUT.get(service, set()), option.id
 
 
@@ -719,9 +740,7 @@ def test_the_state_of_every_parameter() -> None:
         if o.parameters is not None
     }
     assert found == expected
-    section = (
-        DOCS.read_text(encoding="utf-8").split("\n### Parameters\n", 1)[1].split("\n## ", 1)[0]
-    )
+    section = DOCS.read_text(encoding="utf-8").split("\n### Parameters\n", 1)[1].split("\n##", 1)[0]
     head = "| AWS service | Option | " + " | ".join(f"`{p}`" for p in PARAMETERS) + " |\n"
     rows = [row.strip("| ").split(" | ") for row in section.split(head, 1)[1].splitlines()[1:]]
     assert [(row[0].strip("`"), row[1].strip("`"), row[2:]) for row in rows] == [
@@ -761,6 +780,7 @@ def _equivalent_sources() -> set[str]:
     """The sources of every option and of every difference added with them."""
     catalog = CATALOGS["scaleway"]
     found = {s for e in EQUIVALENTS.values() for o in e.options for s in o.sources}
+    found.update(s for _, _, entry in _aspects() for s in entry.sources)
     for key in set().union(*EQUIVALENT_FACTS.values()):
         difference = catalog.differences[key]
         assert isinstance(difference, DifferenceFact), key
@@ -807,6 +827,11 @@ def test_the_texts_of_the_axis_equivalent() -> None:
     texts += [catalog.sources[k].title for k in _equivalent_sources()]
     texts += [o.note for e in EQUIVALENTS.values() for o in e.options if o.note is not None]
     texts += [state.reason for _, _, state in _states() if state.reason is not None]
+    profile = [entry.text for _, _, entry in _aspects() if isinstance(entry, AspectEffect)]
+    # Condition S24: a profile neither speaks of a price nor praises.
+    words = r"\b(free|cost|cheap|saving|discount|tier|better|best|easier|simpler)|%|\u20ac"
+    assert [text for text in profile if re.search(words, text, re.I)] == []
+    texts += profile
     for text in texts:
         assert not re.search(r"""[<>&"|`]""", text), text
         assert not re.search(r"\b(EUR|USD|euros?)\b|[$]|[0-9] per (hour|month)", text), text
@@ -861,6 +886,10 @@ def test_the_texts_on_protection_say_what_the_source_says() -> None:
         "bucket-multi-az-by-region": ("in three Availability Zones", "at least three"),
         "container-network-filtering": ("one Private Network", "up to 5 security groups"),
         "container-no-rollback": ("up to 24 hours",),
+        "kapsule-control-plane-one-zone": ("in the primary zone", "cannot be reached"),
+        "kapsule-public-addresses": ("by default", "public IP address is not possible"),
+        "kapsule-user-updates": ("expected to apply patches and security updates", "30 days"),
+        "kapsule-volumes-one-zone": ("limited to its Availability Zone", "must replicate"),
     }.items():
         assert [word for word in words if word not in differences[key].text] == [], key
     assert {key: differences[key].text for key in PINNED_TEXTS} == PINNED_TEXTS
@@ -868,6 +897,95 @@ def test_the_texts_on_protection_say_what_the_source_says() -> None:
         entry = differences[key]
         assert isinstance(entry, DifferenceFact)
         assert {"scw-bucket-logs", "scw-log-retention"} <= set(entry.sources)
+
+
+# The effects of a profile in the order of its aspects (n neutral, l loss, u unknown). There is no
+# gain: a gain needs a reason with a source here, and no fact about the aspect (S22).
+PROFILES = {
+    (SERVERLESS, "managed-postgres"): "nnnllll",
+    (SERVERLESS, "serverless-sql"): "llnnlll",
+    ("ecs", "serverless-containers"): "lnnnllu",
+    ("ecs", "kapsule"): "nllllll",
+}
+FIT = "container-amd64-only, container-http-only, container-stateless"
+LESS = "availability, durability, outside-infra, security"
+# Aspects, conditions and weaker of each option chosen from several (S21, S29, P4).
+RECOMMENDED = [
+    [SERVERLESS, "fewest-changes", "managed-postgres", "compatibility, migration", "-", "-"],
+    [SERVERLESS, "most-managed", "serverless-sql", "operations, scaling", "-", LESS],
+    ["ecs", "fewest-changes", "serverless-containers", "migration", FIT, "-"],
+    ["ecs", "most-managed", "serverless-containers", "operations, scaling", FIT, "-"],
+]
+# Every fact outside the parameters: its protective aspect, or why it protects nothing. A new one
+# joins one of them (S36 and condition 5 of the security review of part b).
+OUTSIDE = {
+    "bucket-request-logs-without-identity": "security",
+    "container-stateless": "durability",
+    "kapsule-user-updates": "security",
+    "kapsule-volumes-one-zone": "durability",
+    "network-no-flow-logs": "security",
+    "no-policy-change-alarm": "security",
+    "no-stolen-key-read-detection": "security",
+    "public-access-by-policy": "security",
+    "serverless-sql-one-region": "availability",
+    "bucket-no-event-notifications": "notifications",
+    "bucket-tags-map": "tags",
+    "container-amd64-only": "architecture of the image",
+    "container-http-only": "protocol",
+    "container-no-rollback": "deployment",
+    "kapsule-kubernetes-api": "deployment",
+    "postgres-migration": "migration",
+    "serverless-sql-migration": "migration",
+    "serverless-sql-session-features": "features of a session",
+}
+
+
+def _aspects() -> Iterator[tuple[EquivalentOption, str, AspectEffect | ProtectionEffect]]:
+    for option in (option for e in EQUIVALENTS.values() for option in e.options):
+        yield from ((option, aspect, entry) for aspect, entry in option.profile or ())
+
+
+def test_the_profiles_and_the_recommendations() -> None:
+    """The criterion of Z2.7b.1c: every recommendation, equal to the tables of the docs."""
+    chosen, effects = [], {}
+    for service, equivalent in EQUIVALENTS.items():
+        for option in equivalent.options:
+            if option.profile is not None:
+                effects[service, option.id] = "".join(e.effect[0] for _, e in option.profile)
+        for priority, entry in equivalent.recommended.items():
+            assert entry is not None, (service, priority)
+            lists = (entry.aspects, entry.conditions, entry.weaker)
+            row = [service, priority, entry.option, *(", ".join(x) or "-" for x in lists)]
+            if len(equivalent.options) > 1:
+                chosen.append(row)
+            else:  # no choice: no reason, no condition and nothing weaker
+                assert row[2:] == [equivalent.options[0].id, "-", "-", "-"], service
+    assert (effects, chosen) == (PROFILES, RECOMMENDED)
+    texts = {(o.id, aspect): e.text for o, aspect, e in _aspects() if isinstance(e, AspectEffect)}
+    for key, words in {
+        ("managed-postgres", "compatibility"): "are listed with the differences",
+        ("managed-postgres", "migration"): "PostgreSQL 16 or higher",
+        ("serverless-sql", "migration"): "below about 100 GB",
+        ("serverless-sql", "scaling"): "15 vCPU with 4 GB of memory each",
+        ("serverless-containers", "migration"): "have to be entered again",
+    }.items():
+        assert words in texts[key], key
+    table = DOCS.read_text(encoding="utf-8").split("| AWS service | Priority |", 1)[1]
+    rows = table.split("\n\n", 1)[0].replace("`", "").replace("\u2013", "-").splitlines()[2:]
+    assert [row.strip("| ").split(" | ") for row in rows] == chosen
+
+
+def test_every_fact_outside_the_parameters_has_its_place() -> None:
+    differences = CATALOGS["scaleway"].differences
+    facts = {k for k, d in differences.items() if isinstance(d, DifferenceFact) and not d.concerns}
+    assert facts == set(OUTSIDE)
+    reasons = {"migration", "tags", "notifications", "architecture of the image", "protocol"}
+    reasons |= {"deployment", "features of a session"}  # the only ones that protect nothing
+    assert set(OUTSIDE.values()) <= reasons | set(PROTECTION_PARAMETERS)
+    for option, aspect, entry in _aspects():
+        if isinstance(entry, ProtectionEffect):
+            belong = {key for key in option.differences if OUTSIDE.get(key) == aspect}
+            assert set(entry.differences) & facts == belong, (option.id, aspect)
 
 
 def test_the_prose_of_the_docs() -> None:
@@ -900,6 +1018,22 @@ def test_the_prose_of_the_docs() -> None:
         "| `s3`, `vpc`, `ecs`: no engine with versions to choose |",
         "| `ecs` | no encryption at rest of the filesystem of a container |",
         "`milestone` and `parameters` equal to `null` |",
+        # Conditions S27, S37 and Ac7.
+        "are an assessment of the authors of the catalogue**: they weigh only the aspects below, "
+        "and they are not an assessment of compliance with any regulation. The catalogue has no "
+        "prices",
+        "that the **first** option does not have. It says that a loss is another one, not that it "
+        "is larger, and an empty list does not mean that nothing is lost",
+        "a limit of the tool and not a fault of the option",
+        "`fewest-changes` means the fewest changes in the code, the queries and the definition",
+        "The protective aspects are never a `gain` and never a reason. `security` covers the "
+        "parameters `encryption` and `private-network`, and also logs, public access and",
+        "When the first option has `loss` or `unknown` and another one has `neutral`, the "
+        "catalogue does not load.",
+        "`conditions` are facts a service must fit before the recommendation holds",
+        "with a `loss` of `compatibility` cannot be recommended for `fewest-changes` without them",
+        "| nodes have public IP addresses by default, for outgoing traffic; the control plane "
+        "always has one |",
     ):
         assert sentence in docs, sentence
     assert CATALOGS["scaleway"].sources["scw-rdb-concepts"].title == (
