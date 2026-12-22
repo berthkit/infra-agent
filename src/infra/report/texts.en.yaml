@@ -9,7 +9,9 @@ text:
   ratings: "Ratings of the chosen options: full {full}, partial {partial}, none {none}."
   definition: "Full: the target has the service without a known difference in facts, and each parameter was compared or does not apply. Partial: the service exists and at least one fact differs. None: the target has no such service. Partial does not say how large the difference is."
   tested: "Tested: rows of the inventory in the scope of a verified test on synthetic data: {items}."
+  tested_nothing: "A test was verified, but no row of the inventory was in its scope."
   not_tested: "The plan was not tested."
+  accepted: "Gaps with the weight to be accepted: {count}."
   critical: "{count}; without a row in the test plan: {untested}"
   not_applicable_count: "rows of the inventory with a protection that the author marked as not applicable: {count}"
   parameters_count: "rows of the inventory whose parameters were not assessed: {count}"
@@ -62,7 +64,10 @@ text:
   whole_service: "the whole service {service}, also its resources that were not assessed"
   no_row: "no amount of its own in the file"
   cost_note: "The last column compares only the two amounts of one resource in one currency and period. The sums of the two sides cover different resources, so this report gives no difference between them."
-  sum_missing: "unknown amounts: {unknown}; resources without a row: {missing}"
+  no_costs: "no costs named"
+  sum_whole: "every amount known"
+  sum_mixed: "Amounts in different currencies or periods are not added together."
+  sum_missing: "Not every amount is in this sum. unknown amounts: {unknown}; resources without a row: {missing}"
   material: "This is material for a test. It is not a proof of a test."
   no_plan: "without a row in the test plan"
   manifest: "source {source}; target {target}; objects {count}"
@@ -163,7 +168,6 @@ label:
 # Labels of the closed lists of the format.
 words:
   Verdict: {not_assessed: "Feasibility was not assessed", blocked: "Blocked", feasible_with_changes: "Feasible with changes", feasible: "Feasible"}
-  TotalState: {complete: "every amount known", partial: "partial sum", unknown: "unknown"}
   Mode: {manual: "a person", tool: "infra", mixed: "a person and infra"}
   Priority: {fewest-changes: "fewest changes", most-managed: "most managed by the provider", undeclared: "not declared"}
   Origin: {tool: "from infra", catalog: "from the catalogue of infra", customer: "from the customer", manual: "from the author"}

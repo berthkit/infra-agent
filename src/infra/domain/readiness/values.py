@@ -87,8 +87,8 @@ TestResult = Literal["verified", "not_verified"]
 TEXT_MAX: Final = 1000
 # Marks above and below one letter; more of them in a row would cover the lines around.
 MARKS_MAX: Final = 4
-# Letters and a sign that show nothing, so a text of them looks empty.
-_BLANK = frozenset("\u115f\u1160\u2800\u3164\uffa0")
+# Letters and signs that show nothing, so a text of them looks empty.
+_BLANK = frozenset("\u115f\u1160\u2800\u3164\uffa0\U0001d159")
 
 
 def _is_hidden(char: str) -> bool:

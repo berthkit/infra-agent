@@ -19,6 +19,8 @@ infra readiness render FILE [--json]
 
 - The whole file is checked first ([codes](../codes.md#readiness-codes)). With any finding there is no report.
 - An older report of `infra` at the same name is replaced. Anything else there, such as another file, a link or a directory, is `READINESS-WRITE-001` and stays as it is.
+- `FILE` itself is never a link (`INPUT-PATH-001`). Its directory may be named by one; the report then goes where the file really is.
+- An older report that cannot be read or replaced, for example a read-only one on Windows or one that another program holds, is `READINESS-WRITE-001` too.
 - The report is written under a temporary name and then renamed, so there is never half of one. Only its owner can read it on Linux and macOS. A process that was killed can leave `.<name>.html.infra-tmp-<16 hex digits>`; it holds the same confidential data, so remove it.
 
 ## The report
