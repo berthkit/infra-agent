@@ -41,7 +41,7 @@ def read_list[T](
     counter is used up; the first finding ends it."""
     read: PartialList[T] = PartialList()
     while True:
-        refused = counter.take(query)
+        refused = counter.take(query.operation, query.shorten)
         if refused is not None:
             return refused
         step = add_page(read, api.get(query.request(read.next_page), profile.secret_key), query)

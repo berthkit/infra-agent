@@ -6,12 +6,13 @@ Two reads with the profile's key, both GET requests of a closed list (D17):
 ``GetProject`` of the environment's project (``/account/v3/projects/{project_id}``). The
 parameters follow the alphabets of the profile's fields before they enter a path;
 ``ScwRequest`` refuses any other path, so the port never sends a free text. The other
-operations are pages of lists: ``ListProjects`` (plan Z1.2.5b, D11, W-B1), ``ListGroups``,
-``ListPolicies`` and ``ListRules`` (plan Z1.2.5n) and ``ListCustomAlertRules`` of one fixed
-region (plan Z1.2.5q): every parameter in a fixed order, the page at most
-``MAX_ORGANIZATION_READS``; their rules are in ``scw_lists``, ``scw_organization``,
-``scw_policies`` and ``scw_alerts``, their status here, with a text of its own per operation
-(W-B4).
+operations read the organization: ``GetUser`` of a person of ``project.yaml`` (plan Z1.2.5p)
+and pages of lists: ``ListProjects`` (plan Z1.2.5b, D11, W-B1), ``ListAPIKeys`` and
+``ListApplications`` (plan Z1.2.5p), ``ListGroups``, ``ListPolicies`` and ``ListRules`` (plan
+Z1.2.5n) and ``ListCustomAlertRules`` of one fixed region (plan Z1.2.5q): every parameter in a
+fixed order, the page at most ``MAX_ORGANIZATION_READS``; their rules are in ``scw_lists``,
+``scw_organization``, ``scw_keys``, ``scw_policies`` and ``scw_alerts``, their status here, with
+a text of its own per operation (W-B4).
 
 Rules on the answers, every finding at once:
 
@@ -87,7 +88,10 @@ PAGE_SIZE: Final = 100
 Operation = Literal[
     "GetAPIKey",
     "GetProject",
+    "GetUser",
     "ListProjects",
+    "ListAPIKeys",
+    "ListApplications",
     "ListGroups",
     "ListPolicies",
     "ListRules",
@@ -97,7 +101,10 @@ Operation = Literal[
 BODY_LIMITS: Final[Mapping[Operation, int]] = {
     "GetAPIKey": 64 * 1024,
     "GetProject": 64 * 1024,
+    "GetUser": 64 * 1024,
     "ListProjects": 1024 * 1024,
+    "ListAPIKeys": 1024 * 1024,
+    "ListApplications": 1024 * 1024,
     "ListGroups": 1024 * 1024,
     "ListPolicies": 1024 * 1024,
     "ListRules": 1024 * 1024,
@@ -116,7 +123,10 @@ _BY_AGE: Final = "&order_by=created_at_asc"
 _PATHS: Final[Mapping[Operation, tuple[str, re.Pattern[str]]]] = {
     "GetAPIKey": ("/iam/v1alpha1/api-keys/", FIELDS["access_key"]),
     "GetProject": ("/account/v3/projects/", FIELDS["default_project_id"]),
+    "GetUser": ("/iam/v1alpha1/users/", UUID_PATTERN),
     "ListProjects": _pages_of("/account/v3/projects", "organization_id", _BY_AGE),
+    "ListAPIKeys": _pages_of("/iam/v1alpha1/api-keys", "organization_id", _BY_AGE),
+    "ListApplications": _pages_of("/iam/v1alpha1/applications", "organization_id", _BY_AGE),
     "ListGroups": _pages_of("/iam/v1alpha1/groups", "organization_id", _BY_AGE),
     "ListPolicies": _pages_of("/iam/v1alpha1/policies", "organization_id", _BY_AGE),
     "ListRules": _pages_of("/iam/v1alpha1/rules", "policy_id"),
@@ -124,13 +134,19 @@ _PATHS: Final[Mapping[Operation, tuple[str, re.Pattern[str]]]] = {
         f"/audit-trail/v1alpha1/regions/{ALERT_REGION}/custom-alert-rules", "organization_id"
     ),
 }
-_LIST_DENIED: Final[Mapping[Operation, str]] = {
-    "ListProjects": "the projects of the organization: the plan application needs ProjectReadOnly",
-    "ListGroups": "the IAM groups of the organization: the plan application needs IAMReadOnly",
-    "ListPolicies": "the IAM policies of the organization: the plan application needs"
+_ORGANIZATION_DENIED: Final[Mapping[Operation, str]] = {
+    "GetUser": "read a user of project.yaml: the plan application needs IAMUserReadOnly",
+    "ListProjects": "list the projects of the organization: the plan application needs"
+    " ProjectReadOnly",
+    "ListAPIKeys": "list the API keys of the organization: the plan application needs"
+    " IAMReadOnly, IAMApplicationReadOnly and IAMUserReadOnly",
+    "ListApplications": "list the IAM applications of the organization: the plan application"
+    " needs IAMApplicationReadOnly",
+    "ListGroups": "list the IAM groups of the organization: the plan application needs IAMReadOnly",
+    "ListPolicies": "list the IAM policies of the organization: the plan application needs"
     " IAMPolicyReadOnly",
-    "ListRules": "the rules of an IAM policy: the plan application needs IAMPolicyReadOnly",
-    "ListCustomAlertRules": "the custom alerts of Audit Trail: the plan application needs"
+    "ListRules": "list the rules of an IAM policy: the plan application needs IAMPolicyReadOnly",
+    "ListCustomAlertRules": "list the custom alerts of Audit Trail: the plan application needs"
     " AuditTrailReadOnly",
 }
 _RFC3339: Final = re.compile(
@@ -182,8 +198,15 @@ def project_request(project_id: str) -> ScwRequest:
     return ScwRequest("GetProject", _PATHS["GetProject"][0] + project_id)
 
 
+def user_request(user_id: str) -> ScwRequest:
+    """``user_id`` comes from ``project.yaml``, never from an answer (plan Z1.2.5p, W-S6)."""
+    return ScwRequest("GetUser", _PATHS["GetUser"][0] + user_id)
+
+
 def list_request(
-    operation: Literal["ListProjects", "ListGroups", "ListPolicies"],
+    operation: Literal[
+        "ListProjects", "ListAPIKeys", "ListApplications", "ListGroups", "ListPolicies"
+    ],
     organization_id: str,
     page: int,
 ) -> ScwRequest:
@@ -293,9 +316,9 @@ def status_finding(answer: ScwResponse, operation: Operation) -> Finding | None:
             " secret does not match. Issue a new plan key as the issuer's instructions say."
         )
         return _finding(API_REJECTED, message, operation)
-    if answer.status == 403 and operation in _LIST_DENIED:
+    if answer.status == 403 and operation in _ORGANIZATION_DENIED:
         message = (
-            f"The Scaleway API refused to list {_LIST_DENIED[operation]} in the scope of the"
+            f"The Scaleway API refused to {_ORGANIZATION_DENIED[operation]} in the scope of the"
             " organization, in the second rule of its policy (ADR-029 A2a). Fix the policy with"
             " the bootstrap."
         )
@@ -416,6 +439,23 @@ def _bearer(key: ApiKeyAnswer, tenancy: Tenancy) -> Finding | None:
     return _finding(NOT_PLAN_KEY, message, "GetAPIKey")
 
 
+def key_dates(created_at: str | None, expires_at: str | None) -> tuple[int, int] | str:
+    """The creation and the expiry of any API key in nanoseconds, or the code of what is wrong
+    with them (plan Z1.2.5p, D17): the one rule for the profile's key and for the other keys of
+    the organization, whose texts differ."""
+    if created_at is None or expires_at is None:
+        return KEY_UNDATED
+    created, expires = rfc3339_ns(created_at), rfc3339_ns(expires_at)
+    if created is None or expires is None or expires <= created:
+        return KEY_DATE
+    return created, expires
+
+
+def lives_too_long(dates: tuple[int, int]) -> bool:
+    created, expires = dates
+    return expires - created > MAX_KEY_SECONDS * _NS
+
+
 def _ceil_seconds(nanoseconds: int) -> int:
     return -(-nanoseconds // _NS)
 
@@ -423,22 +463,23 @@ def _ceil_seconds(nanoseconds: int) -> int:
 def _lifetime(key: ApiKeyAnswer, date: int) -> tuple[list[Finding], int | None, int | None]:
     """The rules of D9 on the key's dates and the answer's ``Date``; the lifetime and the
     seconds to the expiry, rounded up (as ``_expires_in`` of AWS), only without a finding."""
-    if key.created_at is None or key.expires_at is None:
+    dates = key_dates(key.created_at, key.expires_at)
+    if dates == KEY_UNDATED:
         message = (
             "The key of the Scaleway profile has no creation or expiry date. Issue a plan key"
             " with an expiry of at most one hour, as the issuer's instructions say."
         )
         return [_finding(KEY_UNDATED, message, "GetAPIKey")], None, None
-    created, expires = rfc3339_ns(key.created_at), rfc3339_ns(key.expires_at)
-    if created is None or expires is None or expires <= created:
+    if isinstance(dates, str):
         message = (
             "The creation or expiry date of the key of the Scaleway profile is unreadable"
             " (not RFC 3339 with a time zone) or the key expires before it was created. Issue"
             " a new plan key; if it repeats, report it."
         )
         return [_finding(KEY_DATE, message, "GetAPIKey")], None, None
+    created, expires = dates
     found: list[Finding] = []
-    if expires - created > MAX_KEY_SECONDS * _NS:
+    if lives_too_long(dates):
         message = (
             "The key of the Scaleway profile lives longer than one hour (ADR-029 P1). Issue a"
             " plan key with some margin below one hour, as the issuer's instructions say:"

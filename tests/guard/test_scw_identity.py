@@ -22,7 +22,9 @@ from infra.domain.guard.scw_identity import (
     api_key_request,
     check_key_identity,
     http_date_ns,
+    key_dates,
     list_request,
+    lives_too_long,
     project_request,
     response_finding,
     rfc3339_ns,
@@ -30,6 +32,7 @@ from infra.domain.guard.scw_identity import (
     status_finding,
     stops_reads,
     transport_finding,
+    user_request,
 )
 from infra.domain.guard.scw_profile import IsolatedScwProfile
 from infra.domain.results import Finding
@@ -90,11 +93,12 @@ def assert_no_values(result: ScwIdentityCheck) -> None:
 # --- requests of the closed list (D17) ---------------------------------------------------------
 
 
-def test_the_two_requests_of_the_closed_list() -> None:
+def test_the_requests_of_one_object_of_the_closed_list() -> None:
     assert api_key_request(ACCESS_KEY) == ScwRequest(
         "GetAPIKey", f"/iam/v1alpha1/api-keys/{ACCESS_KEY}"
     )
     assert project_request(PROJECT) == ScwRequest("GetProject", f"/account/v3/projects/{PROJECT}")
+    assert user_request(USER) == ScwRequest("GetUser", f"/iam/v1alpha1/users/{USER}")
 
 
 REFUSED: dict[str, Callable[[], ScwRequest]] = {
@@ -107,7 +111,12 @@ REFUSED: dict[str, Callable[[], ScwRequest]] = {
     "key-on-project-path": lambda: ScwRequest("GetAPIKey", f"/account/v3/projects/{PROJECT}"),
     "project-on-key-path": lambda: ScwRequest("GetProject", f"/iam/v1alpha1/api-keys/{ACCESS_KEY}"),
     "authority": lambda: ScwRequest("GetProject", f"//evil/account/v3/projects/{PROJECT}"),
-    "operation": lambda: ScwRequest("GetUser", f"/iam/v1alpha1/api-keys/{ACCESS_KEY}"),  # type: ignore[arg-type]
+    "operation": lambda: ScwRequest("GetGroup", f"/iam/v1alpha1/api-keys/{ACCESS_KEY}"),  # type: ignore[arg-type]
+    "user-uppercase": lambda: user_request(USER.upper()),
+    "user-empty": lambda: user_request(""),
+    "user-traversal": lambda: user_request(USER + "/../x"),
+    "user-query": lambda: user_request(USER + "?x=1"),
+    "user-key": lambda: user_request(ACCESS_KEY),
 }
 
 
@@ -120,12 +129,14 @@ def test_any_other_request_is_refused_without_its_value(case: str) -> None:
 
 
 # --- the pages of the lists in the closed list (plan Z1.2.5b, D11, W-B1, W-B4, W-B18; plan
-# Z1.2.5n, D6, W-N1, W-N2; plan Z1.2.5q) --------------------------------------------------------
+# Z1.2.5n, D6, W-N1, W-N2; plans Z1.2.5q and Z1.2.5p) ----------------------------------
 
 POLICY = "0f000000-0000-4000-8000-000000000001"
 OF_ORGANIZATION = f"?organization_id={ORGANIZATION}&order_by=created_at_asc&page=1&page_size=100"
 PAGE_1: dict[str, str] = {
     "ListProjects": "/account/v3/projects" + OF_ORGANIZATION,
+    "ListAPIKeys": "/iam/v1alpha1/api-keys" + OF_ORGANIZATION,
+    "ListApplications": "/iam/v1alpha1/applications" + OF_ORGANIZATION,
     "ListGroups": "/iam/v1alpha1/groups" + OF_ORGANIZATION,
     "ListPolicies": "/iam/v1alpha1/policies" + OF_ORGANIZATION,
     "ListRules": f"/iam/v1alpha1/rules?policy_id={POLICY}&page=1&page_size=100",
@@ -191,6 +202,11 @@ REFUSED_ORDERS = [
         ("ListCustomAlertRules", "regions/fr-par/", ""),
         ("ListCustomAlertRules", "custom-alert-rules", "alert-rules"),
         ("ListCustomAlertRules", ORGANIZATION, ORGANIZATION.upper()),
+        # Plan Z1.2.5p, D3: a filter could hide a key without a date.
+        *(
+            ("ListAPIKeys", "&page=1", f"&{name}&page=1")
+            for name in ("expired=false", "expired=true", f"bearer_id={USER}")
+        ),
         ("ListRules", "policy_id", "organization_id"),
         ("ListRules", POLICY, POLICY.upper()),
         ("ListRules", POLICY, ""),
@@ -205,7 +221,8 @@ def test_any_other_page_of_a_list_is_refused(operation: str, old: str, new: str)
 
 
 def test_the_operations_do_not_share_their_paths() -> None:
-    paths = {**PAGE_1, "GetProject": project_request(PROJECT).path, "ListApplications": ""}
+    paths = {**PAGE_1, "GetProject": project_request(PROJECT).path, "GetQuota": ""}
+    paths |= {"GetAPIKey": api_key_request(ACCESS_KEY).path, "GetUser": user_request(USER).path}
     for operation in paths:
         for other, path in paths.items():
             if other != operation:
@@ -222,13 +239,13 @@ def test_every_operation_has_its_path_and_its_limit() -> None:
     ("status", "code", "severity", "says"),
     [
         (401, "GUARD-API-004", "blocked", "rejected the key"),
-        (403, "GUARD-API-002", "blocked", "refused to list"),
+        (403, "GUARD-API-002", "blocked", "refused to "),
         (404, "GUARD-API-003", "error", "Run the command again"),
         (302, "GUARD-API-003", "error", "Run the command again"),
         (500, "GUARD-API-003", "error", "Run the command again"),
     ],
 )
-@pytest.mark.parametrize("operation", PAGE_1)
+@pytest.mark.parametrize("operation", [*PAGE_1, "GetUser"])
 def test_the_status_of_a_list_has_its_own_meaning(
     operation: Any, status: int, code: str, severity: str, says: str
 ) -> None:
@@ -247,6 +264,14 @@ def test_the_status_of_a_list_has_its_own_meaning(
             "ListProjects",
             "projects of the organization: the plan application needs ProjectReadOnly",
         ),
+        (
+            "ListAPIKeys",
+            "refused to list the API keys of the organization: the plan application needs"
+            " IAMReadOnly, IAMApplicationReadOnly and IAMUserReadOnly",
+        ),
+        ("ListApplications", "list the IAM applications of the organization: the plan"),
+        ("ListApplications", "needs IAMApplicationReadOnly"),
+        ("GetUser", "refused to read a user of project.yaml: the plan application needs IAMUser"),
         ("ListGroups", "IAM groups of the organization: the plan application needs IAMReadOnly"),
         ("ListPolicies", "policies of the organization: the plan application needs IAMPolicyRead"),
         ("ListRules", "rules of an IAM policy: the plan application needs IAMPolicyReadOnly"),
@@ -478,6 +503,18 @@ UNREADABLE = [
     "2026-12-11T10:55:00Z ",
     "",
 ]
+
+
+def test_the_dates_of_any_key_are_judged_by_one_function() -> None:
+    # Plan Z1.2.5p, D17: also for the keys on the list of the organization.
+    created, expires = rfc3339_ns(CREATED), rfc3339_ns("2026-12-11T11:00:00Z")
+    assert created is not None and expires is not None
+    assert key_dates(CREATED, "2026-12-11T11:00:00Z") == (created, expires)
+    assert not lives_too_long((created, expires)) and lives_too_long((created, expires + 1))
+    for dates in ((None, CREATED), (CREATED, None), (None, "x")):
+        assert key_dates(*dates) == "GUARD-SESSION-004"
+    for unreadable in (("x", CREATED), (CREATED, ""), (CREATED, CREATED)):
+        assert key_dates(*unreadable) == "GUARD-SESSION-005"
 
 
 @pytest.mark.parametrize("value", UNREADABLE)

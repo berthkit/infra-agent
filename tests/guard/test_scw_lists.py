@@ -126,9 +126,10 @@ def test_a_list_with_more_pages_goes_on() -> None:
 
 def test_one_request_more_than_the_limit_is_api_005() -> None:
     counter = ReadCounter()
-    assert [counter.take(QUERY) for _ in range(MAX_ORGANIZATION_READS)] == [None] * 60
+    taken = [counter.take("ListProjects", QUERY.shorten) for _ in range(MAX_ORGANIZATION_READS)]
+    assert taken == [None] * 60
     for _ in range(2):  # it stays used up
-        result = counter.take(QUERY)
+        result = counter.take("ListProjects", QUERY.shorten)
         assert code(result) == "GUARD-API-005"
         assert isinstance(result, Finding)
         assert (result.severity, "Remove some." in result.message) == ("blocked", True)

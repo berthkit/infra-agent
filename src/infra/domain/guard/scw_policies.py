@@ -207,12 +207,17 @@ _PLAN: Final = _Role(
 
 
 @dataclass(frozen=True)
-class _Holder:
+class Holder:
     """A user or a plan application of ``project.yaml`` and its place there."""
 
     role: _Role
     identifier: str
     place: str
+
+    @property
+    def issues_keys(self) -> bool:
+        """A bootstrap administrator, who issues the plan keys."""
+        return self.role is _ADMIN
 
 
 @dataclass(frozen=True)
@@ -220,27 +225,28 @@ class HeldPolicy:
     """A policy that reaches someone of ``project.yaml``; its rules must be read (D7)."""
 
     policy: PolicyAnswer
-    holders: frozenset[_Holder]
+    holders: frozenset[Holder]
 
 
-def _holders(tenancy: Tenancy) -> tuple[_Holder, ...]:
+def holders(tenancy: Tenancy) -> tuple[Holder, ...]:
+    """Everyone of ``project.yaml`` with their places; ``scw_keys`` reads it too."""
     identities = tenancy.project.identities.scaleway
     if identities is None:
         return ()
     base = "identities.scaleway"
-    found: list[_Holder] = []
+    found: list[Holder] = []
     for index, operator in enumerate(identities.operators):
         place = f"{base}.operators[{index}]"
-        found.append(_Holder(_OPERATOR, operator.user_id, f"{place}.user_id"))
+        found.append(Holder(_OPERATOR, operator.user_id, f"{place}.user_id"))
         if operator.application_id:
-            found.append(_Holder(_PLAN, operator.application_id, f"{place}.application_id"))
+            found.append(Holder(_PLAN, operator.application_id, f"{place}.application_id"))
     for index, admin in enumerate(identities.bootstrap_admins):
         place = f"{base}.bootstrap_admins[{index}].user_id"
-        found.append(_Holder(_ADMIN, admin.user_id, place))
+        found.append(Holder(_ADMIN, admin.user_id, place))
     return tuple(found)
 
 
-def _reaches(policy: PolicyAnswer, group: GroupAnswer | None, holder: _Holder) -> bool:
+def _reaches(policy: PolicyAnswer, group: GroupAnswer | None, holder: Holder) -> bool:
     if holder.role.principal == "user":
         direct, members = policy.user_id, () if group is None else group.user_ids
         everyone = group is not None and group.all_users
@@ -265,11 +271,11 @@ def held_policies(
             " A2a); fix it with the bootstrap."
         )
         return list_finding("ListGroups", LIST_PARTIAL, message)
-    holders = _holders(tenancy)
+    everyone = holders(tenancy)
     held: list[HeldPolicy] = []
     for policy in policies:
         group = by_id[policy.group_id] if policy.group_id else None
-        reached = frozenset(one for one in holders if _reaches(policy, group, one))
+        reached = frozenset(one for one in everyone if _reaches(policy, group, one))
         if reached:
             held.append(HeldPolicy(policy, reached))
     return tuple(held)
@@ -289,13 +295,13 @@ def _allowed_sets(
     return None
 
 
-def _finding(code: str, holder: _Holder, message: str) -> Finding:
+def _finding(code: str, holder: Holder, message: str) -> Finding:
     location = Location(field=holder.place)
     return Finding(source=SOURCE, severity="blocked", code=code, message=message, location=location)
 
 
 def _rights(
-    holder: _Holder, rules: Sequence[RuleAnswer], profile: IsolatedScwProfile
+    holder: Holder, rules: Sequence[RuleAnswer], profile: IsolatedScwProfile
 ) -> Finding | None:
     """``GUARD-POLICY-001``-``-003`` with both numbers and the role's whole list (W-N11)."""
     role = holder.role
@@ -318,7 +324,7 @@ def _rights(
 
 
 def _reads(
-    holder: _Holder, rules: Sequence[RuleAnswer], profile: IsolatedScwProfile
+    holder: Holder, rules: Sequence[RuleAnswer], profile: IsolatedScwProfile
 ) -> Finding | None:
     """``GUARD-POLICY-004`` unless one clean rule in the scope of the organization has every
     read set; the text does not depend on the order of the rules (W-N10)."""
@@ -354,7 +360,7 @@ def check_policies(
     reads (the key's phase proved it is an operator's); the project and the organization come
     from ``project.yaml`` through ``profile``, never from an answer."""
     found: list[Finding | None] = []
-    for holder in _holders(tenancy):
+    for holder in holders(tenancy):
         rules = [rule for held, each in read.items() if holder in held.holders for rule in each]
         clean = [rule for rule in rules if not rule.deny and not rule.condition]
         found.append(_rights(holder, [rule for rule in rules if not rule.deny], profile))
