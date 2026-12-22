@@ -333,13 +333,62 @@ def alert(number: int, query: str, **changes: object) -> Json:
 ALERTS = (alert(1, KEY_QUERY), alert(2, POLICY_QUERY))
 
 
-def list_body(name: str, objects: Sequence[Json]) -> bytes:
-    return json.dumps({"total_count": len(objects), name: objects}).encode()
+def list_body(name: str, objects: Sequence[Json], total: int | None = None) -> bytes:
+    total = len(objects) if total is None else total
+    return json.dumps({"total_count": total, name: objects}).encode()
+
+
+# --- the keys, applications and people (plan Z1.2.5p): the form of the SDK (rsch, F6) -----------
+
+PERSON_MARK = "value-of-a-person-marker"
+
+
+def access_key(number: int) -> str:
+    """Another key than the profile's, which is number 0 (W-K1: built, no literal)."""
+    return f"SCW{number:017}"
+
+
+def listed_key(number: int = 0, **changes: object) -> Json:
+    """The key of the profile on the list, or another one of the same application."""
+    key: Json = json.loads(key_body(**{"access_key": access_key(number), **changes}))
+    return key
+
+
+def application(identifier: str) -> Json:
+    return {"id": identifier, "organization_id": ORGANIZATION, "name": IAM_MARK, "managed": False}
+
+
+def user_body(identifier: str, **changes: object) -> bytes:
+    fields: Json = {
+        "id": identifier,
+        "organization_id": ORGANIZATION,
+        "email": PERSON_MARK,
+        "phone_number": PERSON_MARK,
+        "type": "member",
+        "mfa": True,
+        "locked": False,
+    }
+    fields.update(changes)
+    return json.dumps({k: v for k, v in fields.items() if v is not ...}).encode()
+
+
+def two_applications() -> Tenancy:
+    """The second operator has a plan application too (model_copy skips the validation)."""
+    tenancy = scw_tenancy()
+    identities = tenancy.project.identities.scaleway
+    assert identities is not None
+    first, second = identities.operators
+    second = second.model_copy(update={"application_id": OTHER_APPLICATION})
+    scaleway = identities.model_copy(update={"operators": (first, second)})
+    changed = tenancy.project.identities.model_copy(update={"scaleway": scaleway})
+    project = tenancy.project.model_copy(update={"identities": changed})
+    return Tenancy(tenancy.client, project, tenancy.project_dir)
 
 
 class ScwApiStub:
     """A stand-in ``ScwApi``: answers per operation, ``projects`` per page, the other lists from
-    ``groups``, ``policies`` and ``alerts`` unless ``lists`` has an answer for the operation, and
+    ``keys``, ``applications``, ``groups``, ``policies`` and ``alerts`` and the people from
+    ``users`` unless ``lists`` has an answer for the operation or a list of them per page, and
     records every call and secret (W2; the wiring tests of Z1.2.5m in tests/app/test_scw_guard.py
     and the CLI tests). Without arguments: a clean stage (plan Z1.2.5b, W-B13)."""
 
@@ -350,13 +399,18 @@ class ScwApiStub:
         projects: Sequence[ScwResponse | Finding] | None = None,
         groups: Sequence[Json] = GROUPS,
         policies: Sequence[Json] | None = None,
-        lists: Mapping[str, ScwResponse | Finding] | None = None,
+        lists: Mapping[str, ScwResponse | Finding | list[ScwResponse]] | None = None,
         alerts: Sequence[Json] = ALERTS,
+        keys: Sequence[Json] | None = None,
+        applications: Sequence[Json] | None = None,
+        users: Mapping[str, ScwResponse | Finding] | None = None,
     ) -> None:
-        self.alerts = alerts
+        self.alerts, self.users = alerts, users or {}
+        self.keys = [listed_key()] if keys is None else keys
+        self.applications = [application(APPLICATION)] if applications is None else applications
         self.groups, self.policies = groups, iam_policies() if policies is None else policies
         self.projects = [answer(projects_body())] if projects is None else list(projects)
-        self.answers: dict[str, ScwResponse | Finding] = {
+        self.answers: dict[str, ScwResponse | Finding | list[ScwResponse]] = {
             "GetAPIKey": answer(key_body()) if key is None else key,
             "GetProject": answer(project_body()) if project is None else project,
             **(lists or {}),
@@ -371,8 +425,20 @@ class ScwApiStub:
             page = re.search(r"&page=([0-9]+)&", request.path)
             assert page is not None
             return self.projects[int(page[1]) - 1]
-        if request.operation in self.answers:
-            return self.answers[request.operation]
+        given = self.answers.get(request.operation)
+        if isinstance(given, list):
+            page = re.search(r"&page=([0-9]+)&", request.path)
+            assert page is not None
+            return given[int(page[1]) - 1]
+        if given is not None:
+            return given
+        if request.operation == "GetUser":
+            identifier = request.path.rsplit("/", 1)[-1]
+            return self.users.get(identifier) or answer(user_body(identifier))
+        if request.operation == "ListAPIKeys":
+            return answer(list_body("api_keys", self.keys))
+        if request.operation == "ListApplications":
+            return answer(list_body("applications", self.applications))
         if request.operation == "ListGroups":
             return answer(list_body("groups", self.groups))
         if request.operation == "ListPolicies":

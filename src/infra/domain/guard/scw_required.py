@@ -5,7 +5,7 @@ it; ``DONE`` holds those that run today. While ``REQUIRED`` has a check outside 
 ``ScalewayAccountGuard`` ends every Scaleway stage, and the bootstrap stage of a project
 with ``identities.scaleway``, with ``GUARD-INCOMPLETE-001`` (N1, ``blocked``), whatever the
 checks found: ``main`` of the public repository never lets a Scaleway stage through a
-weaker guard while the other parts are being built (now p, o, c, d, e and f).
+weaker guard while the other parts are being built (now o, c, d, e and f).
 
 The rule for every part: a check enters ``DONE`` only together with the function that runs
 it on the path of a Scaleway stage and with its tests of a hit and of a miss.
@@ -68,6 +68,7 @@ DONE: Final[frozenset[str]] = frozenset(
         "scw-profile",
         "profile-key-identity",
         "org-projects",
+        "iam-keys-users",
         "iam-policies",
         "audit-alerts",
         "tofu-env",

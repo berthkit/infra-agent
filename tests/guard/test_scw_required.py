@@ -19,7 +19,7 @@ from infra.domain.guard.scw_required import (
 # (check, part of Z1.2.5 that builds it): human decisions 2026-12-03 and 2026-12-07;
 # scw-env and scw-profile moved from a to j with the split after the size threshold, and
 # scw-profile on to k with the split of j (plan Z1.2.5j); 2026-12-14: b split into b, p, n, o,
-# and audit-alerts moved from n to q; p, o, c, d, e and f are still to come.
+# and audit-alerts moved from n to q; o, c, d, e and f are still to come.
 EXPECTED_REQUIRED = (
     ("scw-env", "j"),
     ("scw-profile", "k"),
@@ -37,13 +37,14 @@ EXPECTED_REQUIRED = (
     ("approvals", "f"),
     ("tofu-env", "i"),
 )
-# Plans Z1.2.5j, k, m, i, b, n and q: spies in tests/app/test_scw_guard.py.
+# Plans Z1.2.5j, k, m, i, b, n, q and p: spies in tests/app/test_scw_guard.py.
 EXPECTED_DONE: frozenset[str] = frozenset(
     {
         "scw-env",
         "scw-profile",
         "profile-key-identity",
         "org-projects",
+        "iam-keys-users",
         "iam-policies",
         "audit-alerts",
         "tofu-env",
