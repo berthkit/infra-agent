@@ -96,7 +96,7 @@ CHANGES = [
     ('["eu-central-1"]', "[]", "scope.regions", "empty"),
     ('["inv-001", "inv-003"]', '["inv-001", "inv-001"]', "exitPlan.steps[0].items", "repeat"),
     ("cost:\n", 'cost:\n  totals: {state: "x"}\n', "cost.totals", "Not a field"),
-    ("https://example.com/", "https://a@example.com/", "sources.made-up-page.ref", "plain https"),
+    ("https://example.com/", "https://example.com:8/", "sources.made-up-page.ref", "plain https"),
     ('"customer:made-up-export"', '"customer:<b>"', "sources.made-up-export.ref", "customer:"),
     ('via: "page"', 'via: "mail"', "sources.made-up-page.via", "'page'"),
 ]
@@ -221,9 +221,9 @@ def test_the_order_of_lists_and_keys_changes_nothing() -> None:
 
 
 def test_a_file_near_the_limit_is_checked_in_time() -> None:
-    [gap] = [g for g in data()["gaps"] if g["id"] == "gap-003"]
     changed = data()
-    changed["gaps"] = [{**gap, "id": f"gap-{n}", "text": "x" * 250} for n in range(2000)]
+    gap = changed["gaps"][2]  # the rules need the three gaps of the fixture
+    changed["gaps"] += [{**gap, "id": f"gap-{n}", "text": "x" * 250} for n in range(1997)]
     text = written(changed)
     assert 900_000 < len(text) < 1 << 20
     start = time.monotonic()
