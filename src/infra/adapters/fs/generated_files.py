@@ -15,12 +15,12 @@ nothing was replaced, never recursively; a temporary file counts as gone only be
 ``generated`` as in (2) (plan Z1.5.9e, E5).
 
 Without ``RENDER-WRITE-001`` among the findings the repository is as it was before the call;
-with it at most the files of this ``generated/`` changed. Every failure, interruption or
+with it at most the files of this ``generated/`` changed. A failure, an interruption or an
 unexpected error from the first attempt to replace a file to the return, the final clean-up
 included, carries it: an interruption or another error comes as ``LeftBehind`` (E4). Bounds:
-a run killed without a result, an interruption after the return, and a second interruption
-during the clean-up are not covered. And one, on every system, for a process that may write
-in the directory of the stage: the replacement goes by path, so a window stays between the
+a run killed without a result, an interruption after the return, and one during the clean-up
+after an error or after an earlier interruption. And one, on every system, for a process that may
+write in the directory of the stage: the replacement goes by path, so a window stays between the
 last check and ``os.replace``; swapping ``generated`` for a link or a junction in that window
 can move one file of the closed set of names outside the repository before the check after
 the replacement reports it (``INPUT-PATH-001`` with ``RENDER-WRITE-001``; ``dir_fd`` later).
@@ -348,5 +348,5 @@ def replace_generated(
         if not found:
             raise
         raise LeftBehind(exc, *found) from exc
-    if left:
+    if left:  # unreachable today: after all replacements no temporary file is left
         raise Failed(*left)
