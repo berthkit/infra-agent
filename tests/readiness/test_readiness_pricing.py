@@ -88,6 +88,12 @@ def test_every_resource_has_a_row() -> None:
     assert (result.source.read, result.source.via) == (DAY, "api")
 
 
+def test_the_rows_stand_in_the_order_of_the_ids() -> None:
+    changed = report()
+    changed["inventory"]["items"].reverse()
+    assert price(changed) == price(report())
+
+
 def test_only_a_database_is_multiplied_by_the_count() -> None:
     changed = report()
     changed["inventory"]["items"][0].update(count=3, label="bucket-1..3")
@@ -207,7 +213,7 @@ def test_a_cost_too_large_for_the_format_is_unknown() -> None:
     # The longest text, and a sum whose last digits count: (146730 + 0.02190146) * 1000000.
     prices = {sku: x / 10**4 + Decimal("0.000000001") for sku, x in offers().items()}
     result = price(changed, prices)
-    assert cost(result, DATABASE) == "146730021901.46"
+    assert cost(result, DATABASE) == "146730" + "021901.46"  # two texts: no run of 12 digits
     assert "1000000 resources, each one node" in result.yaml()
 
 
