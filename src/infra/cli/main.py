@@ -3,7 +3,6 @@
 import errno
 import io
 import os
-import re
 import signal
 import sys
 from collections.abc import Sequence
@@ -29,7 +28,7 @@ from infra.app.init import run_init
 from infra.app.log_verify import LogVerifyRequest, run_log_verify
 from infra.app.spec_show import run_spec_show
 from infra.app.validate import ValidateRequest, run_validate
-from infra.cli.cloud import local_command
+from infra.cli.cloud import CloudPorts, local_command, real_cloud_ports
 from infra.cli.context_options import (
     AwsProfileOption,
     ClientOption,
@@ -40,10 +39,11 @@ from infra.cli.context_options import (
     context_request,
 )
 from infra.cli.exit_codes import ExitCode, exit_code_for
+from infra.cli.log_verify_bucket import parse_anchor, register_verify_bucket
 from infra.cli.output import CommandResult, Envelope, render_findings, render_json
+from infra.cli.render import register_render
 from infra.cli.terminal import prompting
 from infra.cli.trace import format_trace
-from infra.domain.log.chain import Anchor
 from infra.domain.results import Blocked, Failed, Finding, LeftBehind, sanitize_text
 from infra.domain.serialization import dumps_json
 from infra.domain.spec.schema import stack_schema
@@ -59,7 +59,6 @@ _GROUPS = {
     "stage": "Stage commands.",
     "state": "State commands.",
 }
-_ANCHOR = re.compile(r"([1-9][0-9]{0,7}):([0-9a-f]{64})")
 
 
 def _new_typer(help_text: str) -> typer.Typer:
@@ -89,28 +88,15 @@ def _require_subcommand(ctx: typer.Context) -> None:
         ctx.fail("Missing command.")
 
 
-def _anchor(value: str | None) -> Anchor | None:
-    """``SEQ:HASH``; the message never repeats the value."""
-    if value is None:
-        return None
-    found = _ANCHOR.fullmatch(value)
-    if found is None:
-        msg = (
-            "must be SEQ:HASH: SEQ a number from 1 to 99999999 without leading zeros, "
-            "HASH 64 lowercase hex digits"
-        )
-        raise typer.BadParameter(msg, param_hint="--anchor")
-    return Anchor(int(found.group(1)), found.group(2))
-
-
 def _show_version(value: bool) -> None:
     if value:
         typer.echo(f"infra {__version__}")
         raise typer.Exit
 
 
-def build_app() -> typer.Typer:
-    """Build the ``infra`` application with its command groups."""
+def build_app(*, cloud: CloudPorts | None = None) -> typer.Typer:
+    """Build the ``infra`` application with its command groups. ``cloud`` gives the cloud
+    commands stand-in ports in tests; nothing in ``src/`` passes it (plan Z1.11.7i, D2)."""
     app = _new_typer("Spec-driven infrastructure agent. It never changes cloud resources.")
 
     @app.callback(invoke_without_command=True)
@@ -232,6 +218,8 @@ def build_app() -> typer.Typer:
             today=datetime.now(UTC).date(),  # read once, here (plan Z1.3.9, D7)
         )
         return CommandResult(findings=list(result.findings), data=result.data(), text=result.text())
+
+    register_render(app)
 
     blueprint = _new_typer("Blueprints: ready sets of spec.yaml files for new stages (ADR-026).")
     blueprint.callback(invoke_without_command=True)(_require_subcommand)
@@ -378,11 +366,12 @@ def build_app() -> typer.Typer:
             aws_profile=aws_profile,
             scw_profile=scw_profile,
         )
-        request = LogVerifyRequest(context, stage, _anchor(anchor))
+        request = LogVerifyRequest(context, stage, parse_anchor(anchor))
         found = discover(logical_cwd(os.environ), repo)
         result, warnings = run_log_verify(request, found, found.decision_queue)
         return CommandResult(findings=warnings, data=result.data(), text=result.text())
 
+    register_verify_bucket(log, cloud or real_cloud_ports())
     app.add_typer(log, name="log")
 
     # Groups without a command yet stay out of the help until their first command (audit

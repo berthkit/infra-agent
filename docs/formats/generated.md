@@ -1,6 +1,6 @@
 # generated/
 
-The OpenTofu code of a stage, in `generated/` of the directory of the stage. Only `infra` writes these files: a human reads them, reviews them in a pull request and commits them, but does not edit them; a later render replaces them. No command in this version writes them yet.
+The OpenTofu code of a stage, in `generated/` of the directory of the stage. Only `infra` writes these files: a human reads them, reviews them in a pull request and commits them, but does not edit them; a later render replaces them. The command [infra render](../commands/render.md) writes them.
 
 ## Files
 
