@@ -1,0 +1,496 @@
+# A made-up report of a made-up company, written from scratch for the tests. No line comes
+# from the account of a customer, and nothing here is a statement of a provider.
+format: "infra.readiness/v0"
+meta:
+  reportId: "made-up-report-1"
+  classification: "confidential-customer-account-data"
+  redaction: "collected"
+  mode: "manual"
+  synthetic: true
+  priority: "fewest-changes"
+  language: "en"
+  toolVersion: null
+  catalogVersion: "0.0.0-made-up"
+  scanDate: 2026-11-02
+  target: "scaleway"
+  targetRegion: "pl-waw"
+  customer: "Made-up Bicycle Rental Ltd."
+scope:
+  accounts:
+    - {label: "account-1", role: "Made-up production account"}
+  regions: ["eu-central-1"]
+  access: ["customer_export"]
+  identityCheck: {status: "not_assessed", reason: "no_access"}
+  callList: null
+  dataReadCheck: {status: "declared", evidence: "Made-up statement: only lists were exported"}
+  notExamined: ["Application code", "Settings of the organization"]
+inventory:
+  items:
+    - id: "inv-001"
+      awsService: "s3"
+      resourceType: "bucket"
+      region: "eu-central-1"
+      count: 1
+      component: "bucket"
+      label: "bucket-1"
+      attributes: {versioning: true, encrypted: true}
+      dataClass: {value: "internal", origin: "customer", claim: "assumption", sources: []}
+      criticalFunction:
+        {value: "yes", origin: "customer", claim: "fact", sources: ["made-up-interview"]}
+      dataVolume: {status: "assessed", sizeGb: 100, objectCount: 1000,
+        origin: "customer", claim: "fact", sources: ["made-up-export"]}
+      managedBy:
+        {value: "terraform", origin: "customer", claim: "fact", sources: ["made-up-interview"]}
+      origin: "customer"
+      sources: ["made-up-export"]
+    - id: "inv-002"
+      awsService: "s3"
+      resourceType: "bucket"
+      region: "eu-central-1"
+      count: 2
+      component: "bucket"
+      label: "bucket-2..3"
+      attributes: {versioning: false}
+      dataClass: {value: "undeclared", origin: "customer"}
+      criticalFunction: {value: "undeclared", origin: "customer"}
+      dataVolume: {status: "not_assessed", reason: "no_access"}
+      managedBy: {value: "unknown", origin: "manual"}
+      origin: "customer"
+      sources: ["made-up-export"]
+    - id: "inv-003"
+      awsService: "rds-postgresql"
+      resourceType: "db-instance"
+      region: "eu-central-1"
+      count: 1
+      component: "postgres"
+      label: "database-1"
+      attributes:
+        engine: "postgres"
+        engineVersion: "17"
+        sizeClass: "small"
+        awsClass: "db.t4g.small"
+        storageGb: 100
+        encrypted: true
+        highAvailability: true
+      dataClass: {value: "personal", origin: "customer", claim: "assumption", sources: []}
+      criticalFunction:
+        {value: "yes", origin: "customer", claim: "fact", sources: ["made-up-interview"]}
+      dataVolume:
+        status: "assessed"
+        sizeGb: 50
+        objectCount: null
+        origin: "customer"
+        claim: "fact"
+        sources: ["made-up-export"]
+      managedBy: {value: "none", origin: "customer", claim: "assumption", sources: []}
+      origin: "customer"
+      sources: ["made-up-export"]
+    - id: "inv-004"
+      awsService: "aurora-postgresql-serverless-v2"
+      resourceType: "db-cluster"
+      region: "eu-central-1"
+      count: 1
+      component: "postgres"
+      label: "database-2"
+      attributes:
+        engine: "aurora-postgresql"
+        engineVersion: "17.4"
+        auroraMode: "serverless-v2"
+        sizeClass: "no_neutral_class"
+        encrypted: true
+      dataClass: {value: "internal", origin: "customer", claim: "assumption", sources: []}
+      criticalFunction: {value: "no", origin: "customer", claim: "assumption", sources: []}
+      dataVolume: {status: "not_assessed", reason: "no_source"}
+      managedBy: {value: "unknown", origin: "manual"}
+      origin: "customer"
+      sources: ["made-up-export"]
+    - id: "inv-005"
+      awsService: "vpc"
+      resourceType: "vpc"
+      region: "eu-central-1"
+      count: 1
+      component: "network"
+      label: "network-1"
+      attributes: {}
+      dataClass: {value: "undeclared", origin: "customer"}
+      criticalFunction: {value: "undeclared", origin: "customer"}
+      dataVolume: {status: "not_assessed", reason: "not_in_scope"}
+      managedBy: {value: "unknown", origin: "manual"}
+      origin: "customer"
+      sources: ["made-up-export"]
+    - id: "inv-006"
+      awsService: "ecs"
+      resourceType: "service"
+      region: "eu-central-1"
+      count: 3
+      component: "service"
+      label: "service-1..3"
+      attributes: {}
+      dataClass: {value: "undeclared", origin: "customer"}
+      criticalFunction: {value: "undeclared", origin: "customer"}
+      dataVolume: {status: "not_assessed", reason: "not_in_scope"}
+      managedBy: {value: "unknown", origin: "manual"}
+      origin: "customer"
+      sources: ["made-up-export"]
+  unassessed:
+    - {awsService: "lambda", resourceType: "function", count: 10, origin: "customer"}
+  dependencies:
+    status: "assessed"
+    rows:
+      - {from: "inv-006", to: "inv-003", kind: "reads-writes", origin: "customer"}
+differences:
+  made-up-fixed-size:
+    kind: "fact"
+    text: "Made-up: the size of the target database does not follow the load."
+    sources: ["made-up-page"]
+  made-up-no-disk-key:
+    kind: "fact"
+    text: "Made-up: the target database keeps its disk without encryption."
+    sources: ["made-up-page"]
+  made-up-one-zone:
+    kind: "fact"
+    text: "Made-up: both nodes of the target stand in one zone."
+    sources: ["made-up-page"]
+  made-up-tool-limit:
+    kind: "boundary"
+    text: "Made-up: infra sets one rule for the whole bucket."
+    sources: []
+mapping:
+  - item: "inv-001"
+    targetService: "Object Storage"
+    option: "object-storage"
+    optionReason: {value: "priority", text: null}
+    weaker: []
+    equivalent:
+      status: "assessed"
+      value: "full"
+      origin: "catalog"
+      claim: "assessment"
+      sources: ["made-up-page"]
+    supported:
+      {status: "module", module: "scaleway/bucket", minToolVersion: "0.1.0", origin: "catalog"}
+    differences: ["made-up-tool-limit"]
+    parameters:
+      status: "assessed"
+      rows:
+        - {parameter: "backups", state: "same", reason: null, sources: ["made-up-page"]}
+        - {parameter: "encryption", state: "same", reason: null, sources: ["made-up-page"]}
+        - {parameter: "high-availability", state: "same", reason: null, sources: ["made-up-page"]}
+        - {parameter: "limits", state: "same", reason: null, sources: ["made-up-page"]}
+        - {parameter: "private-network", state: "same", reason: null, sources: ["made-up-page"]}
+        - {parameter: "size", state: "not-applicable", reason: "A bucket has no size", sources: []}
+        - {parameter: "versions", state: "not-applicable", reason: "No engine", sources: []}
+    alternatives: []
+    otherTargets: []
+  - item: "inv-002"
+    targetService: "Object Storage"
+    option: null
+    optionReason: {value: "author", text: "Made-up: nobody asked about these buckets yet"}
+    weaker: []
+    equivalent: {status: "not_assessed", reason: "no_access"}
+    supported: {status: "after_parameter_change", module: "scaleway/bucket",
+      minToolVersion: "0.1.0", origin: "manual"}
+    differences: []
+    parameters: {status: "not_assessed", reason: "no_access"}
+    alternatives: []
+    otherTargets: []
+  - item: "inv-003"
+    targetService: "Managed Database for PostgreSQL"
+    option: "managed-postgres"
+    optionReason: {value: "priority", text: null}
+    weaker: []
+    equivalent:
+      status: "assessed"
+      value: "partial"
+      origin: "catalog"
+      claim: "assessment"
+      sources: ["made-up-page"]
+    supported: {status: "planned", milestone: "MD.6", origin: "catalog"}
+    differences: ["made-up-no-disk-key", "made-up-one-zone"]
+    parameters:
+      status: "assessed"
+      rows:
+        - {parameter: "backups", state: "not-assessed", reason: "No source found", sources: []}
+        - {parameter: "encryption", state: "absent", reason: null, sources: ["made-up-page"]}
+        - {parameter: "high-availability", state: "differs", reason: null,
+           sources: ["made-up-page"]}
+        - {parameter: "limits", state: "same", reason: null, sources: ["made-up-page"]}
+        - {parameter: "private-network", state: "same", reason: null, sources: ["made-up-page"]}
+        - {parameter: "size", state: "same", reason: null, sources: ["made-up-page"]}
+        - {parameter: "versions", state: "same", reason: null, sources: ["made-up-page"]}
+    alternatives:
+      - id: "serverless-postgres"
+        targetService: "Serverless SQL Database"
+        equivalent:
+          status: "assessed"
+          value: "partial"
+          origin: "manual"
+          claim: "assessment"
+          sources: ["made-up-page"]
+        differences: ["made-up-one-zone"]
+        parameters:
+          status: "assessed"
+          rows:
+            - {parameter: "backups", state: "same", reason: null, sources: ["made-up-page"]}
+            - {parameter: "encryption", state: "same", reason: null, sources: ["made-up-page"]}
+            - {parameter: "high-availability", state: "differs", reason: null,
+               sources: ["made-up-page"]}
+            - {parameter: "limits", state: "not-assessed", reason: "Not compared", sources: []}
+            - {parameter: "private-network", state: "same", reason: null,
+               sources: ["made-up-page"]}
+            - {parameter: "size", state: "same", reason: null, sources: ["made-up-page"]}
+            - {parameter: "versions", state: "same", reason: null, sources: ["made-up-page"]}
+        sources: ["made-up-page"]
+    otherTargets: []
+  - item: "inv-004"
+    targetService: "Managed Database for PostgreSQL"
+    targetRegion: "fr-par"
+    option: "managed-postgres"
+    optionReason: {value: "default", text: "Made-up: no option fits the priority better"}
+    weaker: ["availability"]
+    equivalent:
+      status: "assessed"
+      value: "partial"
+      origin: "manual"
+      claim: "assessment"
+      sources: ["made-up-page"]
+    supported: {status: "planned", milestone: "MD.6", origin: "catalog"}
+    differences: ["made-up-fixed-size"]
+    parameters: {status: "not_assessed", reason: "no_source"}
+    alternatives: []
+    otherTargets: []
+  - item: "inv-005"
+    targetService: "VPC and Private Networks"
+    option: "private-networks"
+    optionReason: {value: "priority", text: null}
+    weaker: []
+    equivalent:
+      status: "assessed"
+      value: "partial"
+      origin: "manual"
+      claim: "assessment"
+      sources: ["made-up-page"]
+    supported: {status: "planned", milestone: "MD.6", origin: "catalog"}
+    differences: ["made-up-one-zone"]
+    parameters: {status: "not_assessed", reason: "no_source"}
+    alternatives: []
+    otherTargets: []
+  - item: "inv-006"
+    targetService: null
+    option: null
+    optionReason: {value: "author", text: "Made-up: the author found no service of this kind"}
+    weaker: []
+    equivalent:
+      status: "assessed"
+      value: "none"
+      origin: "manual"
+      claim: "assessment"
+      sources: ["made-up-page"]
+    supported: {status: "outside", origin: "manual"}
+    differences: []
+    parameters: {status: "not_assessed", reason: "no_equivalent"}
+    alternatives: []
+    otherTargets: []
+gaps:
+  - id: "gap-001"
+    kind: "capability_difference"
+    items: ["inv-003"]
+    covers: ["encryption", "high-availability"]
+    text: "Made-up: the disk of the target database has no encryption and one zone holds it."
+    severity: "redesign"
+    treatment: "Made-up: encrypt the sensitive columns in the application."
+    origin: "manual"
+    claim: "fact"
+    sources: ["made-up-page"]
+  - id: "gap-002"
+    kind: "capability_difference"
+    items: ["inv-004"]
+    covers: ["availability", "size"]
+    text: "Made-up: the target database has a fixed size and one zone."
+    severity: "accept"
+    treatment: null
+    origin: "manual"
+    claim: "assessment"
+    sources: ["made-up-page"]
+  - id: "gap-003"
+    kind: "no_equivalent"
+    items: ["inv-006"]
+    covers: []
+    text: "Made-up: the target has no service of this kind."
+    severity: "redesign"
+    treatment: "Made-up: run the containers on virtual machines."
+    origin: "manual"
+    claim: "assessment"
+    sources: ["made-up-page"]
+dataAndState:
+  stores:
+    status: "assessed"
+    rows:
+      - item: "inv-001"
+        method: "object_copy"
+        verification: "manifest"
+        downtimeTolerance:
+          status: "assessed"
+          text: "Made-up: one hour without writes"
+          origin: "customer"
+          claim: "assumption"
+          sources: ["made-up-interview"]
+        pointOfNoReturn: 4
+      - item: "inv-003"
+        method: "dump_restore"
+        verification: "row_counts_checksums"
+        downtimeTolerance: {status: "not_assessed", reason: "pending_decision"}
+        pointOfNoReturn: 4
+  remainsInAws:
+    status: "assessed"
+    rows:
+      - resource: "Made-up archive of old invoices"
+        until: {kind: "date", date: 2030-01-31}
+        origin: "customer"
+        sources: ["made-up-interview"]
+      - resource: "Made-up audit bucket"
+        until: {kind: "after_last_write", days: 100}
+        origin: "customer"
+        sources: ["made-up-interview"]
+      - resource: "Made-up encryption key"
+        until: {kind: "not_assessed", reason: "no_source"}
+        origin: "manual"
+        sources: []
+cost:
+  source:
+    status: "assessed"
+    rows:
+      - item: null
+        awsService: "rds-postgresql"
+        monthly:
+          status: "known"
+          amount: "100.00"
+          currency: "EUR"
+          basis: "Made-up bill of one month"
+          period: "month"
+          method: "billing"
+          origin: "customer"
+          claim: "fact"
+          sources: ["made-up-bill"]
+      - item: "inv-001"
+        awsService: null
+        monthly: {status: "unknown", reason: "no_source"}
+  target:
+    status: "assessed"
+    rows:
+      - item: "inv-003"
+        monthly:
+          status: "known"
+          amount: "200.00"
+          currency: "EUR"
+          basis: "Made-up price of one node"
+          period: "month"
+          method: "list_price"
+          origin: "manual"
+          claim: "assessment"
+          sources: ["made-up-page"]
+      - {item: "inv-006", monthly: {status: "unknown", reason: "no_equivalent"}}
+  oneOff:
+    status: "assessed"
+    rows:
+      - kind: "labor"
+        text: "Made-up work of the team"
+        cost: {status: "unknown", reason: "pending_decision"}
+      - kind: "transfer_out"
+        text: "Made-up transfer of all data"
+        cost:
+          status: "known"
+          amount: "10.00"
+          currency: "EUR"
+          basis: "Made-up price for 100 GB"
+          origin: "manual"
+          claim: "assessment"
+          sources: ["made-up-page"]
+  commitments:
+    status: "assessed"
+    rows:
+      - kind: "Made-up reservation of one database"
+        ends: 2027-06-30
+        origin: "customer"
+        sources: ["made-up-bill"]
+exitPlan:
+  status: "assessed"
+  steps:
+    - {seq: 1, kind: "build_target", items: ["inv-001", "inv-003"], executor: "human",
+       pointOfNoReturn: false, rollback: "Remove the target", requires: ["gap-001"]}
+    - {seq: 2, kind: "copy", items: ["inv-001"], executor: "human",
+       pointOfNoReturn: false, rollback: "Empty the target bucket", requires: ["step-1"]}
+    - {seq: 3, kind: "verify", items: ["inv-001"], executor: "human",
+       pointOfNoReturn: false, rollback: "Copy again", requires: ["step-2"]}
+    - {seq: 4, kind: "cutover", items: ["inv-001", "inv-003"], executor: "human",
+       pointOfNoReturn: true, rollback: "None: new data is only at the target",
+       requires: ["step-3"]}
+  duration:
+    status: "assessed"
+    text: "Made-up: about two weeks"
+    origin: "manual"
+    claim: "assessment"
+    sources: []
+testPlan:
+  status: "assessed"
+  rows:
+    - id: "test-plan-1"
+      items: ["inv-001"]
+      scenario: "Made-up: copy a sample of objects and compare both lists"
+      expectedEvidence: {status: "assessed", text: "Two lists with equal digests"}
+      responsibleRole: "Made-up platform team"
+      requires: []
+      origin: "manual"
+      claim: "assessment"
+      sources: []
+    - id: "test-plan-2"
+      items: ["inv-003"]
+      scenario: "Made-up: restore the database at the target"
+      expectedEvidence: {status: "not_assessed", reason: "pending_decision"}
+      responsibleRole: "Made-up database team"
+      requires: ["gap-001"]
+      origin: "manual"
+      claim: "assessment"
+      sources: []
+evidence:
+  tested: true
+  tests:
+    - id: "test-1"
+      plan: "test-plan-1"
+      scope: ["inv-001"]
+      environment: "sandbox"
+      dataKind: "synthetic"
+      executedOn: 2026-10-30
+      executor: "Made-up platform team"
+      manifests:
+        source: "abababababababababababababababababababababababababababababababab"
+        target: "abababababababababababababababababababababababababababababababab"
+        objectCount: 100
+      rowChecks: null
+      result: "verified"
+      logEntries: []
+      toolVersions:
+        - {name: "made-up-copy", version: "1.0.0"}
+  requirements:
+    - requirement: "Made-up internal rule: a plan has a test"
+      source: "made-up-policy"
+      evidence: ["section:testPlan", "test-1"]
+      claim: "assessment"
+      text: "Made-up: one bucket was tested"
+limitations:
+  manual:
+    - {id: "limitation-1", text: "Made-up: the company does not exist", origin: "manual"}
+sources:
+  made-up-bill: {title: "Made-up bill", ref: "customer:made-up-bill 2026.10", read: 2026-11-01}
+  made-up-export: {title: "Made-up export", ref: "customer:made-up-export", read: 2026-11-01}
+  made-up-interview: {title: "Made-up call", ref: "customer:made-up-interview", read: 2026-11-02}
+  made-up-page:
+    {title: "Made-up page", ref: "https://example.com/made-up", read: 2026-11-02, via: "page"}
+  made-up-policy: {title: "Made-up policy", ref: "customer:made-up-policy", read: 2026-11-02}
+attestation:
+  preparedBy: "Made-up reviewer"
+  reviewedBy: null
+  declarationProof:
+    method: "Made-up signed statement"
+    digest: "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+  vendorCompensation: {value: "none"}

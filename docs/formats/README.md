@@ -1,6 +1,6 @@
 # File formats
 
-The files in the client repository and their contracts. Every YAML file has `apiVersion` (`infra/v0`) and `kind`. `infra` only reads the files of a human and never rewrites them (later only `infra migrate` will); only `infra` writes its own files.
+The files in the client repository and their contracts. Every YAML file of the client repository has `apiVersion` (`infra/v0`) and `kind`; a [readiness report](readiness.md), a document outside it, has the field `format` instead. `infra` only reads the files of a human and never rewrites them (later only `infra migrate` will); only `infra` writes its own files.
 
 ## Files of the client repository
 
@@ -19,7 +19,7 @@ The files in the client repository and their contracts. Every YAML file has `api
 | `.infra/pending-log/<project>/_bootstrap/<NNNNNNNN>.json` | `infra` | one file per entry `infra.log/v0` | queue of the entries of the stage `bootstrap`, only before bootstrap ([log.md](log.md#the-queue-before-bootstrap)) |
 | `.gitignore`, `.gitattributes`, `README.md` | `infra init`, then human | text | layout of the repository ([init.md](../commands/init.md)) |
 
-Outside the client repository: the entries of the decision log in the backend of the project, one object `<client>/<project>/…/<NNNNNNNN>.json` per entry, format `infra.log/v0` ([log.md](log.md)), protected by Object Lock ([log-protection.md](log-protection.md)). The mirror and the queue carry the same bytes. An `approval` entry carries an approval document `infra.approval/v0` ([approval.md](approval.md)). In the home directory of the user, `~/.infra/runs/<run_id>/report.json` is the report of one run, format `infra.run/v0` ([run.md](run.md)).
+Outside the client repository: the entries of the decision log in the backend of the project, one object `<client>/<project>/…/<NNNNNNNN>.json` per entry, format `infra.log/v0` ([log.md](log.md)), protected by Object Lock ([log-protection.md](log-protection.md)). The mirror and the queue carry the same bytes. An `approval` entry carries an approval document `infra.approval/v0` ([approval.md](approval.md)). In the home directory of the user, `~/.infra/runs/<run_id>/report.json` is the report of one run, format `infra.run/v0` ([run.md](run.md)). `readiness.yaml` holds the data of a report on leaving AWS, format `infra.readiness/v0`, in a directory that a human chooses ([readiness.md](readiness.md)).
 
 The directories of the bootstrap stages have the layout of a stage but **no `spec.yaml`**. `blueprint.yaml` is a file of `infra`, not of the client repository; a specification records only its origin in `metadata.blueprint`.
 
@@ -42,3 +42,4 @@ The baseline is the first published commit; changes after it get a row here.
 | [`--json`](../commands/README.md#--json) of `infra log verify-bucket` | new command and its `--json` data ([log-verify-bucket.md](../commands/log-verify-bucket.md)) | compatible (a new command) | nothing; a consumer reads the new fields only from this command |
 | [Stage transitions](stage-transitions.md) | new page: the table of transitions of a stage, the outcomes of `decide`, the hash of each entry; in an entry `-> held`, `spec_hash` is that of the last status entry | compatible (a new page; no field of the log changes) | none |
 | [Requests for approval](approvals.md) | new format `approvals.yaml` (`kind: ApprovalRequests`): requests for approval of changes of a run report, with a reason; read only, never written by `infra` | compatible (a new file) | none |
+| [Readiness report](readiness.md) | new format `infra.readiness/v0`; no command reads it yet | compatible (a new format) | none |
