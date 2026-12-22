@@ -16,7 +16,7 @@ projects/<project>/
   envs/<environment>/stages/<stage>/
     spec.yaml                    what the stage should contain
     stage.yaml                 * status of the stage
-    approvals.yaml             * approvals given by people
+    approvals.yaml             * requests for approvals; a request approves nothing
     generated/                 * rendered OpenTofu code; do not edit
     package/<hash>/            * execution package for a person
 .infra/                        * tool data kept in git: state registry, decision log queue

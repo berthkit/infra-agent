@@ -206,7 +206,10 @@ def test_ci_and_weekly_run_the_same_generator_check() -> None:
     assert (
         generator("ci.yml")
         == generator("weekly.yml")
-        == ["uv run --locked python -m infra.adapters.tools._lockgen --check --fail-on-stale"]
+        == [
+            "uv run --locked python -m infra.adapters.tools._lockgen --check --fail-on-stale",
+            "uv run --locked python -m infra.adapters.tools._lockgen.modules --check",
+        ]
     )
 
 
@@ -214,6 +217,8 @@ def test_ci_and_weekly_run_the_same_generator_check() -> None:
 TOKEN_PLACES = {
     ("ci.yml", "lockgen", "the locks and image pins still match their sources", "GH_TOKEN"),
     ("weekly.yml", "lockgen", "the locks and image pins still match their sources", "GH_TOKEN"),
+    ("ci.yml", "lockgen", "the lock of modules still matches its packages", "GH_TOKEN"),
+    ("weekly.yml", "lockgen", "the lock of modules still matches its packages", "GH_TOKEN"),
     ("weekly.yml", "network-tests", "tests against the real releases and registries", "GH_TOKEN"),
 }
 
