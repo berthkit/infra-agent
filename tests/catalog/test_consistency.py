@@ -24,8 +24,11 @@ from catalog.catalog_data import AWS_ALLOWED, SCALEWAY_BUCKET_ALLOWED, data
 from infra.adapters.catalog import load_catalogs
 from infra.domain.catalog.allowed_types import TYPE_MODES
 from infra.domain.catalog.models import (
+    AWS_SERVICES,
+    AwsService,
     Catalog,
     DifferenceBoundary,
+    DifferenceFact,
     FieldAny,
     FieldRange,
     FieldSizes,
@@ -505,6 +508,37 @@ SCALEWAY_DIFFERENCES = {
     "public-access-by-policy": ("fact", "bucket"),
     "totp-only": ("boundary", "platform"),
 }
+SERVERLESS: AwsService = "aurora-postgresql-serverless-v2"
+# Plan Z2.7b.1: the differences added with the axis equivalent, by scope. All of them are
+# facts: the kind decides the value of an option (D4, condition S28).
+EQUIVALENT_FACTS = {
+    "bucket": {"bucket-no-event-notifications", "bucket-request-logs-without-identity"},
+    "network": {"network-acl-between-networks", "network-gateway-zonal", "network-no-flow-logs"},
+    "postgres": {
+        "postgres-aws-extensions",
+        "postgres-daily-backups",
+        "postgres-fixed-compute",
+        "postgres-ha-one-data-centre",
+        "postgres-migration",
+        "postgres-no-private-filter",
+        "postgres-platform-key",
+        "postgres-storage-limit",
+        "postgres-versions",
+    },
+    SERVERLESS: {
+        "serverless-sql-backups",
+        "serverless-sql-extensions",
+        "serverless-sql-idle",
+        "serverless-sql-migration",
+        "serverless-sql-one-region",
+        "serverless-sql-public-access",
+        "serverless-sql-scaling",
+        "serverless-sql-session-features",
+    },
+}
+SCALEWAY_DIFFERENCES |= {
+    key: ("fact", scope) for scope, keys in EQUIVALENT_FACTS.items() for key in keys
+}
 DOCS = Path(__file__).resolve().parents[2] / "docs" / "catalog.md"
 
 
@@ -513,7 +547,6 @@ def test_the_differences_of_scaleway() -> None:
     keys of every packaged file are sorted (invariant 11)."""
     differences = CATALOGS["scaleway"].differences
     assert {key: (d.kind, d.scope) for key, d in differences.items()} == SCALEWAY_DIFFERENCES
-    assert len(SCALEWAY_DIFFERENCES) == 13
     assert dict(CATALOGS["aws"].differences) == {}
     for platform, catalog in CATALOGS.items():
         assert list(catalog.differences) == sorted(catalog.differences), platform
@@ -534,7 +567,9 @@ def test_every_difference_is_in_the_docs() -> None:
     same kind and scope."""
     text = DOCS.read_text(encoding="utf-8")
     section = text.split("## Platform differences", 1)[1].split("\n## ", 1)[0]
-    rows = re.findall(r"^\| `([a-z0-9-]+)` \| (fact|boundary) \| `?([a-z]+)`? \|", section, re.M)
+    rows = re.findall(
+        r"^\| `([a-z0-9-]+)` \| (fact|boundary) \| `?([a-z0-9-]+)`? \|", section, re.M
+    )
     assert {key: (kind, scope) for key, kind, scope in rows} == SCALEWAY_DIFFERENCES
     assert len(rows) == len(SCALEWAY_DIFFERENCES)
 
@@ -551,3 +586,169 @@ def test_each_source_of_scaleway_names_what_it_says() -> None:
     }.items():
         for word in words:
             assert word in titles[key], (key, word)
+
+
+# --- the axis equivalent (plan Z2.7b.1, criterion and conditions 1-8, 13-15, A18, A21) ------
+
+EQUIVALENTS = CATALOGS["scaleway"].equivalents
+# Each option in its order: id, target, value, component, milestone and the scope whose
+# differences it names. A change of an option changes this table in the same pull request.
+MANAGED = ("managed-postgres", "Managed Database for PostgreSQL", "partial", "postgres", "MD.6")
+OPTIONS: dict[AwsService, list[tuple[str | None, ...]]] = {
+    "s3": [("object-storage", "Object Storage", "partial", "bucket", "MD.3")],
+    "rds-postgresql": [MANAGED],
+    "aurora-postgresql": [MANAGED],
+    SERVERLESS: [MANAGED, ("serverless-sql", "Serverless SQL Database", "partial", None, None)],
+    "vpc": [("vpc", "VPC, Private Networks and Public Gateway", "partial", "network", "MD.6")],
+}
+# The only differences an option leaves out though they have its scope (D5), with the reason.
+LEFT_OUT = {
+    # The AWS service has a fixed class of instance too.
+    "rds-postgresql": {"postgres-fixed-compute"},
+    "aurora-postgresql": {"postgres-fixed-compute"},
+}
+
+
+@pytest.mark.parametrize("service", sorted(OPTIONS))
+def test_the_options_of_a_service(service: AwsService) -> None:
+    """Conditions 13 and A18, D5: the options in their order, each with every difference of
+    its component, or of the service when it has no component."""
+    options = EQUIVALENTS[service].options
+    found = [(o.id, o.target, o.value, o.component, o.milestone) for o in options]
+    assert found == OPTIONS[service]
+    for option in options:
+        scope = option.component or service
+        expected = {key for key, (_, of) in SCALEWAY_DIFFERENCES.items() if of == scope}
+        assert set(option.differences) == expected - LEFT_OUT.get(service, set()), option.id
+
+
+def test_the_services_of_the_axis_equivalent() -> None:
+    """Five of the six services; ecs is not assessed yet, so it has no entry."""
+    assert set(EQUIVALENTS) == set(OPTIONS) == set(AWS_SERVICES) - {"ecs"}
+    assert dict(CATALOGS["aws"].equivalents) == {}
+
+
+def test_every_option_is_in_the_docs() -> None:
+    """Condition 14: the table of docs/catalog.md, with the facts that decide each value."""
+    section = (
+        DOCS.read_text(encoding="utf-8").split("\n## Equivalents\n", 1)[1].split("\n## ", 1)[0]
+    )
+    rows = [row.split(" | ") for row in re.findall(r"^\| (`[a-z0-9-]+` \| `.*) \|$", section, re.M)]
+    expected = [
+        [f"`{service}`", f"`{o.id}`", o.target, o.value]
+        + [f"`{cell}`" if cell else "\u2013" for cell in (o.component, o.milestone)]
+        + [", ".join(f"`{k}`" for k in o.differences if SCALEWAY_DIFFERENCES[k][0] == "fact")]
+        for service, equivalent in EQUIVALENTS.items()
+        for o in equivalent.options
+    ]
+    assert rows == expected
+
+
+def test_no_option_is_full_without_a_proof() -> None:
+    """A21: no difference in the file proves nothing yet."""
+    full = [s for s, e in EQUIVALENTS.items() if any(o.value == "full" for o in e.options)]
+    assert full == [], "full needs a proof for each parameter, not a lack of differences"
+
+
+def _equivalent_sources() -> set[str]:
+    """The sources of every option and of every difference added with them."""
+    catalog = CATALOGS["scaleway"]
+    found = {s for e in EQUIVALENTS.values() for o in e.options for s in o.sources}
+    for key in set().union(*EQUIVALENT_FACTS.values()):
+        difference = catalog.differences[key]
+        assert isinstance(difference, DifferenceFact), key
+        found.update(difference.sources)
+    return found
+
+
+def test_every_equivalent_has_dated_sources() -> None:
+    """The criterion of Z2.7b.1: a page of Scaleway is pinned to a commit, a page of AWS has no
+    version, so the day it was read is all it has."""
+    for key in _equivalent_sources() - {"scw-s3-api"}:
+        source = CATALOGS["scaleway"].sources[key]
+        assert source.read == dt.date(2026, 12, 22), key
+        pattern = PINNED_REF if key.startswith("scw-") else r"^https://docs\.aws\.amazon\.com/\S+$"
+        assert re.fullmatch(pattern, source.ref), key
+
+
+REPOSITORIES = {
+    "boto/botocore",
+    "hashicorp/terraform-provider-aws",
+    "infracost/infracost",
+    "scaleway/docs-content",
+    "scaleway/scaleway-sdk-go",
+    "scaleway/terraform-provider-scaleway",
+}
+
+
+def test_the_links_of_the_sources() -> None:
+    """Condition 8: a closed list of hosts and of repositories, and no character that ends a
+    link: a source of another owner could lead a reader to a page of theirs."""
+    refs = [s.ref for c in CATALOGS.values() for s in c.sources.values()]
+    links = [ref for ref in refs if ref.startswith("https://")]
+    hosts = {ref.split("/")[2] for ref in links}
+    assert hosts == {"docs.aws.amazon.com", "european-union.europa.eu"}
+    assert {ref.split("@")[0] for ref in refs if ref not in links} == REPOSITORIES
+    assert [ref for ref in links if re.search(r"""["'<>@`\s]""", ref)] == []
+
+
+def test_the_texts_of_the_axis_equivalent() -> None:
+    """Conditions 7 and 15: no character of HTML or of a table, no price."""
+    catalog = CATALOGS["scaleway"]
+    changed = {"no-policy-change-alarm", "no-stolen-key-read-detection"}
+    texts = [catalog.differences[k].text for k in changed.union(*EQUIVALENT_FACTS.values())]
+    texts += [catalog.sources[k].title for k in _equivalent_sources()]
+    texts += [o.note for e in EQUIVALENTS.values() for o in e.options if o.note is not None]
+    for text in texts:
+        assert not re.search(r"""[<>&"|`]""", text), text
+        assert not re.search(r"\b(EUR|USD|euros?)\b|[$]|[0-9] per (hour|month)", text), text
+
+
+# Texts on protection, word for word (conditions 1-3, S18): a change says more or less than the
+# source, so it changes this table too.
+PINNED_TEXTS = {
+    "bucket-request-logs-without-identity": (
+        "According to the documentation, Cockpit logs each request to a bucket with the operation, "
+        "the path (the names of objects), the status and the source address. The documented fields "
+        "hold no identity and no access key. The logs are kept for 7 days by default, a setting "
+        "from 1 to 1825 days."
+    ),
+    "no-stolen-key-read-detection": (
+        "infra does not detect a read of data with a stolen key. According to the documentation, "
+        "the request logs, kept for 7 days by default, hold no identity and no access key, so "
+        "these fields do not link a read to a key, and Object Storage is not in Audit Trail "
+        "(ADR-029)."
+    ),
+    "no-policy-change-alarm": (
+        "infra has no alarm on a change of the bucket policy. Object Storage is not in Audit "
+        "Trail, so an alert of Audit Trail does not cover the change, and infra has no other alarm "
+        "for it (ADR-029)."
+    ),
+    "postgres-platform-key": (
+        "Encryption at rest is an option of an instance: it is activated for the instance, also "
+        "after its creation, and cannot be disabled afterwards. Scaleway manages the key; the "
+        "documentation does not describe the use of your own key. Encryption of logical backups "
+        "is not available."
+    ),
+}
+
+
+def test_the_texts_on_protection_say_what_the_source_says() -> None:
+    differences = CATALOGS["scaleway"].differences
+    assert {key: differences[key].text for key in PINNED_TEXTS} == PINNED_TEXTS
+    for key in ("bucket-request-logs-without-identity", "no-stolen-key-read-detection"):
+        entry = differences[key]
+        assert isinstance(entry, DifferenceFact)
+        assert {"scw-bucket-logs", "scw-log-retention"} <= set(entry.sources)
+
+
+def test_the_prose_of_the_docs() -> None:
+    """Conditions 1 and 14: the rows about logs promise and deny no more than the catalogue; the
+    number of entries and the rule of full are the ones of the data."""
+    docs = DOCS.read_text(encoding="utf-8")
+    assert f"({len(SCALEWAY_DIFFERENCES)} entries)" in docs
+    assert "| `full` | the option names no difference of the kind `fact`, and" in docs
+    for key in list(PINNED_TEXTS)[:3]:
+        (row,) = re.findall(rf"^\| `{key}` .*$", docs, re.M)
+        words = r"audit(?! trail)|immutable|complete|cannot be detected|access logs|later"
+        assert not re.search(words, row.replace("scw-audit-trail", ""), re.I), key

@@ -2,11 +2,10 @@
 
 One file per platform (``src/infra/catalog/<platform>.yaml``, D1), read by the adapter
 ``infra.adapters.catalog`` and parsed here (``parse.py``). An entry of a type is an object
-whose keys are the axes of ADR-038. Today it has only ``supported``: a module with the
-lowest version of infra that carries it, or the milestone that plans it (D2, D5). The axis
-``equivalent`` joins as a key next to it with Z2.7b.1; until then ``extra="forbid"``
-rejects it. The assessment of each field lies **within** ``supported``, because the rule
-of validation reads that axis only (ADR-038).
+with one key, the axis ``supported`` of ADR-038: a module with the lowest version of infra
+that carries it, or the milestone that plans it (D2, D5). The other axis, ``equivalent``, is
+the section ``equivalents`` (below). The assessment of each field lies **within**
+``supported``, because the rule of validation reads that axis only (ADR-038).
 
 Every number, version, date, class and region has sources, and every source has the date
 it was read (invariant 4). The models know nothing of the spec: whether the assessed
@@ -34,8 +33,14 @@ the platform, or an explicit ``null``; whether the tags ``infra:*`` fit them is
 From Z1.3.4b the section ``differences``: what the platform does differently from the others
 beyond the assessment of a field (invariant 6), each entry under a fixed identifier. A
 ``fact`` of the platform has public sources; a ``boundary`` of infra in this phase comes from
-an accepted ADR and has none. The scope is ``platform`` or a type of component, which
-``catalog_problems`` checks (plan Z1.3.4b, D4).
+an accepted ADR and has none. The scope is ``platform``, a type of component or an AWS
+service of ``equivalents``, which ``catalog_problems`` checks (plan Z1.3.4b, D4).
+
+From Z2.7b.1 the section ``equivalents``: for each AWS service of a closed list, what the
+platform offers in its place, as one or more options in the order of their fit. The value of
+an option follows from its differences and never from what infra deploys: ``full`` names no
+fact, ``partial`` at least one, and ``none`` means no managed service of this kind.
+Validation does not read the section.
 """
 
 import datetime as dt
@@ -266,7 +271,7 @@ class PlannedSupport(_CatalogModel):
 
 
 class ComponentEntry(_CatalogModel):
-    # The axis equivalent joins with Z2.7b.1 (D2).
+    # The axis equivalent is not a key here but Catalog.equivalents (plan Z2.7b.1, D1).
     supported: Annotated[ModuleSupport | PlannedSupport, Field(discriminator="status")]
 
 
@@ -484,7 +489,7 @@ class Naming(_CatalogModel):
 # --- differences of the platform (plan Z1.3.4b, D4, D5) -------------------------------------
 
 DifferenceId = Annotated[str, Field(pattern=SOURCE_ID_PATTERN)]
-# "platform" or a type of component; catalog_problems ties it to the types of spec.yaml.
+# "platform", a type of component or an AwsService; catalog_problems checks which.
 DIFFERENCE_PLATFORM = "platform"
 Scope = Annotated[str, Field(pattern=r"^[a-z][a-z0-9-]{0,39}$")]
 
@@ -510,6 +515,67 @@ class DifferenceBoundary(_CatalogModel):
 Difference = Annotated[DifferenceFact | DifferenceBoundary, Field(discriminator="kind")]
 
 
+# --- equivalents of AWS services (plan Z2.7b.1, D1, D2, D4, D7) -----------------------------
+
+# The AWS services the section assesses: a closed list.
+AwsService = Literal[
+    "s3",
+    "rds-postgresql",
+    "aurora-postgresql",
+    "aurora-postgresql-serverless-v2",
+    "vpc",
+    "ecs",
+]
+AWS_SERVICES: tuple[AwsService, ...] = get_args(AwsService)
+OptionId = Annotated[str, Field(pattern=SOURCE_ID_PATTERN)]
+# Narrower than Note: a name of a product, which other formats show later.
+Target = Annotated[str, Field(pattern=r"^[A-Za-z0-9 ,.()/+-]{1,80}$")]
+# A Note without the characters of HTML and of a table: " & < > ` |
+OptionNote = Annotated[
+    str, Field(pattern=r"^[\x20\x21\x23-\x25\x27-\x3b\x3d\x3f-\x5f\x61-\x7b\x7d\x7e]{1,300}$")
+]
+
+
+class EquivalentOption(_CatalogModel):
+    """One service of the platform in the place of an AWS service. ``component`` is the type
+    of spec.yaml that deploys it and ``milestone`` the version it comes with, or ``null``."""
+
+    id: OptionId | None
+    target: Target | None
+    value: Literal["full", "partial", "none"]
+    component: Scope | None
+    milestone: Milestone | None
+    differences: Annotated[tuple[DifferenceId, ...], Strict(False), AfterValidator(_sorted_unique)]
+    sources: SourceIds
+    note: OptionNote | None
+
+    @model_validator(mode="after")
+    def _none_names_nothing(self) -> Self:
+        if self.value == "none":
+            if (self.id, self.target, self.component, self.milestone) != (None,) * 4:
+                msg = "the value none takes null as id, target, component and milestone"
+                raise ValueError(msg)
+        elif self.id is None or self.target is None:
+            msg = "an option other than none needs an id and a target"
+            raise ValueError(msg)
+        return self
+
+
+class Equivalent(_CatalogModel):
+    """The options for one AWS service; the first one stands when nobody chose another."""
+
+    options: Annotated[tuple[EquivalentOption, ...], Strict(False), Field(min_length=1)]
+
+    @model_validator(mode="after")
+    def _distinct_options(self) -> Self:
+        if len(self.options) > 1 and any(option.value == "none" for option in self.options):
+            msg = "the value none must be the only option"
+            raise ValueError(msg)
+        _distinct(tuple(option.id for option in self.options))
+        _distinct(tuple(option.target for option in self.options))
+        return self
+
+
 class Catalog(_CatalogModel):
     """``src/infra/catalog/<platform>.yaml``."""
 
@@ -533,15 +599,20 @@ class Catalog(_CatalogModel):
     tags: TagRules | None
     # No default (plan Z1.3.4b, D4): a platform without differences has an explicit {}.
     differences: Annotated[Mapping[DifferenceId, Difference], AfterValidator(_frozen)]
+    # No default (plan Z2.7b.1): AWS, the platform the others are compared with, has {}.
+    equivalents: Annotated[Mapping[AwsService, Equivalent], AfterValidator(_frozen)]
 
     def used_sources(self) -> Iterator[str]:
         """Every source an assessment, the cost, the regions, a list of types, the rules
-        of names or of tags, or a difference of the kind fact name."""
+        of names or of tags, a difference of the kind fact, or an option name."""
         yield from self.cost.sources
         yield from self.regions.sources
         for difference in self.differences.values():
             if isinstance(difference, DifferenceFact):
                 yield from difference.sources
+        for equivalent in self.equivalents.values():
+            for option in equivalent.options:
+                yield from option.sources
         if self.naming is not None:
             yield from self.naming.used_sources()
         if self.tags is not None:
@@ -600,16 +671,47 @@ class Catalog(_CatalogModel):
             raise ValueError(msg + ", ".join(uneven))
         return self
 
+    @model_validator(mode="after")
+    def _values_follow_the_differences(self) -> Self:
+        """Plan Z2.7b.1, D4: one rule for every value. A boundary of infra belongs to the axis
+        supported, so it lowers no value."""
+        for service, equivalent in self.equivalents.items():
+            for option in equivalent.options:
+                where = f"{service} {option.id}"
+                if not set(option.differences) <= set(self.differences):
+                    msg = f"{where}: every difference must be in differences"
+                    raise ValueError(msg)
+                facts = any(self.differences[key].kind == "fact" for key in option.differences)
+                if option.value == "partial" and not facts:
+                    msg = f"{where}: partial needs a difference of the kind fact"
+                    raise ValueError(msg)
+                if option.value == "full" and (facts or self._has_unsupported(option.component)):
+                    msg = f"{where}: full takes no fact and no unsupported field"
+                    raise ValueError(msg)
+        return self
+
+    def _has_unsupported(self, component: str | None) -> bool:
+        entry = self.components.get(component or "")
+        return (
+            entry is not None
+            and isinstance(entry.supported, ModuleSupport)
+            and any(
+                isinstance(field, FieldUnsupported) for field in entry.supported.fields.values()
+            )
+        )
+
 
 # The catalogues by platform; each key is its catalogue's platform (review r1, condition 3).
 type Catalogs = Mapping[str, Catalog]
 
 __all__ = [
+    "AWS_SERVICES",
     "DIFFERENCE_PLATFORM",
     "MAJOR_PATTERN",
     "NAME_KINDS",
     "PLATFORMS",
     "AllowedTypes",
+    "AwsService",
     "BucketNamespace",
     "BucketSuffix",
     "Catalog",
@@ -619,6 +721,8 @@ __all__ = [
     "Difference",
     "DifferenceBoundary",
     "DifferenceFact",
+    "Equivalent",
+    "EquivalentOption",
     "FieldAny",
     "FieldRange",
     "FieldSizes",

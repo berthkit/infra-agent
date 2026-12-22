@@ -47,6 +47,150 @@ sources:
     title: "Scaleway Object Storage FAQ, the bucket name: lowercase letters, digits and '-', no IP address form; bucket names are unique in the whole platform; no length given"
     ref: "scaleway/docs-content@a095e4ac95e1:pages/object-storage/faq.mdx"
     read: 2026-12-03
+  scw-bucket-logs:
+    title: "Scaleway Object Storage in Cockpit, the fields of the log of each request to a bucket: @timestamp, s3_call, project_id, URI, http_method, http_status_code, http_host, bucket, txid and source_ip"
+    ref: "scaleway/docs-content@11781ff3f1df:pages/object-storage/optimization-monitoring/monitor-usage.mdx"
+    read: 2026-12-22
+  scw-log-retention:
+    title: "Scaleway Cockpit concepts, retention of Scaleway logs: 7 days by default, from 1 to 1825 days"
+    ref: "scaleway/docs-content@11781ff3f1df:pages/cockpit/concepts.mdx"
+    read: 2026-12-22
+  scw-s3-notifications:
+    title: "Scaleway Object Storage, supported S3 API requests: GetBucketNotification and PutBucketNotification are in development"
+    ref: "scaleway/docs-content@11781ff3f1df:pages/object-storage/api-clients/s3-api-support.mdx"
+    read: 2026-12-22
+  scw-sse-kms:
+    title: "Scaleway Object Storage, SSE-KMS: encryption of a bucket or an object with a key of Key Manager"
+    ref: "scaleway/docs-content@11781ff3f1df:pages/object-storage/data-protection/sse-kms.mdx"
+    read: 2026-12-22
+  scw-rdb-faq:
+    title: "Scaleway Managed Database for PostgreSQL and MySQL FAQ: a managed service; both nodes of a high-availability cluster in one data centre; no limit of access on a Private Network"
+    ref: "scaleway/docs-content@11781ff3f1df:pages/managed-databases-for-postgresql-and-mysql/faq.mdx"
+    read: 2026-12-22
+  scw-rdb-concepts:
+    title: "Scaleway Managed Databases concepts: allowed IPs only for public endpoints, open to any address by default; encryption at rest an option activated per instance, never disabled again, with a key Scaleway manages; no encryption of logical backups"
+    ref: "scaleway/docs-content@11781ff3f1df:pages/managed-databases-for-postgresql-and-mysql/concepts.mdx"
+    read: 2026-12-22
+  scw-rdb-nodes:
+    title: "Scaleway Managed Databases, nodes: the node type is changed by hand and the instance is unavailable for several seconds"
+    ref: "scaleway/docs-content@11781ff3f1df:pages/managed-databases-for-postgresql-and-mysql/how-to/manage-nodes.mdx"
+    read: 2026-12-22
+  scw-rdb-volumes:
+    title: "Scaleway Managed Databases, volumes: Block Storage up to 15 TB, a size that cannot be decreased"
+    ref: "scaleway/docs-content@11781ff3f1df:pages/managed-databases-for-postgresql-and-mysql/how-to/manage-volumes.mdx"
+    read: 2026-12-22
+  scw-rdb-backups:
+    title: "Scaleway Managed Databases, backups: by default 1 automatic backup per day kept for 7 days; frequency and retention are settings"
+    ref: "scaleway/docs-content@11781ff3f1df:pages/managed-databases-for-postgresql-and-mysql/how-to/manage-backups.mdx"
+    read: 2026-12-22
+  scw-rdb-versions:
+    title: "Scaleway Managed Databases, PostgreSQL version updates: sections for PostgreSQL 16 and 17"
+    ref: "scaleway/docs-content@11781ff3f1df:pages/managed-databases-for-postgresql-and-mysql/reference-content/pg-version-updates.mdx"
+    read: 2026-12-22
+  scw-rdb-extensions:
+    title: "Scaleway Managed Databases, the list of available PostgreSQL extensions"
+    ref: "scaleway/docs-content@11781ff3f1df:pages/managed-databases-for-postgresql-and-mysql/reference-content/postgresql-extensions.mdx"
+    read: 2026-12-22
+  scw-rdb-migration:
+    title: "Scaleway Managed Databases, migration methods: dump and restore with downtime, logical replication without it"
+    ref: "scaleway/docs-content@11781ff3f1df:pages/managed-databases-for-postgresql-and-mysql/reference-content/migrating-databases.mdx"
+    read: 2026-12-22
+  scw-rdb-replication:
+    title: "Scaleway Managed Databases, logical replication as a subscriber: PostgreSQL 16 or higher; a public interface to the external database even with a private endpoint"
+    ref: "scaleway/docs-content@11781ff3f1df:pages/managed-databases-for-postgresql-and-mysql/api-cli/logical-replication-as-subscriber.mdx"
+    read: 2026-12-22
+  scw-sql-overview:
+    title: "Scaleway Serverless SQL Databases overview: 0 to 15 vCPU, 4 GB per vCPU, 1 TB, 1,000 connections, scaling at most once a minute, idle after 5 minutes without a query"
+    ref: "scaleway/docs-content@11781ff3f1df:pages/serverless-sql-databases/reference-content/serverless-sql-databases-overview.mdx"
+    read: 2026-12-22
+  scw-sql-faq:
+    title: "Scaleway Serverless SQL Databases FAQ: a few seconds of delay when an idle database wakes up; a minimum of 1 vCPU avoids it"
+    ref: "scaleway/docs-content@11781ff3f1df:pages/serverless-sql-databases/faq.mdx"
+    read: 2026-12-22
+  scw-sql-differences:
+    title: "Scaleway Serverless SQL Databases, known differences from PostgreSQL: unsupported features and features without a guarantee"
+    ref: "scaleway/docs-content@11781ff3f1df:pages/serverless-sql-databases/reference-content/known-differences.mdx"
+    read: 2026-12-22
+  scw-sql-import:
+    title: "Scaleway Serverless SQL Databases, import of data: pg_dump and pg_restore, best below about 100 GB"
+    ref: "scaleway/docs-content@11781ff3f1df:pages/serverless-sql-databases/api-cli/import-data-to-serverless-sql-databases.mdx"
+    read: 2026-12-22
+  scw-sql-backups:
+    title: "Scaleway Serverless SQL Databases, backups: automatic every day, stored for 7 days"
+    ref: "scaleway/docs-content@11781ff3f1df:pages/serverless-sql-databases/how-to/manage-backups.mdx"
+    read: 2026-12-22
+  scw-sql-ip:
+    title: "Scaleway Serverless SQL Databases, access by IP address: a condition of an IAM policy, only public addresses supported"
+    ref: "scaleway/docs-content@11781ff3f1df:pages/serverless-sql-databases/how-to/restrict-access-by-ip.mdx"
+    read: 2026-12-22
+  scw-sql-extensions:
+    title: "Scaleway Serverless SQL Databases, the list of supported PostgreSQL extensions; pg_cron needs at least one vCPU"
+    ref: "scaleway/docs-content@11781ff3f1df:pages/serverless-sql-databases/reference-content/supported-postgresql-extensions.mdx"
+    read: 2026-12-22
+  scw-sql-regions:
+    title: "Scaleway SDK for Go, the API of Serverless SQL Databases: its list of regions holds only fr-par"
+    ref: "scaleway/scaleway-sdk-go@5f7a51a2884a:api/serverless_sqldb/v1alpha1/serverless_sqldb_sdk.go"
+    read: 2026-12-22
+  aws-rds-standby:
+    title: "Amazon RDS Multi-AZ DB instance: a synchronous standby in a different Availability Zone"
+    ref: "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZSingleStandby.html"
+    read: 2026-12-22
+  aws-rds-storage:
+    title: "Amazon RDS DB instance storage: up to 64 TiB for PostgreSQL with most instance classes"
+    ref: "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/CHAP_Storage.html"
+    read: 2026-12-22
+  aws-rds-restore:
+    title: "Amazon RDS: restore to any point in time within the backup retention period"
+    ref: "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_PIT.html"
+    read: 2026-12-22
+  aws-rds-extensions:
+    title: "Amazon RDS for PostgreSQL extensions by version, with aws_commons, aws_lambda and aws_s3"
+    ref: "https://docs.aws.amazon.com/AmazonRDS/latest/PostgreSQLReleaseNotes/postgresql-extensions.html"
+    read: 2026-12-22
+  aws-aurora-storage:
+    title: "Amazon Aurora storage: copies of the data across three Availability Zones"
+    ref: "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Overview.StorageReliability.html"
+    read: 2026-12-22
+  aws-aurora-limits:
+    title: "Amazon Aurora size limits: a cluster volume up to 256 TiB, by engine version"
+    ref: "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/CHAP_Limits.html"
+    read: 2026-12-22
+  aws-aurora-restore:
+    title: "Amazon Aurora: restore to any point in time within the backup retention period"
+    ref: "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-pitr.html"
+    read: 2026-12-22
+  aws-aurora-extensions:
+    title: "Aurora PostgreSQL extensions by version, with apg_plan_mgmt, aws_commons, aws_lambda, aws_ml, aws_s3, dblink and postgres_fdw"
+    ref: "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraPostgreSQLReleaseNotes/AuroraPostgreSQL.Extensions.html"
+    read: 2026-12-22
+  aws-aurora-serverless:
+    title: "Aurora serverless: capacity from 0 to 384 ACUs, by engine version, about 2 GiB of memory per ACU"
+    ref: "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2.how-it-works.html"
+    read: 2026-12-22
+  aws-aurora-pause:
+    title: "Aurora serverless auto-pause: with a minimum capacity of 0 ACUs an instance pauses without connections and resumes by itself"
+    ref: "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2-auto-pause.html"
+    read: 2026-12-22
+  scw-network-acl:
+    title: "Scaleway VPC, network ACLs: stateless rules, none at first, only for traffic between Private Networks; security groups for Instances inside one network and for the internet"
+    ref: "scaleway/docs-content@11781ff3f1df:pages/vpc/reference-content/understanding-nacls.mdx"
+    read: 2026-12-22
+  scw-gateway-faq:
+    title: "Scaleway Public Gateways FAQ: VPC and Private Networks are regional, a Public Gateway belongs to one zone and serves nothing when that zone fails"
+    ref: "scaleway/docs-content@11781ff3f1df:pages/public-gateways/faq.mdx"
+    read: 2026-12-22
+  scw-cockpit-products:
+    title: "Scaleway Cockpit, product integration: VPC has metrics and no logs"
+    ref: "scaleway/docs-content@11781ff3f1df:pages/cockpit/reference-content/cockpit-product-integration.mdx"
+    read: 2026-12-22
+  aws-regional-nat:
+    title: "Amazon VPC, regional NAT gateways: expand across Availability Zones by themselves"
+    ref: "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateways-regional.html"
+    read: 2026-12-22
+  aws-flow-logs:
+    title: "Amazon VPC Flow Logs: information about the IP traffic of network interfaces"
+    ref: "https://docs.aws.amazon.com/vpc/latest/userguide/flow-logs.html"
+    read: 2026-12-22
 cost:
   source: "unknown"
   note: "Infracost prices no resource of this platform: the cost is unknown (exit code 3) until the price adapter of Z2.6.1 (ADR-037)."
@@ -134,6 +278,16 @@ differences:
     kind: "boundary"
     scope: "bucket"
     text: "A bucket is always private on every platform: spec.yaml has no field public. On this platform the bucket policy of infra never names the principal * (ADR-029)."
+  bucket-no-event-notifications:
+    kind: "fact"
+    scope: "bucket"
+    text: "Notifications of events in a bucket are not available: the documentation lists GetBucketNotification and PutBucketNotification as in development."
+    sources: ["scw-s3-notifications"]
+  bucket-request-logs-without-identity:
+    kind: "fact"
+    scope: "bucket"
+    text: "According to the documentation, Cockpit logs each request to a bucket with the operation, the path (the names of objects), the status and the source address. The documented fields hold no identity and no access key. The logs are kept for 7 days by default, a setting from 1 to 1825 days."
+    sources: ["scw-bucket-logs", "scw-log-retention"]
   bucket-tags-map:
     kind: "fact"
     scope: "bucket"
@@ -147,6 +301,21 @@ differences:
     kind: "boundary"
     scope: "platform"
     text: "The default project of the organization is outside the check of contents of the guard: the stages of infra never use it, and validation rejects it in the files of the client (ADR-029)."
+  network-acl-between-networks:
+    kind: "fact"
+    scope: "network"
+    text: "The network ACL of a VPC has stateless rules, none at first, and filters only traffic between Private Networks. Security groups, which filter traffic inside a network and from the internet, are for Instances; other resources have features of their own."
+    sources: ["scw-network-acl"]
+  network-gateway-zonal:
+    kind: "fact"
+    scope: "network"
+    text: "A Public Gateway belongs to one zone: when that zone fails, the gateway does not serve the resources of the other zones. Gateways from several zones can share a Private Network. AWS also has NAT gateways that expand across zones by themselves."
+    sources: ["aws-regional-nat", "scw-gateway-faq"]
+  network-no-flow-logs:
+    kind: "fact"
+    scope: "network"
+    text: "The documentation does not describe flow logs of a VPC, and the VPC sends metrics to Cockpit, not logs. Amazon VPC has flow logs of the traffic of network interfaces."
+    sources: ["aws-flow-logs", "scw-cockpit-products"]
   no-access-for-other-identities:
     kind: "boundary"
     scope: "bucket"
@@ -158,7 +327,7 @@ differences:
   no-policy-change-alarm:
     kind: "fact"
     scope: "bucket"
-    text: "No alarm on a change of the bucket policy, since Object Storage is not in Audit Trail. The next infra guard, before apply or after it, finds the change, and verify reads the confirmation from the log (ADR-029)."
+    text: "infra has no alarm on a change of the bucket policy. Object Storage is not in Audit Trail, so an alert of Audit Trail does not cover the change, and infra has no other alarm for it (ADR-029)."
     sources: ["scw-audit-trail"]
   no-secret-ref:
     kind: "boundary"
@@ -171,18 +340,167 @@ differences:
   no-stolen-key-read-detection:
     kind: "fact"
     scope: "bucket"
-    text: "A read of data with a stolen key cannot be detected: Object Storage is not in Audit Trail, and the platform has no request for access logs of a bucket (ADR-029)."
-    sources: ["scw-audit-trail", "scw-s3-api"]
+    text: "infra does not detect a read of data with a stolen key. According to the documentation, the request logs, kept for 7 days by default, hold no identity and no access key, so these fields do not link a read to a key, and Object Storage is not in Audit Trail (ADR-029)."
+    sources: ["scw-audit-trail", "scw-bucket-logs", "scw-log-retention"]
   object-acl-checked-by-policy:
     kind: "boundary"
     scope: "bucket"
     text: "A public ACL on an object of a private bucket is caught only by the Rego policy on the plan and by the bucket policy (ADR-029)."
+  postgres-aws-extensions:
+    kind: "fact"
+    scope: "postgres"
+    text: "The list of extensions has none of aws_commons, aws_lambda and aws_s3, which RDS and Aurora have, nor apg_plan_mgmt and aws_ml, which only Aurora has."
+    sources: ["aws-aurora-extensions", "aws-rds-extensions", "scw-rdb-extensions"]
+  postgres-daily-backups:
+    kind: "fact"
+    scope: "postgres"
+    text: "Automatic backups run once a day and are kept for 7 days by default; both are settings. The documentation does not describe a restore to any point in time, which RDS and Aurora offer within the retention period."
+    sources: ["aws-aurora-restore", "aws-rds-restore", "scw-rdb-backups"]
+  postgres-fixed-compute:
+    kind: "fact"
+    scope: "postgres"
+    text: "The node type is changed by hand, with several seconds of unavailability; the documentation does not describe automatic scaling or pausing. Aurora serverless scales by itself and can pause."
+    sources: ["aws-aurora-pause", "aws-aurora-serverless", "scw-rdb-nodes"]
+  postgres-ha-one-data-centre:
+    kind: "fact"
+    scope: "postgres"
+    text: "Both nodes of a high-availability cluster are in the same data centre, in separate racks. RDS Multi-AZ keeps the standby in a different Availability Zone, and Aurora keeps copies of the data across three."
+    sources: ["aws-aurora-storage", "aws-rds-standby", "scw-rdb-faq"]
+  postgres-migration:
+    kind: "fact"
+    scope: "postgres"
+    text: "Data comes in with a dump and restore, with downtime, or with logical replication into PostgreSQL 16 or higher. The replication reaches the source database through a public interface, even when the target has a private endpoint."
+    sources: ["scw-rdb-migration", "scw-rdb-replication"]
+  postgres-no-private-filter:
+    kind: "fact"
+    scope: "postgres"
+    text: "Access to a database on a Private Network cannot be limited by address. The list of allowed IPs applies only to the public endpoint, and by default it allows any address."
+    sources: ["scw-rdb-concepts", "scw-rdb-faq"]
+  postgres-platform-key:
+    kind: "fact"
+    scope: "postgres"
+    text: "Encryption at rest is an option of an instance: it is activated for the instance, also after its creation, and cannot be disabled afterwards. Scaleway manages the key; the documentation does not describe the use of your own key. Encryption of logical backups is not available."
+    sources: ["scw-rdb-concepts"]
+  postgres-storage-limit:
+    kind: "fact"
+    scope: "postgres"
+    text: "A volume grows to at most 15 TB and cannot be made smaller. RDS for PostgreSQL has up to 64 TiB with most instance classes, and an Aurora cluster up to 256 TiB by engine version."
+    sources: ["aws-aurora-limits", "aws-rds-storage", "scw-rdb-volumes"]
+  postgres-versions:
+    kind: "fact"
+    scope: "postgres"
+    text: "The documentation describes the updates of PostgreSQL 16 and 17 and gives no full list of the versions on offer. RDS and Aurora also list extensions for PostgreSQL 14, 15 and 18."
+    sources: ["aws-aurora-extensions", "aws-rds-extensions", "scw-rdb-versions"]
   public-access-by-policy:
     kind: "fact"
     scope: "bucket"
     text: "The platform has no API to block public access: the bucket stays private by a bucket policy without the principal *, which a person applies from the package (ADR-029)."
     sources: ["scw-s3-api"]
+  serverless-sql-backups:
+    kind: "fact"
+    scope: "aurora-postgresql-serverless-v2"
+    text: "A backup runs automatically once a day and is kept for 7 days. The documentation does not describe a longer retention or a restore to any point in time, which Aurora offers within its retention period."
+    sources: ["aws-aurora-restore", "scw-sql-backups"]
+  serverless-sql-extensions:
+    kind: "fact"
+    scope: "aurora-postgresql-serverless-v2"
+    text: "The list of extensions has none of apg_plan_mgmt, aws_commons, aws_lambda, aws_ml, aws_s3, dblink and postgres_fdw, which Aurora has. The extension pg_cron needs a minimum of 1 vCPU."
+    sources: ["aws-aurora-extensions", "scw-sql-extensions"]
+  serverless-sql-idle:
+    kind: "fact"
+    scope: "aurora-postgresql-serverless-v2"
+    text: "A database without a query for 5 minutes becomes idle, and queries that wake it up may take a few seconds longer; a minimum of 1 vCPU avoids it. Aurora serverless pauses only with a minimum of 0 ACUs."
+    sources: ["aws-aurora-pause", "scw-sql-faq", "scw-sql-overview"]
+  serverless-sql-migration:
+    kind: "fact"
+    scope: "aurora-postgresql-serverless-v2"
+    text: "Data comes in with pg_dump and pg_restore, which the documentation finds best below about 100 GB. Subscriptions cannot be created, so logical replication cannot bring the data in."
+    sources: ["scw-sql-differences", "scw-sql-import"]
+  serverless-sql-one-region:
+    kind: "fact"
+    scope: "aurora-postgresql-serverless-v2"
+    text: "The list of regions in the SDK of the platform holds only fr-par (Paris) for Serverless SQL Databases."
+    sources: ["scw-sql-regions"]
+  serverless-sql-public-access:
+    kind: "fact"
+    scope: "aurora-postgresql-serverless-v2"
+    text: "Access can be limited by address with a condition of an IAM policy, and the condition supports only public IP addresses."
+    sources: ["scw-sql-ip"]
+  serverless-sql-scaling:
+    kind: "fact"
+    scope: "aurora-postgresql-serverless-v2"
+    text: "Compute scales by itself from 0 to 15 vCPU with 4 GB of memory each, at most once a minute, with up to 1 TB of data and 1,000 connections. Aurora serverless scales up to 384 ACUs of about 2 GiB each, by engine version."
+    sources: ["aws-aurora-serverless", "scw-sql-overview"]
+  serverless-sql-session-features:
+    kind: "fact"
+    scope: "aurora-postgresql-serverless-v2"
+    text: "Temporary tables, subscriptions and PREPARE TRANSACTION are not supported. LISTEN and NOTIFY, advisory locks and SET outside a transaction work without a guarantee, since connections are pooled."
+    sources: ["scw-sql-differences"]
   totp-only:
     kind: "boundary"
     scope: "platform"
     text: "A second factor of login is recognised only as TOTP; any other gives a block (ADR-029)."
+# What the platform offers in the place of an AWS service (plan Z2.7b.1, D1-D7; docs/catalog.md,
+# "Equivalents"), read by no rule of validation. The options stand in the order of their fit;
+# the value follows from the differences. An option with a component names every difference of
+# that scope, except postgres-fixed-compute where the AWS service has a fixed class too. A
+# service without an entry (ecs) is not assessed yet.
+equivalents:
+  s3:
+    options:
+      - id: "object-storage"
+        target: "Object Storage"
+        value: "partial"
+        component: "bucket"
+        milestone: "MD.3"
+        differences: ["bucket-always-private", "bucket-no-event-notifications", "bucket-request-logs-without-identity", "bucket-tags-map", "no-access-for-other-identities", "no-policy-change-alarm", "no-sse-kms", "no-stolen-key-read-detection", "object-acl-checked-by-policy", "public-access-by-policy"]
+        sources: ["scw-s3-api", "scw-sse-kms"]
+        note: "The platform also has SSE-KMS with a key of Key Manager; a bucket of infra uses SSE-ONE (no-sse-kms)."
+  rds-postgresql:
+    options:
+      - id: "managed-postgres"
+        target: "Managed Database for PostgreSQL"
+        value: "partial"
+        component: "postgres"
+        milestone: "MD.6"
+        differences: ["postgres-aws-extensions", "postgres-daily-backups", "postgres-ha-one-data-centre", "postgres-migration", "postgres-no-private-filter", "postgres-platform-key", "postgres-storage-limit", "postgres-versions"]
+        sources: ["scw-rdb-faq"]
+        note: null
+  aurora-postgresql:
+    options:
+      - id: "managed-postgres"
+        target: "Managed Database for PostgreSQL"
+        value: "partial"
+        component: "postgres"
+        milestone: "MD.6"
+        differences: ["postgres-aws-extensions", "postgres-daily-backups", "postgres-ha-one-data-centre", "postgres-migration", "postgres-no-private-filter", "postgres-platform-key", "postgres-storage-limit", "postgres-versions"]
+        sources: ["scw-rdb-faq"]
+        note: null
+  aurora-postgresql-serverless-v2:
+    options:
+      - id: "managed-postgres"
+        target: "Managed Database for PostgreSQL"
+        value: "partial"
+        component: "postgres"
+        milestone: "MD.6"
+        differences: ["postgres-aws-extensions", "postgres-daily-backups", "postgres-fixed-compute", "postgres-ha-one-data-centre", "postgres-migration", "postgres-no-private-filter", "postgres-platform-key", "postgres-storage-limit", "postgres-versions"]
+        sources: ["scw-rdb-faq"]
+        note: null
+      - id: "serverless-sql"
+        target: "Serverless SQL Database"
+        value: "partial"
+        component: null
+        milestone: null
+        differences: ["serverless-sql-backups", "serverless-sql-extensions", "serverless-sql-idle", "serverless-sql-migration", "serverless-sql-one-region", "serverless-sql-public-access", "serverless-sql-scaling", "serverless-sql-session-features"]
+        sources: ["scw-sql-overview"]
+        note: null
+  vpc:
+    options:
+      - id: "vpc"
+        target: "VPC, Private Networks and Public Gateway"
+        value: "partial"
+        component: "network"
+        milestone: "MD.6"
+        differences: ["network-acl-between-networks", "network-gateway-zonal", "network-no-flow-logs"]
+        sources: ["scw-gateway-faq"]
+        note: null

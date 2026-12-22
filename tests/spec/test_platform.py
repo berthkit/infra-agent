@@ -6,16 +6,19 @@ the field's path. Hits and misses use the real catalogues of the package and tes
 catalogues edited from the real AWS data (``catalog.catalog_data``).
 """
 
+import ast
 import datetime as dt
 import inspect
+from pathlib import Path
 from types import MappingProxyType
 from typing import Any
 
 import pytest
 
+import infra
 from catalog.catalog_data import catalog, data, postgres_fields
 from infra.domain import human_file
-from infra.domain.catalog.models import Catalogs, FieldVersions, ModuleSupport
+from infra.domain.catalog.models import AWS_SERVICES, Catalogs, FieldVersions, ModuleSupport
 from infra.domain.results import Failed, Finding
 from infra.domain.spec import check as check_module
 from infra.domain.spec import environment as environment_module
@@ -36,6 +39,7 @@ from infra.domain.spec.platform import (
     version_findings,
     version_rule,
 )
+from spec.eu_data import named_sources
 from spec.spec_repo import (
     DATA_SHOWN,
     DATA_TEXT,
@@ -448,6 +452,74 @@ def test_the_rule_reads_only_the_axis_supported() -> None:
     text = edit(("storageGb: 20", "storageGb: 15"), text=DATA_TEXT)
     assert _rule(text, _aws(value)) == _rule(text)
     assert _rule(DATA_TEXT, _aws(value)) == []
+
+
+def _equivalents(platform: str, variant: str) -> Any:
+    """The data of ``platform`` with another axis equivalent (plan Z2.7b.1, condition 9):
+    empty, every service none, or the opposite of the packaged one, with every planned type
+    full."""
+    value = data(platform)
+    source = value["cost"]["sources"][0]
+    option = {
+        **dict.fromkeys(("id", "target", "component", "milestone", "note")),
+        "value": "none",
+        "differences": [],
+        "sources": [source],
+    }
+    full = {**option, "id": "other", "target": "Other", "value": "full"}
+    types = {"vpc": "network"} | {s: "postgres" for s in AWS_SERVICES if "postgres" in s}
+    chosen = {s: {**full, "component": kind} for s, kind in types.items()}
+    used = {s for e in value["equivalents"].values() for o in e["options"] for s in o["sources"]}
+    value["equivalents"] = {
+        service: {"options": [chosen.get(service, option) if variant == "opposite" else option]}
+        for service in (AWS_SERVICES if variant != "empty" else ())
+    }
+    for unused in used - set(named_sources({k: v for k, v in value.items() if k != "sources"})):
+        del value["sources"][unused]
+    return value
+
+
+@pytest.mark.parametrize("variant", ["empty", "none", "opposite"])
+@pytest.mark.parametrize("case", ["a bucket", "a planned type", "a network", "a field"])
+def test_the_axis_equivalent_does_not_change_the_findings(case: str, variant: str) -> None:
+    """The criterion of Z2.7b.1: validation reads only the axis supported. The whole findings
+    are equal: full opens no planned type, and none closes no bucket."""
+    text = edit(("storageGb: 20", "storageGb: 15"), text=DATA_TEXT)
+    if case != "a field":
+        eu = (('cloud: "aws"', 'cloud: "scaleway"'), ('"eu-west-1"', '"fr-par"'))
+        text = edit(*eu, text=TEXT if case == "a network" else DATA_TEXT)
+        head, item, rest = text.partition('    - type: "postgres"\n')
+        postgres, bucket_item, bucket = rest.partition('    - type: "bucket"\n')
+        text = head + (bucket_item + bucket if case == "a bucket" else item + postgres)
+    expected = {"a bucket": [], "a field": [CATALOG_VALUE]}.get(case, [CATALOG_TYPE])
+    changed = MappingProxyType({p: catalog(_equivalents(p, variant)) for p in catalogs()})
+    found = _rule(text)
+    assert [finding.code for finding in found] == expected
+    assert _rule(text, changed) == found
+
+
+# Who reads the axis equivalent in src/infra (plan Z2.7b.1, condition 10): the model and the
+# check of the file. A new reader joins this list on purpose; no rule of validation may.
+EQUIVALENT_READERS = {
+    "domain/catalog/models.py": {"Catalog"},
+    "domain/spec/platform.py": {"_equivalent_problems"},
+}
+
+
+def _names_equivalents(node: ast.AST) -> bool:
+    named = (getattr(node, key, None) for key in ("attr", "id", "arg", "value"))
+    return "equivalents" in [name for name in named if isinstance(name, str)]
+
+
+def test_only_the_check_of_the_file_reads_the_axis_equivalent() -> None:
+    root = Path(inspect.getfile(infra)).parent
+    readers: dict[str, set[str]] = {}
+    for path in root.rglob("*.py"):
+        for top in ast.parse(path.read_text(encoding="utf-8")).body:
+            if any(_names_equivalents(node) for node in ast.walk(top)):
+                name = getattr(top, "name", "module level")
+                readers.setdefault(path.relative_to(root).as_posix(), set()).add(name)
+    assert readers == EQUIVALENT_READERS
 
 
 def test_the_order_of_the_file_does_not_change_the_findings() -> None:
