@@ -56,7 +56,7 @@ sources:
     ref: "scaleway/docs-content@11781ff3f1df:pages/cockpit/concepts.mdx"
     read: 2026-12-22
   scw-s3-notifications:
-    title: "Scaleway Object Storage, supported S3 API requests: GetBucketNotification and PutBucketNotification are in development"
+    title: "Scaleway Object Storage, supported S3 API requests: GetBucketNotification and PutBucketNotification are in development; none with Replication in its name"
     ref: "scaleway/docs-content@11781ff3f1df:pages/object-storage/api-clients/s3-api-support.mdx"
     read: 2026-12-22
   scw-sse-kms:
@@ -191,6 +191,70 @@ sources:
     title: "Amazon VPC Flow Logs: information about the IP traffic of network interfaces"
     ref: "https://docs.aws.amazon.com/vpc/latest/userguide/flow-logs.html"
     read: 2026-12-22
+  scw-sse-one:
+    title: "Scaleway Object Storage, SSE-ONE: enabled and disabled for a bucket; objects uploaded before it is enabled remain unencrypted"
+    ref: "scaleway/docs-content@11781ff3f1df:pages/object-storage/data-protection/sse-one.mdx"
+    read: 2026-12-22
+  scw-storage-classes:
+    title: "Scaleway Object Storage, storage classes: Standard Multi-AZ in 3 Availability Zones of a region; the availability of classes varies by region"
+    ref: "scaleway/docs-content@11781ff3f1df:pages/object-storage/storage-classes/understanding-storage-classes.mdx"
+    read: 2026-12-22
+  scw-object-lock:
+    title: "Scaleway Object Storage, object lock: retention and legal hold, only with versioning"
+    ref: "scaleway/docs-content@11781ff3f1df:pages/object-storage/data-protection/object-lock.mdx"
+    read: 2026-12-22
+  scw-bucket-private-access:
+    title: "Scaleway VPC, Object Storage private access: enabled on a VPC for chosen Private Networks; a bucket policy recognizes the VPC only"
+    ref: "scaleway/docs-content@11781ff3f1df:pages/vpc/how-to/enable-object-storage-private-access.mdx"
+    read: 2026-12-22
+  aws-s3-encryption:
+    title: "Amazon S3 encryption: every new object is encrypted at rest by default"
+    ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingEncryption.html"
+    read: 2026-12-22
+  aws-s3-durability:
+    title: "Amazon S3 data protection: S3 Standard stores objects across a minimum of three Availability Zones"
+    ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/DataDurability.html"
+    read: 2026-12-22
+  aws-s3-replication:
+    title: "Amazon S3 replication: automatic copies of objects within and across regions"
+    ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication.html"
+    read: 2026-12-22
+  aws-s3-vpc-policy:
+    title: "Amazon S3 bucket policies for VPC endpoints: conditions on a VPC or on one endpoint"
+    ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/example-bucket-policies-vpc-endpoint.html"
+    read: 2026-12-22
+  scw-container-limits:
+    title: "Scaleway Serverless Containers limitations: 6000 mvCPU, 12228 MB, requests up to 60 minutes, linux/amd64 only, no versioning or automatic rollback"
+    ref: "scaleway/docs-content@11781ff3f1df:pages/serverless-containers/concepts/containers-limitations.mdx"
+    read: 2026-12-22
+  scw-container-faq:
+    title: "Scaleway Serverless Containers FAQ: requests over HTTP, HTTP/2, WebSockets or gRPC; no encryption at rest of the filesystem; no Block Storage"
+    ref: "scaleway/docs-content@11781ff3f1df:pages/serverless-containers/faq.mdx"
+    read: 2026-12-22
+  scw-container-network:
+    title: "Scaleway Serverless Containers and Private Networks: one Private Network, a private endpoint, a public endpoint that can be disabled"
+    ref: "scaleway/docs-content@11781ff3f1df:pages/serverless-containers/network-and-security/containers-private-networks.mdx"
+    read: 2026-12-22
+  aws-fargate-tasks:
+    title: "Amazon ECS task definitions for Fargate: X86_64 or ARM64, vCPU and memory of a task up to 32 vCPU and 244 GB"
+    ref: "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/fargate-tasks-services.html"
+    read: 2026-12-22
+  aws-fargate-storage:
+    title: "Amazon ECS, ephemeral storage of Fargate tasks: encrypted on the Linux platform version 1.4.0 or later"
+    ref: "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/fargate-task-storage.html"
+    read: 2026-12-22
+  aws-fargate-network:
+    title: "Amazon ECS, networking of Fargate tasks: subnets and up to 5 security groups"
+    ref: "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/fargate-task-networking.html"
+    read: 2026-12-22
+  aws-ecs-volumes:
+    title: "Amazon ECS data volumes: persistent Amazon EFS volumes on Fargate and Amazon EC2"
+    ref: "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/using_data_volumes.html"
+    read: 2026-12-22
+  aws-ecs-rollback:
+    title: "Amazon ECS deployment circuit breaker: an option to roll a failed deployment back"
+    ref: "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-circuit-breaker.html"
+    read: 2026-12-22
 cost:
   source: "unknown"
   note: "Infracost prices no resource of this platform: the cost is unknown (exit code 3) until the price adapter of Z2.6.1 (ADR-037)."
@@ -278,21 +342,90 @@ differences:
     kind: "boundary"
     scope: "bucket"
     text: "A bucket is always private on every platform: spec.yaml has no field public. On this platform the bucket policy of infra never names the principal * (ADR-029)."
+  bucket-encryption-opt-in:
+    kind: "fact"
+    scope: "bucket"
+    concerns: ["encryption"]
+    text: "According to the documentation, encryption at rest (SSE-ONE) is enabled for a bucket, and objects uploaded before that remain unencrypted; it can be disabled again. Amazon S3 encrypts every new object by default."
+    sources: ["aws-s3-encryption", "scw-sse-one"]
+  bucket-multi-az-by-region:
+    kind: "fact"
+    scope: "bucket"
+    concerns: ["high-availability"]
+    text: "The class Standard Multi-AZ keeps data in three Availability Zones of a region, but the availability of storage classes varies by region. S3 Standard keeps data in at least three Availability Zones."
+    sources: ["aws-s3-durability", "scw-storage-classes"]
   bucket-no-event-notifications:
     kind: "fact"
     scope: "bucket"
+    concerns: []
     text: "Notifications of events in a bucket are not available: the documentation lists GetBucketNotification and PutBucketNotification as in development."
     sources: ["scw-s3-notifications"]
+  bucket-no-replication:
+    kind: "fact"
+    scope: "bucket"
+    concerns: ["backups"]
+    text: "Versioning and object lock are available, but the list of all available S3 requests has none for the replication of a bucket. Amazon S3 can replicate objects to another bucket or region automatically."
+    sources: ["aws-s3-replication", "scw-object-lock", "scw-s3-notifications"]
+  bucket-private-access-by-vpc:
+    kind: "fact"
+    scope: "bucket"
+    concerns: ["private-network"]
+    text: "Chosen Private Networks reach a bucket privately once private access is enabled on their VPC. A bucket policy can limit access to a VPC, not to one Private Network. On Amazon S3 a policy can also name one VPC endpoint."
+    sources: ["aws-s3-vpc-policy", "scw-bucket-private-access"]
   bucket-request-logs-without-identity:
     kind: "fact"
     scope: "bucket"
+    concerns: []
     text: "According to the documentation, Cockpit logs each request to a bucket with the operation, the path (the names of objects), the status and the source address. The documented fields hold no identity and no access key. The logs are kept for 7 days by default, a setting from 1 to 1825 days."
     sources: ["scw-bucket-logs", "scw-log-retention"]
   bucket-tags-map:
     kind: "fact"
     scope: "bucket"
+    concerns: []
     text: "The tags of a bucket are a map of keys to values. The documentation gives no limits of their count, length or characters; Z1.4.8 tests them on the sandbox."
     sources: ["scw-bucket-ops", "tf-scw-bucket"]
+  container-amd64-only:
+    kind: "fact"
+    scope: "ecs"
+    concerns: []
+    text: "The image of a container must be built for linux/amd64. Fargate also runs images for ARM64."
+    sources: ["aws-fargate-tasks", "scw-container-limits"]
+  container-http-only:
+    kind: "fact"
+    scope: "ecs"
+    concerns: []
+    text: "A container must handle requests over HTTP, HTTP/2, WebSockets or gRPC. It is not meant for long tasks in the background, for which the documentation names Serverless Jobs."
+    sources: ["scw-container-faq"]
+  container-no-disk-encryption:
+    kind: "fact"
+    scope: "ecs"
+    concerns: ["encryption"]
+    text: "According to the documentation, the filesystem of a container has no encryption at rest. Fargate encrypts the ephemeral storage of Linux tasks on the platform version 1.4.0 or later, launched since 28 May 2020."
+    sources: ["aws-fargate-storage", "scw-container-faq"]
+  container-no-rollback:
+    kind: "fact"
+    scope: "ecs"
+    concerns: []
+    text: "Versions and automatic rollback are not supported. After a failed deployment the previous container serves requests for up to 24 hours. Amazon ECS has an option that rolls a failed deployment back automatically."
+    sources: ["aws-ecs-rollback", "scw-container-limits"]
+  container-no-security-group:
+    kind: "fact"
+    scope: "ecs"
+    concerns: ["private-network"]
+    text: "A container joins one Private Network, can have a private endpoint and can disable its public one. Security groups are for Instances; other resources have features of their own. A Fargate task can take up to 5 security groups."
+    sources: ["aws-fargate-network", "scw-container-network", "scw-network-acl"]
+  container-size-limit:
+    kind: "fact"
+    scope: "ecs"
+    concerns: ["limits", "size"]
+    text: "A container has at most 6 vCPU and 12,228 MB of memory, and a request lasts at most 60 minutes. A Linux task on Fargate has at most 32 vCPU and 244 GB of memory."
+    sources: ["aws-fargate-tasks", "scw-container-limits"]
+  container-stateless:
+    kind: "fact"
+    scope: "ecs"
+    concerns: []
+    text: "A container has no persistent local storage, and Block Storage cannot be attached to it. Tasks of Amazon ECS can use persistent Amazon EFS volumes."
+    sources: ["aws-ecs-volumes", "scw-container-faq"]
   dedicated-organization:
     kind: "boundary"
     scope: "platform"
@@ -304,16 +437,19 @@ differences:
   network-acl-between-networks:
     kind: "fact"
     scope: "network"
+    concerns: ["private-network"]
     text: "The network ACL of a VPC has stateless rules, none at first, and filters only traffic between Private Networks. Security groups, which filter traffic inside a network and from the internet, are for Instances; other resources have features of their own."
     sources: ["scw-network-acl"]
   network-gateway-zonal:
     kind: "fact"
     scope: "network"
+    concerns: ["high-availability"]
     text: "A Public Gateway belongs to one zone: when that zone fails, the gateway does not serve the resources of the other zones. Gateways from several zones can share a Private Network. AWS also has NAT gateways that expand across zones by themselves."
     sources: ["aws-regional-nat", "scw-gateway-faq"]
   network-no-flow-logs:
     kind: "fact"
     scope: "network"
+    concerns: []
     text: "The documentation does not describe flow logs of a VPC, and the VPC sends metrics to Cockpit, not logs. Amazon VPC has flow logs of the traffic of network interfaces."
     sources: ["aws-flow-logs", "scw-cockpit-products"]
   no-access-for-other-identities:
@@ -327,6 +463,7 @@ differences:
   no-policy-change-alarm:
     kind: "fact"
     scope: "bucket"
+    concerns: []
     text: "infra has no alarm on a change of the bucket policy. Object Storage is not in Audit Trail, so an alert of Audit Trail does not cover the change, and infra has no other alarm for it (ADR-029)."
     sources: ["scw-audit-trail"]
   no-secret-ref:
@@ -340,6 +477,7 @@ differences:
   no-stolen-key-read-detection:
     kind: "fact"
     scope: "bucket"
+    concerns: []
     text: "infra does not detect a read of data with a stolen key. According to the documentation, the request logs, kept for 7 days by default, hold no identity and no access key, so these fields do not link a read to a key, and Object Storage is not in Audit Trail (ADR-029)."
     sources: ["scw-audit-trail", "scw-bucket-logs", "scw-log-retention"]
   object-acl-checked-by-policy:
@@ -349,91 +487,109 @@ differences:
   postgres-aws-extensions:
     kind: "fact"
     scope: "postgres"
+    concerns: ["versions"]
     text: "The list of extensions has none of aws_commons, aws_lambda and aws_s3, which RDS and Aurora have, nor apg_plan_mgmt and aws_ml, which only Aurora has."
     sources: ["aws-aurora-extensions", "aws-rds-extensions", "scw-rdb-extensions"]
   postgres-daily-backups:
     kind: "fact"
     scope: "postgres"
+    concerns: ["backups"]
     text: "Automatic backups run once a day and are kept for 7 days by default; both are settings. The documentation does not describe a restore to any point in time, which RDS and Aurora offer within the retention period."
     sources: ["aws-aurora-restore", "aws-rds-restore", "scw-rdb-backups"]
   postgres-fixed-compute:
     kind: "fact"
     scope: "postgres"
+    concerns: ["size"]
     text: "The node type is changed by hand, with several seconds of unavailability; the documentation does not describe automatic scaling or pausing. Aurora serverless scales by itself and can pause."
     sources: ["aws-aurora-pause", "aws-aurora-serverless", "scw-rdb-nodes"]
   postgres-ha-one-data-centre:
     kind: "fact"
     scope: "postgres"
+    concerns: ["high-availability"]
     text: "Both nodes of a high-availability cluster are in the same data centre, in separate racks. RDS Multi-AZ keeps the standby in a different Availability Zone, and Aurora keeps copies of the data across three."
     sources: ["aws-aurora-storage", "aws-rds-standby", "scw-rdb-faq"]
   postgres-migration:
     kind: "fact"
     scope: "postgres"
+    concerns: []
     text: "Data comes in with a dump and restore, with downtime, or with logical replication into PostgreSQL 16 or higher. The replication reaches the source database through a public interface, even when the target has a private endpoint."
     sources: ["scw-rdb-migration", "scw-rdb-replication"]
   postgres-no-private-filter:
     kind: "fact"
     scope: "postgres"
+    concerns: ["private-network"]
     text: "Access to a database on a Private Network cannot be limited by address. The list of allowed IPs applies only to the public endpoint, and by default it allows any address."
     sources: ["scw-rdb-concepts", "scw-rdb-faq"]
   postgres-platform-key:
     kind: "fact"
     scope: "postgres"
+    concerns: ["encryption"]
     text: "Encryption at rest is an option of an instance: it is activated for the instance, also after its creation, and cannot be disabled afterwards. Scaleway manages the key; the documentation does not describe the use of your own key. Encryption of logical backups is not available."
     sources: ["scw-rdb-concepts"]
   postgres-storage-limit:
     kind: "fact"
     scope: "postgres"
+    concerns: ["limits"]
     text: "A volume grows to at most 15 TB and cannot be made smaller. RDS for PostgreSQL has up to 64 TiB with most instance classes, and an Aurora cluster up to 256 TiB by engine version."
     sources: ["aws-aurora-limits", "aws-rds-storage", "scw-rdb-volumes"]
   postgres-versions:
     kind: "fact"
     scope: "postgres"
+    concerns: ["versions"]
     text: "The documentation describes the updates of PostgreSQL 16 and 17 and gives no full list of the versions on offer. RDS and Aurora also list extensions for PostgreSQL 14, 15 and 18."
     sources: ["aws-aurora-extensions", "aws-rds-extensions", "scw-rdb-versions"]
   public-access-by-policy:
     kind: "fact"
     scope: "bucket"
+    concerns: []
     text: "The platform has no API to block public access: the bucket stays private by a bucket policy without the principal *, which a person applies from the package (ADR-029)."
     sources: ["scw-s3-api"]
   serverless-sql-backups:
     kind: "fact"
     scope: "aurora-postgresql-serverless-v2"
+    concerns: ["backups"]
     text: "A backup runs automatically once a day and is kept for 7 days. The documentation does not describe a longer retention or a restore to any point in time, which Aurora offers within its retention period."
     sources: ["aws-aurora-restore", "scw-sql-backups"]
   serverless-sql-extensions:
     kind: "fact"
     scope: "aurora-postgresql-serverless-v2"
+    concerns: ["versions"]
     text: "The list of extensions has none of apg_plan_mgmt, aws_commons, aws_lambda, aws_ml, aws_s3, dblink and postgres_fdw, which Aurora has. The extension pg_cron needs a minimum of 1 vCPU."
     sources: ["aws-aurora-extensions", "scw-sql-extensions"]
   serverless-sql-idle:
     kind: "fact"
     scope: "aurora-postgresql-serverless-v2"
+    concerns: ["size"]
     text: "A database without a query for 5 minutes becomes idle, and queries that wake it up may take a few seconds longer; a minimum of 1 vCPU avoids it. Aurora serverless pauses only with a minimum of 0 ACUs."
     sources: ["aws-aurora-pause", "scw-sql-faq", "scw-sql-overview"]
   serverless-sql-migration:
     kind: "fact"
     scope: "aurora-postgresql-serverless-v2"
+    concerns: []
     text: "Data comes in with pg_dump and pg_restore, which the documentation finds best below about 100 GB. Subscriptions cannot be created, so logical replication cannot bring the data in."
     sources: ["scw-sql-differences", "scw-sql-import"]
   serverless-sql-one-region:
     kind: "fact"
     scope: "aurora-postgresql-serverless-v2"
+    concerns: []
     text: "The list of regions in the SDK of the platform holds only fr-par (Paris) for Serverless SQL Databases."
     sources: ["scw-sql-regions"]
   serverless-sql-public-access:
     kind: "fact"
     scope: "aurora-postgresql-serverless-v2"
+    concerns: ["private-network"]
     text: "Access can be limited by address with a condition of an IAM policy, and the condition supports only public IP addresses."
     sources: ["scw-sql-ip"]
   serverless-sql-scaling:
     kind: "fact"
     scope: "aurora-postgresql-serverless-v2"
+    concerns: ["limits", "size"]
     text: "Compute scales by itself from 0 to 15 vCPU with 4 GB of memory each, at most once a minute, with up to 1 TB of data and 1,000 connections. Aurora serverless scales up to 384 ACUs of about 2 GiB each, by engine version."
     sources: ["aws-aurora-serverless", "scw-sql-overview"]
   serverless-sql-session-features:
     kind: "fact"
     scope: "aurora-postgresql-serverless-v2"
+    concerns: []
     text: "Temporary tables, subscriptions and PREPARE TRANSACTION are not supported. LISTEN and NOTIFY, advisory locks and SET outside a transaction work without a guarantee, since connections are pooled."
     sources: ["scw-sql-differences"]
   totp-only:
@@ -443,8 +599,8 @@ differences:
 # What the platform offers in the place of an AWS service (plan Z2.7b.1, D1-D7; docs/catalog.md,
 # "Equivalents"), read by no rule of validation. The options stand in the order of their fit;
 # the value follows from the differences. An option with a component names every difference of
-# that scope, except postgres-fixed-compute where the AWS service has a fixed class too. A
-# service without an entry (ecs) is not assessed yet.
+# that scope, except postgres-fixed-compute where the AWS service has a fixed class too. The
+# state of a parameter says what the platform can give, not what infra sets (plan Z2.7b.1b).
 equivalents:
   s3:
     options:
@@ -453,9 +609,15 @@ equivalents:
         value: "partial"
         component: "bucket"
         milestone: "MD.3"
-        differences: ["bucket-always-private", "bucket-no-event-notifications", "bucket-request-logs-without-identity", "bucket-tags-map", "no-access-for-other-identities", "no-policy-change-alarm", "no-sse-kms", "no-stolen-key-read-detection", "object-acl-checked-by-policy", "public-access-by-policy"]
+        differences: ["bucket-always-private", "bucket-encryption-opt-in", "bucket-multi-az-by-region", "bucket-no-event-notifications", "bucket-no-replication", "bucket-private-access-by-vpc", "bucket-request-logs-without-identity", "bucket-tags-map", "no-access-for-other-identities", "no-policy-change-alarm", "no-sse-kms", "no-stolen-key-read-detection", "object-acl-checked-by-policy", "public-access-by-policy"]
         sources: ["scw-s3-api", "scw-sse-kms"]
         note: "The platform also has SSE-KMS with a key of Key Manager; a bucket of infra uses SSE-ONE (no-sse-kms)."
+        parameters:
+          high-availability: {state: "differs", sources: [], reason: null}
+          backups: {state: "differs", sources: [], reason: null}
+          encryption: {state: "differs", sources: [], reason: null}
+          private-network: {state: "differs", sources: [], reason: null}
+          limits: {state: "not-assessed", sources: [], reason: "The size of an object, the number of buckets and the rate of requests are not compared."}
   rds-postgresql:
     options:
       - id: "managed-postgres"
@@ -466,6 +628,14 @@ equivalents:
         differences: ["postgres-aws-extensions", "postgres-daily-backups", "postgres-ha-one-data-centre", "postgres-migration", "postgres-no-private-filter", "postgres-platform-key", "postgres-storage-limit", "postgres-versions"]
         sources: ["scw-rdb-faq"]
         note: null
+        parameters:
+          size: {state: "not-assessed", sources: [], reason: "The classes of instances of the two platforms, with their vCPU and memory, are not compared."}
+          high-availability: {state: "differs", sources: [], reason: null}
+          backups: {state: "differs", sources: [], reason: null}
+          encryption: {state: "differs", sources: [], reason: null}
+          private-network: {state: "differs", sources: [], reason: null}
+          versions: {state: "differs", sources: [], reason: null}
+          limits: {state: "differs", sources: [], reason: null}
   aurora-postgresql:
     options:
       - id: "managed-postgres"
@@ -476,6 +646,14 @@ equivalents:
         differences: ["postgres-aws-extensions", "postgres-daily-backups", "postgres-ha-one-data-centre", "postgres-migration", "postgres-no-private-filter", "postgres-platform-key", "postgres-storage-limit", "postgres-versions"]
         sources: ["scw-rdb-faq"]
         note: null
+        parameters:
+          size: {state: "not-assessed", sources: [], reason: "The classes of instances of the two platforms, with their vCPU and memory, are not compared."}
+          high-availability: {state: "differs", sources: [], reason: null}
+          backups: {state: "differs", sources: [], reason: null}
+          encryption: {state: "differs", sources: [], reason: null}
+          private-network: {state: "differs", sources: [], reason: null}
+          versions: {state: "differs", sources: [], reason: null}
+          limits: {state: "differs", sources: [], reason: null}
   aurora-postgresql-serverless-v2:
     options:
       - id: "managed-postgres"
@@ -486,6 +664,14 @@ equivalents:
         differences: ["postgres-aws-extensions", "postgres-daily-backups", "postgres-fixed-compute", "postgres-ha-one-data-centre", "postgres-migration", "postgres-no-private-filter", "postgres-platform-key", "postgres-storage-limit", "postgres-versions"]
         sources: ["scw-rdb-faq"]
         note: null
+        parameters:
+          size: {state: "differs", sources: [], reason: null}
+          high-availability: {state: "differs", sources: [], reason: null}
+          backups: {state: "differs", sources: [], reason: null}
+          encryption: {state: "differs", sources: [], reason: null}
+          private-network: {state: "differs", sources: [], reason: null}
+          versions: {state: "differs", sources: [], reason: null}
+          limits: {state: "differs", sources: [], reason: null}
       - id: "serverless-sql"
         target: "Serverless SQL Database"
         value: "partial"
@@ -494,6 +680,14 @@ equivalents:
         differences: ["serverless-sql-backups", "serverless-sql-extensions", "serverless-sql-idle", "serverless-sql-migration", "serverless-sql-one-region", "serverless-sql-public-access", "serverless-sql-scaling", "serverless-sql-session-features"]
         sources: ["scw-sql-overview"]
         note: null
+        parameters:
+          size: {state: "differs", sources: [], reason: null}
+          high-availability: {state: "not-assessed", sources: [], reason: "The documentation describes high availability in general and names no zones."}
+          backups: {state: "differs", sources: [], reason: null}
+          encryption: {state: "not-assessed", sources: [], reason: "The documentation describes the encryption of connections and says nothing of encryption at rest."}
+          private-network: {state: "differs", sources: [], reason: null}
+          versions: {state: "differs", sources: [], reason: null}
+          limits: {state: "differs", sources: [], reason: null}
   vpc:
     options:
       - id: "vpc"
@@ -504,3 +698,23 @@ equivalents:
         differences: ["network-acl-between-networks", "network-gateway-zonal", "network-no-flow-logs"]
         sources: ["scw-gateway-faq"]
         note: null
+        parameters:
+          high-availability: {state: "differs", sources: [], reason: null}
+          private-network: {state: "differs", sources: [], reason: null}
+          limits: {state: "not-assessed", sources: [], reason: "The numbers of networks, routes and rules of a network ACL are not compared."}
+  ecs:
+    options:
+      - id: "serverless-containers"
+        target: "Serverless Containers"
+        value: "partial"
+        component: null
+        milestone: "M5.9"
+        differences: ["container-amd64-only", "container-http-only", "container-no-disk-encryption", "container-no-rollback", "container-no-security-group", "container-size-limit", "container-stateless"]
+        sources: ["scw-container-faq"]
+        note: null
+        parameters:
+          size: {state: "differs", sources: [], reason: null}
+          high-availability: {state: "not-assessed", sources: [], reason: "The documentation does not say in how many zones the instances of a container run."}
+          encryption: {state: "absent", sources: [], reason: null}
+          private-network: {state: "differs", sources: [], reason: null}
+          limits: {state: "differs", sources: [], reason: null}

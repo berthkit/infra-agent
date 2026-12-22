@@ -41,6 +41,10 @@ platform offers in its place, as one or more options in the order of their fit. 
 an option follows from its differences and never from what infra deploys: ``full`` names no
 fact, ``partial`` at least one, and ``none`` means no managed service of this kind.
 Validation does not read the section.
+
+From Z2.7b.1b each option gives the state of every parameter that applies to its service
+(``SERVICE_PARAMETERS``), and each ``fact`` the parameters it ``concerns``. So ``full`` rests
+on a proof for each parameter, not on a lack of differences.
 """
 
 import datetime as dt
@@ -494,11 +498,20 @@ DIFFERENCE_PLATFORM = "platform"
 Scope = Annotated[str, Field(pattern=r"^[a-z][a-z0-9-]{0,39}$")]
 
 
+# What a service of AWS is compared by (plan Z2.7b.1b, docs/catalog.md): a closed list.
+Parameter = Literal[
+    "size", "high-availability", "backups", "encryption", "private-network", "versions", "limits"
+]
+PARAMETERS: tuple[Parameter, ...] = get_args(Parameter)
+
+
 class DifferenceFact(_CatalogModel):
-    """A fact of the platform, with public sources (invariant 4)."""
+    """A fact of the platform, with public sources (invariant 4) and the parameters it
+    ``concerns``, or an explicit ``[]``."""
 
     kind: Literal["fact"]
     scope: Scope
+    concerns: Annotated[tuple[Parameter, ...], Strict(False), AfterValidator(_sorted_unique)]
     text: Note
     sources: SourceIds
 
@@ -527,6 +540,18 @@ AwsService = Literal[
     "ecs",
 ]
 AWS_SERVICES: tuple[AwsService, ...] = get_args(AwsService)
+_ALL = frozenset(PARAMETERS)
+# The parameters that apply to each service; docs/catalog.md gives the reason for the others.
+SERVICE_PARAMETERS: Mapping[AwsService, frozenset[Parameter]] = MappingProxyType(
+    {
+        "s3": _ALL - {"size", "versions"},
+        "rds-postgresql": _ALL,
+        "aurora-postgresql": _ALL,
+        "aurora-postgresql-serverless-v2": _ALL,
+        "vpc": frozenset({"high-availability", "limits", "private-network"}),
+        "ecs": _ALL - {"backups", "versions"},
+    }
+)
 OptionId = Annotated[str, Field(pattern=SOURCE_ID_PATTERN)]
 # Narrower than Note: a name of a product, which other formats show later.
 Target = Annotated[str, Field(pattern=r"^[A-Za-z0-9 ,.()/+-]{1,80}$")]
@@ -536,9 +561,30 @@ OptionNote = Annotated[
 ]
 
 
+class ParameterState(_CatalogModel):
+    """Whether the platform can give what a parameter means on AWS, not what infra sets.
+    ``same`` rests on sources of its own; ``differs`` and ``absent`` on the facts that concern
+    the parameter; ``not-assessed`` says why, since a page that is silent proves nothing."""
+
+    state: Literal["same", "differs", "absent", "not-assessed"]
+    sources: Annotated[tuple[SourceId, ...], Strict(False), AfterValidator(_distinct)]
+    reason: OptionNote | None
+
+    @model_validator(mode="after")
+    def _proof(self) -> Self:
+        if (self.state == "same") != bool(self.sources):
+            msg = "same needs sources and any other state takes none"
+            raise ValueError(msg)
+        if (self.state == "not-assessed") != (self.reason is not None):
+            msg = "not-assessed needs a reason and any other state takes null"
+            raise ValueError(msg)
+        return self
+
+
 class EquivalentOption(_CatalogModel):
     """One service of the platform in the place of an AWS service. ``component`` is the type
-    of spec.yaml that deploys it and ``milestone`` the version it comes with, or ``null``."""
+    of spec.yaml that deploys it and ``milestone`` the version it comes with, or ``null``.
+    ``parameters`` is ``null`` only for the value ``none``."""
 
     id: OptionId | None
     target: Target | None
@@ -548,15 +594,20 @@ class EquivalentOption(_CatalogModel):
     differences: Annotated[tuple[DifferenceId, ...], Strict(False), AfterValidator(_sorted_unique)]
     sources: SourceIds
     note: OptionNote | None
+    parameters: Annotated[Mapping[Parameter, ParameterState], AfterValidator(_frozen)] | None
 
     @model_validator(mode="after")
     def _none_names_nothing(self) -> Self:
         if self.value == "none":
-            if (self.id, self.target, self.component, self.milestone) != (None,) * 4:
-                msg = "the value none takes null as id, target, component and milestone"
+            named = (self.id, self.target, self.component, self.milestone, self.parameters)
+            if named != (None,) * 5:
+                msg = "the value none takes null as id, target, component, milestone, parameters"
                 raise ValueError(msg)
         elif self.id is None or self.target is None:
             msg = "an option other than none needs an id and a target"
+            raise ValueError(msg)
+        elif self.parameters is None:
+            msg = "an option other than none needs parameters"
             raise ValueError(msg)
         return self
 
@@ -573,7 +624,39 @@ class Equivalent(_CatalogModel):
             raise ValueError(msg)
         _distinct(tuple(option.id for option in self.options))
         _distinct(tuple(option.target for option in self.options))
+        full = [option.value == "full" for option in self.options]
+        if full != sorted(full, reverse=True):
+            msg = "an option full must stand before the others"
+            raise ValueError(msg)
         return self
+
+
+def _parameters_problem(
+    service: AwsService,
+    option: EquivalentOption,
+    facts: list[DifferenceFact],
+    everywhere: list[DifferenceFact],
+) -> str | None:
+    """Plan Z2.7b.1b: every parameter of the service has a state, and the state follows from
+    the facts of the option and of the platform that concern it."""
+    if option.parameters is None:
+        return None
+    expected = SERVICE_PARAMETERS[service]
+    if set(option.parameters) != expected:
+        return f"parameters must be exactly {', '.join(sorted(expected))}"
+    concerned = {parameter for fact in facts for parameter in fact.concerns}
+    if not concerned <= expected:
+        return "a fact concerns a parameter the service does not have"
+    concerned.update(parameter for fact in everywhere for parameter in fact.concerns)
+    for parameter, entry in option.parameters.items():
+        if (entry.state in ("differs", "absent")) != (parameter in concerned):
+            return (
+                f"{parameter}: differs and absent need a fact that concerns the parameter, and "
+                "the other states take none"
+            )
+    if option.value == "full" and any(e.state != "same" for e in option.parameters.values()):
+        return "full needs the state same of every parameter"
+    return None
 
 
 class Catalog(_CatalogModel):
@@ -604,7 +687,7 @@ class Catalog(_CatalogModel):
 
     def used_sources(self) -> Iterator[str]:
         """Every source an assessment, the cost, the regions, a list of types, the rules
-        of names or of tags, a difference of the kind fact, or an option name."""
+        of names or of tags, a difference of the kind fact, an option or a state name."""
         yield from self.cost.sources
         yield from self.regions.sources
         for difference in self.differences.values():
@@ -613,6 +696,8 @@ class Catalog(_CatalogModel):
         for equivalent in self.equivalents.values():
             for option in equivalent.options:
                 yield from option.sources
+                for state in (option.parameters or {}).values():
+                    yield from state.sources
         if self.naming is not None:
             yield from self.naming.used_sources()
         if self.tags is not None:
@@ -674,19 +759,31 @@ class Catalog(_CatalogModel):
     @model_validator(mode="after")
     def _values_follow_the_differences(self) -> Self:
         """Plan Z2.7b.1, D4: one rule for every value. A boundary of infra belongs to the axis
-        supported, so it lowers no value."""
+        supported, so it lowers no value. A fact of the platform holds for every option."""
+        everywhere = [
+            fact
+            for fact in self.differences.values()
+            if isinstance(fact, DifferenceFact) and fact.scope == DIFFERENCE_PLATFORM
+        ]
         for service, equivalent in self.equivalents.items():
             for option in equivalent.options:
                 where = f"{service} {option.id}"
                 if not set(option.differences) <= set(self.differences):
                     msg = f"{where}: every difference must be in differences"
                     raise ValueError(msg)
-                facts = any(self.differences[key].kind == "fact" for key in option.differences)
+                named = [self.differences[key] for key in option.differences]
+                facts = [fact for fact in named if isinstance(fact, DifferenceFact)]
                 if option.value == "partial" and not facts:
                     msg = f"{where}: partial needs a difference of the kind fact"
                     raise ValueError(msg)
-                if option.value == "full" and (facts or self._has_unsupported(option.component)):
+                if option.value == "full" and (
+                    facts or everywhere or self._has_unsupported(option.component)
+                ):
                     msg = f"{where}: full takes no fact and no unsupported field"
+                    raise ValueError(msg)
+                problem = _parameters_problem(service, option, facts, everywhere)
+                if problem is not None:
+                    msg = f"{where}: {problem}"
                     raise ValueError(msg)
         return self
 
@@ -709,7 +806,9 @@ __all__ = [
     "DIFFERENCE_PLATFORM",
     "MAJOR_PATTERN",
     "NAME_KINDS",
+    "PARAMETERS",
     "PLATFORMS",
+    "SERVICE_PARAMETERS",
     "AllowedTypes",
     "AwsService",
     "BucketNamespace",
@@ -736,6 +835,8 @@ __all__ = [
     "NameScope",
     "Naming",
     "NodeClass",
+    "Parameter",
+    "ParameterState",
     "PlannedSupport",
     "Platform",
     "RegionList",

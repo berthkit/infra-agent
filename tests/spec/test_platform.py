@@ -18,7 +18,14 @@ import pytest
 import infra
 from catalog.catalog_data import catalog, data, postgres_fields
 from infra.domain import human_file
-from infra.domain.catalog.models import AWS_SERVICES, Catalogs, FieldVersions, ModuleSupport
+from infra.domain.catalog.models import (
+    AWS_SERVICES,
+    SERVICE_PARAMETERS,
+    AwsService,
+    Catalogs,
+    FieldVersions,
+    ModuleSupport,
+)
 from infra.domain.results import Failed, Finding
 from infra.domain.spec import check as check_module
 from infra.domain.spec import environment as environment_module
@@ -461,14 +468,19 @@ def _equivalents(platform: str, variant: str) -> Any:
     value = data(platform)
     source = value["cost"]["sources"][0]
     option = {
-        **dict.fromkeys(("id", "target", "component", "milestone", "note")),
+        **dict.fromkeys(("id", "target", "component", "milestone", "note", "parameters")),
         "value": "none",
         "differences": [],
         "sources": [source],
     }
     full = {**option, "id": "other", "target": "Other", "value": "full"}
-    types = {"vpc": "network"} | {s: "postgres" for s in AWS_SERVICES if "postgres" in s}
-    chosen = {s: {**full, "component": kind} for s, kind in types.items()}
+    types: dict[AwsService, str] = {s: "postgres" for s in AWS_SERVICES if "postgres" in s}
+    types["vpc"] = "network"
+    same = {"state": "same", "sources": [source], "reason": None}
+    chosen = {
+        s: {**full, "component": kind, "parameters": dict.fromkeys(SERVICE_PARAMETERS[s], same)}
+        for s, kind in types.items()
+    }
     used = {s for e in value["equivalents"].values() for o in e["options"] for s in o["sources"]}
     value["equivalents"] = {
         service: {"options": [chosen.get(service, option) if variant == "opposite" else option]}
@@ -501,14 +513,16 @@ def test_the_axis_equivalent_does_not_change_the_findings(case: str, variant: st
 # Who reads the axis equivalent in src/infra (plan Z2.7b.1, condition 10): the model and the
 # check of the file. A new reader joins this list on purpose; no rule of validation may.
 EQUIVALENT_READERS = {
-    "domain/catalog/models.py": {"Catalog"},
+    "domain/catalog/models.py": {"Catalog", "DifferenceFact", "_parameters_problem"},
     "domain/spec/platform.py": {"_equivalent_problems"},
 }
 
 
 def _names_equivalents(node: ast.AST) -> bool:
+    if isinstance(node, ast.ImportFrom) and node.module == "infra.domain.catalog.models":
+        return "ParameterState" in [alias.name for alias in node.names]
     named = (getattr(node, key, None) for key in ("attr", "id", "arg", "value"))
-    return "equivalents" in [name for name in named if isinstance(name, str)]
+    return bool({"equivalents", "concerns"} & {name for name in named if isinstance(name, str)})
 
 
 def test_only_the_check_of_the_file_reads_the_axis_equivalent() -> None:
