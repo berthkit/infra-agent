@@ -6,9 +6,9 @@ Reads the result of every job ci-ok needs and fails unless each one succeeded:
 - changes must also report its outputs lock and platform as true or false, and both as
   true outside pull requests: an unclear value would let lockgen skip its work (plan
   Z1.1.11, P4);
-- test is one matrix, macOS on arm64 among its cells, so it passes only when every cell
-  passed. No job may be skipped, macOS included (plan Z1.5.0, D1). A job that got no
-  runner ends cancelled or abandoned, and that fails too: run it again (D7).
+- test is one matrix, so it passes only when every cell passed. No job may be skipped
+  (plan Z1.5.0, D1). A job that got no runner ends cancelled or abandoned, and that fails
+  too: run it again (D7). macOS is not here: it runs in macos-weekly.yml (ADR-025).
 
 Everything else, including an unknown job, result or input, fails. Standard library
 only: it runs on the runner's system python3 (3.12).

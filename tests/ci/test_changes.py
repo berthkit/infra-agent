@@ -127,6 +127,7 @@ def test_the_rendered_bytes_are_a_platform_change(path: str) -> None:
         "src/infra/domain/spec.py",
         "tests/ci/test_ci_ok.py",
         ".github/workflows/weekly.yml",
+        ".github/workflows/macos-weekly.yml",
         "docker/check-interrupt.sh",
     ],
 )
