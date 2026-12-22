@@ -9,6 +9,7 @@ import hashlib
 import json
 import re
 from collections.abc import Sequence
+from importlib import resources
 from pathlib import Path
 from typing import Any
 
@@ -30,7 +31,6 @@ from infra.adapters.tools.runner import ToolRun
 from infra.domain.render import ModulePackage
 from infra.domain.render.stack import MODULE_TAG
 
-ROOT = Path(__file__).resolve().parents[3]
 TAG = "aws/s3-bucket/v0.1.0"
 COMMIT = "875304b166e8e44c74d2e0f42b3e803a362c7dbe"
 DIGEST = "sha256:" + "ab" * 32
@@ -97,12 +97,14 @@ def no_setup(_work: Path) -> Any:
     raise AssertionError("the generator must not prepare gh or the network")
 
 
-def test_check_of_the_lock_of_this_repository_needs_no_network(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+def test_check_of_the_shipped_lock_needs_no_network(
+    repo: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     # The shipped lock is the generator's own bytes; while it is empty, nothing is queried.
-    monkeypatch.chdir(ROOT)
-    if parse_modules_lock((ROOT / modules.LOCK).read_bytes()):
+    # Read from the installed package: the image's test stage has no src/.
+    shipped = resources.files("infra").joinpath(modules_lock.LOCK_FILE).read_bytes()
+    repo.write_bytes(shipped)
+    if parse_modules_lock(shipped):
         pytest.skip("the lock has entries: lockgen checks them in CI")
     assert main(["--check"], setup=no_setup) == 0
     assert capsys.readouterr().out == "identical\n"

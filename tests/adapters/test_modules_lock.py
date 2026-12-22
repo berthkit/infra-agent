@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+import infra
 from infra.adapters import modules_lock
 from infra.adapters.modules_lock import (
     LOCK_FILE,
@@ -19,7 +20,7 @@ from infra.adapters.modules_lock import (
 )
 from infra.domain.render import ModulePackage
 
-SRC = Path(__file__).resolve().parents[2] / "src"
+SRC = Path(infra.__file__).resolve().parent  # also where the package is installed (image)
 TAG = "aws/s3-bucket/v0.1.0"
 COMMIT = "1f" * 20
 DIGEST = "sha256:" + "ab" * 32
@@ -115,7 +116,7 @@ def test_bytes_that_are_no_utf8_are_an_error() -> None:
 
 def test_the_reader_takes_the_file_of_the_package() -> None:
     # Whatever the file holds, it is the file of the package and it parses (condition 3).
-    packaged = (SRC / "infra" / LOCK_FILE).read_bytes()
+    packaged = (SRC / LOCK_FILE).read_bytes()
     assert load_modules_lock() == parse_modules_lock(packaged)
     assert all(package.repository == REPOSITORY for package in load_modules_lock().values())
     assert load_modules_lock() is load_modules_lock()
@@ -138,6 +139,6 @@ def test_nothing_points_the_reader_at_another_file() -> None:
         for path in SRC.rglob("*.py")
         if any(f"{q}modules.lock" in path.read_text(encoding="utf-8") for q in "\"'")
     )
-    assert named == ["infra/adapters/modules_lock.py"]
-    source = (SRC / "infra" / "adapters" / "modules_lock.py").read_text(encoding="utf-8")
+    assert named == ["adapters/modules_lock.py"]
+    source = (SRC / "adapters" / "modules_lock.py").read_text(encoding="utf-8")
     assert "environ" not in source and "getenv" not in source
