@@ -2,6 +2,7 @@
 
 weekly.yml runs what ci.yml leaves out of a pull request with the same steps (plan
 Z1.1.15, P1, P3): since plan Z1.5.0 its test-weekly is the whole matrix of test.
+macos-weekly.yml is the job test on macOS, weekly and by hand, outside ci-ok (ADR-025).
 """
 
 import ast
@@ -19,6 +20,7 @@ from uv_pins import _combinations, _resolve, current_texts, uv_problems
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github" / "workflows" / "ci.yml"
 WEEKLY = ROOT / ".github" / "workflows" / "weekly.yml"
+MACOS = ROOT / ".github" / "workflows" / "macos-weekly.yml"
 SCRIPT = ROOT / ".github" / "scripts" / "ci_ok.py"
 WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
 SCRIPTS = sorted((ROOT / ".github" / "scripts").glob("*.py"))
@@ -94,23 +96,37 @@ def _expected_jobs() -> object:
 
 
 def test_only_the_gate_is_conditional() -> None:
-    # Plan Z1.5.0, WI-1: test, macOS among its cells, runs in every pull request.
+    # Plan Z1.5.0, WI-1: test runs whole in every pull request.
     jobs = _jobs()
     assert {name for name, job in jobs.items() if "if" in job} == {GATE}
     assert not {"if", "needs", "continue-on-error"} & set(jobs["test"])
     assert tuple(sorted(jobs[GATE]["needs"])) == _expected_jobs()
 
 
-def test_macos_runs_on_arm64_only() -> None:
-    # Decision 2026-12-16: the Intel job was most of the cost of a run. Every cell counts.
-    for jobs, test in ((_jobs(), "test"), (_weekly_jobs(), "test-weekly")):
-        runners = {
-            name: {str(_resolve(job["runs-on"], combo)) for combo in _combinations(job)}
-            for name, job in jobs.items()
-        }
-        assert {name for name, found in runners.items() if "macos" in str(found)} == {test}
-        assert {runner for runner in runners[test] if "macos" in runner} == {"macos-26"}
+def _macos_runners(jobs: dict[str, dict[str, Any]]) -> dict[str, set[str]]:
+    """The macOS runners of every job that has one, over all its cells."""
+    runners = {
+        name: {str(_resolve(job["runs-on"], combo)) for combo in _combinations(job)}
+        for name, job in jobs.items()
+    }
+    found = {name: {r for r in names if "macos" in r.lower()} for name, names in runners.items()}
+    return {name: names for name, names in found.items() if names}
+
+
+def test_macos_runs_on_arm64_only_and_never_in_ci() -> None:
+    # ADR-025: a missing macOS runner must not block a merge, so ci.yml has no macOS at all.
+    # Decision 2026-12-16: no Intel, it was most of the cost of a run. Every cell counts.
+    assert _macos_runners(_jobs()) == {}
+    assert "macos" not in str(_jobs()).lower()
+    assert _macos_runners(_weekly_jobs()) == {"test-weekly": {"macos-26"}}
+    assert _macos_runners(_macos_jobs()) == {"test-macos": {"macos-26"}}
     assert _workflow()["on"]["workflow_dispatch"] is None  # no input can skip it
+
+
+def test_macos_back_in_ci_is_found() -> None:
+    jobs = copy.deepcopy(_jobs())
+    jobs["test"]["strategy"]["matrix"]["os"].append("macos-26")
+    assert _macos_runners(jobs) == {"test": {"macos-26"}}
 
 
 def test_the_gate_has_no_token_of_its_own() -> None:
@@ -339,13 +355,24 @@ def _cells(job: dict[str, Any]) -> list[tuple[str, str]]:
     return sorted((combo["os"], combo["python"]) for combo in combos)
 
 
+def _macos_workflow() -> dict[str, Any]:
+    data = YAML(typ="safe").load(MACOS.read_text(encoding="utf-8"))
+    assert isinstance(data, dict)
+    return data
+
+
+def _macos_jobs() -> dict[str, dict[str, Any]]:
+    jobs = _macos_workflow()["jobs"]
+    assert isinstance(jobs, dict)
+    return jobs
+
+
 STATIONS = ("macos-26", "ubuntu-24.04", "ubuntu-24.04-arm", "windows-2025")  # ADR-025
 
 
-def test_a_pull_request_tests_windows_and_macos_only_with_3_14() -> None:
-    # Plan Z1.5.0, D2 and W2: macOS arm64 runs in every pull request.
+def test_a_pull_request_tests_linux_and_windows_only_with_3_14() -> None:
+    # Plan Z1.5.0, D2; macOS runs in macos-weekly.yml and weekly.yml (ADR-025).
     assert _cells(_jobs()["test"]) == [
-        ("macos-26", "3.14"),
         ("ubuntu-24.04", "3.14"),
         ("ubuntu-24.04", "3.15"),
         ("windows-2025", "3.14"),
@@ -358,6 +385,20 @@ def test_weekly_tests_every_station_with_every_python() -> None:
     assert _cells(weekly) == [(o, p) for o in STATIONS for p in ("3.14", "3.15")]
     assert all(combo in _combinations(weekly) for combo in _combinations(_jobs()["test"]))
     assert "exclude" not in weekly["strategy"]["matrix"]
+
+
+def test_macos_runs_weekly_and_by_hand_with_the_settings_of_ci() -> None:
+    # The steps are compared in test_weekly_runs_its_ci_twin_unchanged.
+    macos, ci = _macos_workflow(), _workflow()
+    assert macos["on"] == {"schedule": [{"cron": "43 5 * * 1"}], "workflow_dispatch": None}
+    assert set(macos) == set(ci)
+    for key in ("permissions", "env", "defaults"):
+        assert macos[key] == ci[key], key
+    assert set(macos["jobs"]) == {"test-macos"}
+    job = macos["jobs"]["test-macos"]
+    assert _cells(job) == [("macos-26", "3.14")]
+    # The same archive and sum of uv as the macOS cell of weekly.yml.
+    assert _combinations(job)[0] in _combinations(_weekly_jobs()["test-weekly"])
 
 
 def test_a_cell_without_python_is_found() -> None:
@@ -374,10 +415,10 @@ def test_a_pull_request_builds_only_the_amd64_image() -> None:
 
 @pytest.mark.parametrize(
     ("ci_job", "weekly_job"),
-    [("test", "test-weekly"), ("image", "image-arm64")],
+    [("test", "test-weekly"), ("test", "test-macos"), ("image", "image-arm64")],
 )
 def test_weekly_runs_its_ci_twin_unchanged(ci_job: str, weekly_job: str) -> None:
-    ci, weekly = _jobs()[ci_job], _weekly_jobs()[weekly_job]
+    ci, weekly = _jobs()[ci_job], {**_weekly_jobs(), **_macos_jobs()}[weekly_job]
     for key in ("name", "runs-on", "timeout-minutes", "env", "steps"):
         assert weekly.get(key) == ci.get(key), key
     assert set(weekly) <= set(ci) - {"needs", "if"}
