@@ -20,7 +20,8 @@ ACCEPTED: dict[str, list[object]] = {
 }
 # A text with a control, invisible or direction character, too long, or with too many marks.
 TEXTS = ["", " \u00a0", "a\nb", "a\tb", "a\u202eb", "a\u2028b", "a\u200bb", "a\U000e0001b", 1]
-TEXTS += [" ", "a\u00a0b", "a\u2003b", "\u3164", "\u2800", "a\ue000", "a\uffff"]
+TEXTS += [" ", "a\u00a0b", "a\u2003b", "a\ue000", "a\uffff"]
+TEXTS += ["\u3164", "\u2800", "\u115f", "\u1160", "\uffa0", "\U0001d159"]
 AMOUNTS = "NaN Infinity -5 +5 1e999999 1_000 .5 1. 1.12345 1234567890123 \u0661\u0662 \uff11"
 REFUSED: dict[str, list[object]] = {
     "Text": [*TEXTS, "a" * 1001, "e" + "\u0301" * 5, "e" + "\u20dd" * 5],

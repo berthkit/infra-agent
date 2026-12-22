@@ -82,7 +82,8 @@ def test_every_rule_is_on_both_pages() -> None:
     assert {row[0].strip("`") for row in rows("Rules between the sections")} == known
     index = (PAGE.parents[1] / "codes.md").read_text(encoding="utf-8")
     listed = set(re.findall(r"^\| `(READINESS-[^`]+)` \|", index, flags=re.M))
-    assert listed == known | {"READINESS-SECRET-001", "READINESS-SECRET-002"}
+    others = {"READINESS-SECRET-001", "READINESS-SECRET-002", "READINESS-WRITE-001"}
+    assert listed == known | others
 
 
 def test_the_repositories_are_those_of_the_code() -> None:

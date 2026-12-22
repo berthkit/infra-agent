@@ -383,6 +383,7 @@ def test_redaction_reads_values_keys_and_comments() -> None:
     cases = [  # (text, its replacement, the field)
         ('"Made-up page"', '"12345678\\\n      9012"', "sources.<key>.title"),
         ('"Made-up page"', '"\\u0031\\u003234\\x35678-9012"', "sources.<key>.title"),
+        ('"Made-up page"', '"x@123456789012:y"', "sources.<key>.title"),
         ('"customer:made-up-export"', '"customer:1234-5678-9012"', "sources.<key>.ref"),
         ('"https://example.com/made-up"', '"https://example.com/10.0.0.5"', "sources.<key>.ref"),
         ("callList: null", 'callList: "x.ec2.amazonaws.com"', "scope.callList"),
