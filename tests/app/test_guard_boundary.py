@@ -538,13 +538,17 @@ def banned_tls(tree: ast.AST) -> set[str]:
     return found
 
 
+# The guard's client and the one of the public price list (plan Z2.6.1, S4).
+CLIENTS = frozenset({"ScwHttpApi", "ScwPublicApi"})
+
+
 def client_seams(tree: ast.AST) -> set[str]:
-    """``ScwHttpApi(...)`` with any argument, and every use of ``certifi.where``."""
+    """A client of Scaleway with any argument, and every use of ``certifi.where``."""
     found: set[str] = set()
     for node in ast.walk(tree):
-        if isinstance(node, ast.Call) and _tail(node.func) == "ScwHttpApi":
+        if isinstance(node, ast.Call) and _tail(node.func) in CLIENTS:
             if node.args or node.keywords:
-                found.add("ScwHttpApi(...)")
+                found.add(f"{_tail(node.func)}(...)")
         elif isinstance(node, ast.ImportFrom) and (node.module or "").startswith("certifi"):
             found |= {f"certifi.{a.name}" for a in node.names if a.name in ("where", "contents")}
         elif (
@@ -595,13 +599,15 @@ def test_the_tls_scans_hit_and_miss() -> None:
         "ScwHttpApi('h')": {"ScwHttpApi(...)"},
         "http.ScwHttpApi(cafile='x')": {"ScwHttpApi(...)"},
         "ScwHttpApi(*a)": {"ScwHttpApi(...)"},
+        "ScwPublicApi('h')": {"ScwPublicApi(...)"},
+        "http.ScwPublicApi(connect=x)": {"ScwPublicApi(...)"},
         "certifi.where()": {"certifi.where"},
         "from certifi import where": {"certifi.where"},
         "from certifi.core import contents": {"certifi.contents"},
     }
     for source, expected in seams.items():
         assert client_seams(ast.parse(source)) == expected, source
-    for source in ["ScwHttpApi()", "x.where()", "certifi.__version__"]:
+    for source in ["ScwHttpApi()", "ScwPublicApi()", "x.where()", "certifi.__version__"]:
         assert client_seams(ast.parse(source)) == set(), source
 
 
