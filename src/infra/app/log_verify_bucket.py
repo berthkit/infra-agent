@@ -47,6 +47,7 @@ _NO_STAGE: Final = (
     "infra log verify-bucket checks the decision log of one stage, and this directory has no"
     " stage: change to the directory of the stage (or of the project's bootstrap)."
 )
+_PARTITION: Final = "the region of the backend in project.yaml must be in the stage's partition"
 _NO_OBJECT: Final = "the listed entry has no object"  # as app/decision_log.py (A13)
 _ANCHOR_UNREAD: Final = "the entry at the anchor's position has no contents to compare"
 _UNCHECKED: Final = "The expected mode and period were not checked: project.yaml declares none yet."
@@ -89,18 +90,11 @@ class BucketVerifyResult:
         name = chain.stage if chain.environment is None else f"{chain.environment}/{chain.stage}"
         noun = "entry" if self.entries == 1 else "entries"
         runs = "run" if self.runs == 1 else "runs"
-        days = self._days()
-        if not self.lock.enabled:
-            rule = "not enabled"
-        elif self.lock.mode is None or days is None:
-            rule = "no default retention"
-        else:
-            rule = f"{self.lock.mode}, {days} day{'' if days == 1 else 's'}"
-        hold = ", an event hold on new objects" if self.lock.event_hold else ""
+        days = self._days()  # only at exit code 0: a mode and a period, no event hold
         lines = [
             f"log bucket {self.bucket}\n",
             f"chain {name}: {self.entries} {noun}, {self.runs} {runs} of the subprocess\n",
-            f"Object Lock: {rule}{hold}\n",
+            f"Object Lock: {self.lock.mode}, {days} day{'' if days == 1 else 's'}\n",
             f"{_UNCHECKED}\n",
         ]
         if not self.anchor:
@@ -135,7 +129,13 @@ def verify_log_bucket(
         raise Failed(Finding(source=SOURCE, severity="error", code=LOG_VERIFY, message=_NO_STAGE))
     chain = ChainRef(context.client, context.project, context.environment, context.stage)
     bucket = log_bucket(tenancy, locks, catalog)
-    target = log_target(tenancy, access, bucket, new_op_id())
+    try:
+        target = log_target(tenancy, access, bucket, new_op_id())
+    except ValueError as error:  # project.yaml passes, the stage's partition does not
+        message = f"{error}; {_PARTITION}"
+        raise Failed(
+            Finding(source=SOURCE, severity="error", code=LOG_VERIFY, message=message)
+        ) from None
     log = open_log_for_verify(access, target, chain, backend, queue)
     facts = backend.bucket_lock(access, target)
     judged = judge_bucket_lock(facts, None)
@@ -162,11 +162,14 @@ def verify_log_bucket(
     ):
         checked, misplaced = None, [guard_at(chain, anchor.seq, _ANCHOR_UNREAD)]
     in_listing = check_listing(chain, listing)
+    gone = {object_key(chain, i.seq) for i in listed if i.deleted}  # never cut, as `unread`
+    marked = [f for f in in_listing if f.location and f.location.address in gone]
     # verify_chain starts with the findings of check_listing; only the rest is new.
     links = verify_chain(chain, listing, contents, checked)[len(in_listing) :]
     findings = [
         *judged.findings,
-        *_capped(in_listing, "findings of the chain's listing"),
+        *_capped([f for f in in_listing if f not in marked], "findings of the chain's listing"),
+        *marked,
         *(unread[seq] for seq in sorted(unread)),
         *links,
         *misplaced,

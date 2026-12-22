@@ -2,6 +2,7 @@
 Z1.11.7i, D4, D5, D7, D8; conditions A13, A17, S5-S7, S10), on a stand-in of the port
 ``AwsLogBackend`` that is also the log it opens, with the fake of the log as the bucket."""
 
+from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path, PurePosixPath
 
@@ -120,9 +121,9 @@ class Locks:
         return self.data
 
 
-def session(chain: ChainRef = BOOT, stage: str | None = None) -> GuardedSession:
-    found = context(environment=chain.environment, stage=stage or chain.stage)
-    return GuardedSession(found, valid_tenancy(), GuardData(), TOOL_ENV, WORKER, None)
+def session(chain: ChainRef = BOOT, worker: WorkerAccess = WORKER) -> GuardedSession:
+    found = context(environment=chain.environment, stage=chain.stage)
+    return GuardedSession(found, valid_tenancy(), GuardData(), TOOL_ENV, worker, None)
 
 
 def verify(
@@ -251,6 +252,28 @@ def test_a_listed_entry_without_an_object_blocks(tmp_path: Path) -> None:
     backend.gone.add(2)
     error = blocked(backend, tmp_path)
     assert ("GUARD-LOG-001", object_key(BOOT, 2), "the listed entry has no object") in found(error)
+    assert error.data is not None and error.data["entries"] == 3  # the listing, not the reads
+    error = blocked(backend, tmp_path, anchor=Anchor(2, "d" * 64))  # S7: never ValueError
+    assert [a for _, a, m in found(error) if "anchor" in m] == [object_key(BOOT, 2)]
+
+
+def test_a_rule_in_years_is_counted_in_days(tmp_path: Path) -> None:
+    backend = Backend(1)
+    backend.lock = LockResult(enabled=True, mode="GOVERNANCE", years=1)
+    assert "GOVERNANCE, 365 days" in verify(backend, tmp_path).text()
+
+
+def test_a_delete_marker_is_never_cut(tmp_path: Path) -> None:
+    # Ten foreign names and ten second versions come before it; the cut leaves it out.
+    backend = Backend(12)
+    for seq in range(1, 11):
+        backend.memory.put(BOOT, seq, backend.memory.objects[object_key(BOOT, seq)][-1])
+        backend.memory.put_raw(f"{object_key(BOOT, seq)}.x", b"")
+    backend.memory.put(BOOT, 12, None)
+    error = blocked(backend, tmp_path)
+    assert ("GUARD-LOG-001", object_key(BOOT, 12), "the entry's key has a delete marker") in found(
+        error
+    )
 
 
 def test_a_failure_of_the_third_read_or_of_the_lock_is_an_error(tmp_path: Path) -> None:
@@ -301,3 +324,13 @@ def test_a_directory_of_an_environment_without_a_stage_is_an_error(tmp_path: Pat
         True,
     )
     assert (backend.calls, locks.asked) == ([], [])
+
+
+def test_a_backend_outside_the_partition_of_the_stage_is_an_error(tmp_path: Path) -> None:
+    # Review r1 of the code, Security 2: Failed with advice, not ValueError; nothing runs.
+    request = WORKER.request.model_copy(update={"stage_partition": "aws-us-gov"})
+    other = session(worker=replace(WORKER, request=request))
+    backend = Backend(1)
+    with pytest.raises(Failed, match="the region of the backend in project") as raised:
+        verify_log_bucket(other, Locks(), Queue(tmp_path), backend, AWS, None)
+    assert ([f.code for f in raised.value.findings], backend.calls) == (["LOG-VERIFY-001"], [])

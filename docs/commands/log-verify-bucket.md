@@ -9,8 +9,8 @@ infra log verify-bucket [--anchor SEQ:HASH] [--repo PATH] [--client ID] [--proje
 | Exit code | Meaning |
 | --- | --- |
 | 0 | the chain and the protection have no finding, also a chain with 0 entries without `--anchor` |
-| 1 | error: no stage (`GUARD-CONTEXT-001`, `LOG-VERIFY-001`), `--anchor` in a wrong form (`CLI-USAGE-001`, before the guard), a failed run of the log's subprocess (`LOG-*`), a file of the repository (`INPUT-*`) |
-| 2 | blocked: the account guard (`GUARD-*`), `GUARD-LOG-001` (the chain), `GUARD-LOG-002` (the protection), no name of the log bucket (`NAMES-LOCK-00x`), a queue of the `bootstrap` stage not sent yet (`LOG-QUEUE-001`) |
+| 1 | error: an error of the account guard (`GUARD-*` of severity `error` in [codes.md](../codes.md#guard-codes)), no stage (`GUARD-CONTEXT-001`, `LOG-VERIFY-001`), a backend region outside the stage's partition (`LOG-VERIFY-001`), `--anchor` in a wrong form (`CLI-USAGE-001`, before the guard), a failed run of the log's subprocess (`LOG-*`), a file of the repository (`INPUT-*`) |
+| 2 | blocked: a block of the account guard (`GUARD-*` of severity `blocked`), `GUARD-LOG-001` (the chain), `GUARD-LOG-002` (the protection), no name of the log bucket (`NAMES-LOCK-00x`), a queue of the `bootstrap` stage not sent yet (`LOG-QUEUE-001`) |
 
 The `--json` data ([README.md](README.md#--json)):
 

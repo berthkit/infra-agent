@@ -117,6 +117,12 @@ class Ports:
         return code, envelope
 
 
+def hidden(ports: Ports) -> list[str]:
+    """S10: the role's id and ARNs, the log's role, op_id, the session name, the anchor."""
+    op_id = ports.runner.requests[0].target.op_id
+    return [ROLE_ID, "arn:", "infra-log-writer", op_id, f"infra-{op_id}", HASH]
+
+
 @pytest.fixture
 def stage(repo: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """The bootstrap of the project, with the lock of its log bucket, as the directory."""
@@ -168,8 +174,7 @@ def test_a_clean_empty_chain_in_json_and_in_text(
         "expectation": "unchecked",
     }
     assert (ports.runner.ops, ports.built) == (["lock", "list"], ["guards", "backend"])  # A5
-    hidden = [ROLE_ID, "arn:", "infra-log-writer", ports.runner.requests[0].target.op_id]
-    assert [value for value in hidden if value in json.dumps(envelope)] == []  # S10
+    assert [value for value in hidden(ports) if value in json.dumps(envelope)] == []  # S10
     ports.built.clear()
     ports.source.requests.clear()
     text_app = build_app(cloud=CloudPorts(guards=ports.guards, log_backend=ports.backend))
@@ -201,7 +206,7 @@ def test_a_finding_blocks_with_the_whole_data(
     data = envelope["data"]
     assert (data["bucket"], data["anchor"], data["runs"]) == (BUCKET, bool(args), 2)
     assert (data["expectation"], len(data)) == ("unchecked", 9)  # A17: never a part
-    assert HASH not in json.dumps(envelope)  # S10
+    assert [value for value in hidden(ports) if value in json.dumps(envelope)] == []  # S10
 
 
 def remove_lock(stage: Path) -> None:

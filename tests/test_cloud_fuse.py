@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from cloud_fuse import FUSE, WORKER_MODULE, CloudFuseError, expected_refusal
+from cloud_fuse import FUSE, WORKER_MODULE, CloudFuseError, Fuse, expected_refusal
 from infra.adapters.tools import runner
 from infra.domain.results import Blocked, Failed
 from test_network_guard import _guarded_copy
@@ -28,6 +28,22 @@ def test_the_session_has_an_empty_home_without_cloud_variables() -> None:
         if name.upper().startswith(("AWS_", "SCW_")) or name.upper() == "XDG_CONFIG_HOME"
     ]
     assert cleared == []
+
+
+def test_the_fuse_removes_the_cloud_variables_that_are_set(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # F1 where the variables exist: the test above passes also where none are set.
+    names = ("AWS_PROFILE", "scw_secret_key", "XDG_CONFIG_HOME")
+    for name in names:
+        monkeypatch.setenv(name, "x")
+    fuse = Fuse()
+    fuse.install()
+    try:
+        assert [name for name in names if name in os.environ] == []
+    finally:
+        fuse.remove()
+    assert [os.environ.get(name) for name in names] == ["x"] * 3
 
 
 def test_the_fuse_is_on_in_every_test() -> None:
