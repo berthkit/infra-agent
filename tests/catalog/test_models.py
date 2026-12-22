@@ -16,6 +16,8 @@ from pydantic import ValidationError
 from catalog.catalog_data import catalog, data, postgres_fields, text
 from infra.domain.catalog.models import (
     DIFFERENCE_PLATFORM,
+    SERVICE_PARAMETERS,
+    AwsService,
     Catalog,
     FieldRange,
     FieldSizes,
@@ -432,7 +434,13 @@ def test_the_eu_provider_with_only_planned_types() -> None:
 # --- differences of the platform (plan Z1.3.4b, D4; review r1, condition 8) ---------------
 
 DIFFS = ("differences",)
-FACT = {"kind": "fact", "scope": "bucket", "text": "A fact.", "sources": ["vpc-cidr"]}
+FACT = {
+    "kind": "fact",
+    "scope": "bucket",
+    "concerns": [],
+    "text": "A fact.",
+    "sources": ["vpc-cidr"],
+}
 BOUNDARY = {"kind": "boundary", "scope": "platform", "text": "A boundary (ADR-029)."}
 
 
@@ -446,6 +454,10 @@ DIFFERENCE_REJECTED: dict[str, Edit] = {
     "a fact without sources": _with("x-fact", {k: v for k, v in FACT.items() if k != "sources"}),
     "a fact with empty sources": _with("x-fact", {**FACT, "sources": []}),
     "a fact with a source that does not exist": _with("x-fact", {**FACT, "sources": ["ghost"]}),
+    "a fact without concerns": _with("x-fact", {k: v for k, v in FACT.items() if k != "concerns"}),
+    "a fact of an unknown parameter": _with("x-fact", {**FACT, "concerns": ["price"]}),
+    "a fact with unsorted concerns": _with("x-fact", {**FACT, "concerns": ["limits", "backups"]}),
+    "a boundary with concerns": _with("x-boundary", {**BOUNDARY, "concerns": []}),
     "a boundary with sources": _with("x-boundary", {**BOUNDARY, "sources": ["vpc-cidr"]}),
     "an unknown kind": _with("x-other", {**BOUNDARY, "kind": "gap"}),
     "an identifier with a capital": _with("X-boundary", BOUNDARY),
@@ -522,6 +534,17 @@ def test_platform_is_not_a_type_of_component() -> None:
 
 # --- equivalents of AWS services (plan Z2.7b.1, "Reguły modelu"; conditions 6, 7, 11, 12) ---
 
+SAME = {"state": "same", "sources": ["vpc-cidr"], "reason": None}
+DIFFERS: dict[str, Any] = {"state": "differs", "sources": [], "reason": None}
+ABSENT = {**DIFFERS, "state": "absent"}
+UNKNOWN = {"state": "not-assessed", "sources": [], "reason": "Not compared."}
+
+
+def _states(service: AwsService = "s3", **changes: dict[str, Any]) -> dict[str, Any]:
+    """The state of every parameter of ``service``: same, but for ``changes``."""
+    return {parameter: SAME for parameter in SERVICE_PARAMETERS[service]} | changes
+
+
 OPTION: dict[str, Any] = {
     "id": "trial-store",
     "target": "Trial Store (S3), v2.0",
@@ -531,23 +554,28 @@ OPTION: dict[str, Any] = {
     "differences": ["x-boundary", "x-fact"],
     "sources": ["vpc-cidr"],
     "note": None,
+    "parameters": _states(),
 }
 SECOND = {**OPTION, "id": "second-store", "target": "Second Store"}
 FULL = {**OPTION, "value": "full", "differences": ["x-boundary"]}
-NONE = {**OPTION, **dict.fromkeys(("id", "target", "component", "milestone")), "value": "none"}
-NONE["differences"] = []
+NONE = {**OPTION, **dict.fromkeys(("id", "target", "component", "milestone", "parameters"))}
+NONE |= {"value": "none", "differences": []}
 
 
-def _options(*options: dict[str, Any], service: str = "s3") -> Any:
+def _options(*options: dict[str, Any], service: AwsService = "s3") -> Any:
     """The data of aws with trial differences and ``options`` for ``service``."""
     value = data()
     value["differences"] = {
         "x-boundary": {**BOUNDARY, "scope": "bucket"},
         "x-fact": FACT,
         "x-ecs": {**FACT, "scope": "ecs"},
+        "x-keys": {**FACT, "concerns": ["encryption"]},
         "x-network": {**FACT, "scope": "network"},
+        "x-size": {**FACT, "concerns": ["size"]},
     }
     value["equivalents"] = {service: {"options": list(options)}}
+    if service != "s3":
+        value["equivalents"][service]["options"][0]["parameters"] = _states(service)
     if service != "ecs":
         del value["differences"]["x-ecs"]
     return value
@@ -568,7 +596,7 @@ OPTIONS_REJECTED: dict[str, tuple[dict[str, Any], ...]] = {
     "an option without a target": ({**OPTION, "target": None},),
     **{
         f"none with a value of {key}": ({**NONE, key: OPTION[key]},)
-        for key in ("id", "target", "component", "milestone")
+        for key in ("id", "target", "component", "milestone", "parameters")
     },
     "none next to another option": (OPTION, NONE),
     "a repeated id": (OPTION, {**SECOND, "id": OPTION["id"]}),
@@ -592,6 +620,57 @@ OPTION_RULES = {
     "partial without a fact": "partial needs a difference",
     "full with a fact": "full takes no fact",
 }
+KEYS = {**OPTION, "differences": ["x-keys"]}  # an option with a fact about encryption
+WITHOUT_BACKUPS = {k: v for k, v in _states().items() if k != "backups"}
+FACT_RULE = "differs and absent need a fact that concerns the parameter"
+SOURCE_RULE = "same needs sources and any other state takes none"
+REASON_RULE = "not-assessed needs a reason and any other state takes null"
+# Plan Z2.7b.1b, "Kształt i reguły": each rule of the parameters with its message.
+PARAMETERS_REJECTED: dict[str, tuple[Any, str]] = {
+    "null": (None, "an option other than none needs parameters"),
+    "a parameter left out": (WITHOUT_BACKUPS, "parameters must be exactly"),
+    "a parameter of another service": (_states(size=SAME), "parameters must be exactly"),
+    "an unknown parameter": (_states(price=SAME), "Input should be 'size'"),
+    "an unknown state": (_states(limits={**SAME, "state": "better"}), "Input should be 'same'"),
+    "a state without a key": (_states(limits={"state": "same", "sources": []}), "Field required"),
+    "a state without sources": (
+        _states(limits={"state": "not-assessed", "reason": "Why."}),
+        "Field required",
+    ),
+    "same with a repeated source": (
+        _states(limits={**SAME, "sources": ["vpc-cidr", "vpc-cidr"]}),
+        "must not repeat an item",
+    ),
+    "same without a source": (_states(limits={**SAME, "sources": []}), SOURCE_RULE),
+    "same with a reason": (_states(limits={**SAME, "reason": "Why."}), REASON_RULE),
+    "same with a ghost": (_states(limits={**SAME, "sources": ["ghost"]}), "must be in sources"),
+    "not-assessed without a reason": (_states(limits={**UNKNOWN, "reason": None}), REASON_RULE),
+    "a reason with a tag": (_states(limits={**UNKNOWN, "reason": "<b>"}), "match pattern"),
+    "not-assessed with a source": (
+        _states(limits={**UNKNOWN, "sources": ["vpc-cidr"]}),
+        SOURCE_RULE,
+    ),
+    "differs with a source": (_states(limits={**DIFFERS, "sources": ["vpc-cidr"]}), SOURCE_RULE),
+    "differs with a reason": (_states(limits={**DIFFERS, "reason": "Why."}), REASON_RULE),
+    "differs without a fact": (_states(limits=DIFFERS), FACT_RULE),
+    "absent without a fact": (_states(limits=ABSENT), FACT_RULE),
+}
+OPTIONS_REJECTED |= {
+    "none without the key parameters": ({k: v for k, v in NONE.items() if k != "parameters"},),
+    "same despite a fact": (KEYS,),
+    "not-assessed despite a fact": ({**KEYS, "parameters": _states(encryption=UNKNOWN)},),
+    "a fact about a parameter of another service": ({**OPTION, "differences": ["x-size"]},),
+    "full with a parameter not-assessed": ({**FULL, "parameters": _states(limits=UNKNOWN)},),
+    "full after partial": (OPTION, {**FULL, "id": "x-full", "target": "X"}),
+}
+OPTION_RULES |= {
+    "none without the key parameters": "Field required",
+    "same despite a fact": FACT_RULE,
+    "not-assessed despite a fact": FACT_RULE,
+    "a fact about a parameter of another service": "a fact concerns a parameter the service does",
+    "full with a parameter not-assessed": "full needs the state same of every parameter",
+    "full after partial": "an option full must stand before the others",
+}
 
 
 @pytest.mark.parametrize("name", sorted(OPTIONS_REJECTED))
@@ -600,11 +679,43 @@ def test_the_model_rejects_an_option(name: str) -> None:
         catalog(_options(*OPTIONS_REJECTED[name]))
 
 
-@pytest.mark.parametrize("options", [(OPTION,), (OPTION, SECOND), (FULL,), (NONE,)])
+@pytest.mark.parametrize("name", sorted(PARAMETERS_REJECTED))
+def test_the_model_rejects_the_parameters(name: str) -> None:
+    parameters, rule = PARAMETERS_REJECTED[name]
+    with pytest.raises(ValidationError, match=rule):
+        catalog(_options({**OPTION, "parameters": parameters}))
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        (OPTION,),
+        (OPTION, SECOND),
+        (FULL,),
+        (NONE,),
+        (FULL, SECOND),
+        ({**OPTION, "parameters": _states(limits=UNKNOWN)},),
+        ({**KEYS, "parameters": _states(encryption=DIFFERS)},),
+        ({**KEYS, "parameters": _states(encryption=ABSENT)},),
+    ],
+)
 def test_the_model_accepts_options(options: tuple[dict[str, Any], ...]) -> None:
     equivalents = catalog(_options(*options)).equivalents
     assert isinstance(equivalents, MappingProxyType)
     assert [option.id for option in equivalents["s3"].options] == [o["id"] for o in options]
+
+
+def test_a_fact_of_the_platform_holds_for_every_option() -> None:
+    """Condition S33 and R2-6: it takes full away, and same of the parameter it concerns."""
+    fact = {**FACT, "scope": "platform", "concerns": ["encryption"]}
+    for option, rule in ((FULL, "full takes no fact"), (OPTION, FACT_RULE)):
+        value = _options(option)
+        value["differences"]["x-platform"] = fact
+        with pytest.raises(ValidationError, match=rule):
+            catalog(value)
+    value = _options({**OPTION, "parameters": _states(encryption=DIFFERS)})
+    value["differences"]["x-platform"] = fact
+    assert isinstance(catalog(value), Catalog)
 
 
 SECTION_REJECTED = {
@@ -647,7 +758,9 @@ def test_full_takes_no_unsupported_field() -> None:
         ("ecs", {}, "differences x-ecs: the scope ecs is neither platform nor a type of"),
     ],
 )
-def test_what_an_option_names(service: str, changes: dict[str, Any], problem: str | None) -> None:
+def test_what_an_option_names(
+    service: AwsService, changes: dict[str, Any], problem: str | None
+) -> None:
     """Condition 11, D5: a component of spec.yaml and differences of its own scope."""
     found = catalog_problems(catalog(_options({**OPTION, **changes}, service=service)))
     if problem is None:
