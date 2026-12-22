@@ -1,0 +1,29 @@
+body {
+  margin: 2rem auto;
+  max-width: 72rem;
+  padding: 0 1rem;
+  background: #ffffff;
+  color: #1a1a1a;
+  font: 1rem/1.5 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+h1, h2, h3 { line-height: 1.25; }
+h2 { margin-top: 3rem; border-bottom: 2px solid #1a1a1a; }
+h3 { margin-top: 2rem; }
+table { width: 100%; margin: 1rem 0; border-collapse: collapse; table-layout: fixed; }
+th, td {
+  padding: 0.4rem 0.6rem;
+  border: 1px solid #b0b0b0;
+  text-align: left;
+  vertical-align: top;
+  overflow: hidden;
+}
+th { background: #eeeeee; }
+td:first-child:nth-last-child(2) { width: 14rem; }
+small { color: #444444; }
+a { color: #1a1a1a; }
+tr { break-inside: avoid; }
+@media print {
+  body { margin: 0; max-width: none; font-size: 0.8rem; }
+  section { break-before: page; }
+}

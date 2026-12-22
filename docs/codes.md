@@ -132,7 +132,7 @@ The choice of a stage in [infra spec show](commands/spec-show.md). Severity `err
 
 ## READINESS codes
 
-The content of a readiness report ([readiness.md](formats/readiness.md)). Severity `error`, exit code 1, `source` `readiness`. A field that does not match the format is `INPUT-SCHEMA-001` with the same source.
+The content of a readiness report ([readiness.md](formats/readiness.md)) and the write of its page ([infra readiness render](commands/readiness-render.md)). Severity `error`, exit code 1, `source` `readiness`. A field that does not match the format is `INPUT-SCHEMA-001` with the same source.
 
 | Code | When | What to do |
 | --- | --- | --- |
@@ -147,6 +147,7 @@ The content of a readiness report ([readiness.md](formats/readiness.md)). Severi
 | `READINESS-COST-001` | a row names both or none of `item` and `awsService`, a service and its resources both have rows, or one side has two currencies | keep one row for each cost and one currency for each side |
 | `READINESS-PLAN-001` | the point of no return stands twice, not at the cutover or differs from `stores`, or a step requires itself or a later one | correct the steps |
 | `READINESS-EVIDENCE-001` | `tested` does not fit the results of `tests` | write `true` only with a test that is `verified` |
+| `READINESS-WRITE-001` | at the name of the report stands something else than a report of `infra` (another file, a link, a directory), or the write failed; what was there is unchanged | move it away or rename the readiness file; for a failed write check the permissions and the free space |
 
 ## BLUEPRINT codes
 
