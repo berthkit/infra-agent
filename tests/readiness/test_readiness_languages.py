@@ -63,8 +63,8 @@ def test_no_english_text_is_left_in_a_polish_report() -> None:
     known = " ".join([str(full().model_dump(mode="json", by_alias=True)), *SAME, *STATEMENTS])
     known += str([*view.FIXED.values(), *view.FIXED_DATA.values()])
     same = {text for key, text in polish.items() if key.endswith(".text") and english[key] == text}
-    words = {word for text in same for word in re.findall(r"[A-Za-z][\w-]+", text)}
-    assert len(words) > 50 and {word for word in words if word not in known} == set()
+    words, allowed = (set(re.findall(r"[A-Za-z][\w-]+", text)) for text in (" ".join(same), known))
+    assert len(words) > 50 and words - allowed == set()
 
 
 def test_the_statements_about_request_logs_in_polish() -> None:
