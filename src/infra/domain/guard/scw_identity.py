@@ -319,7 +319,7 @@ def status_finding(answer: ScwResponse, operation: Operation) -> Finding | None:
     if answer.status == 403 and operation in _ORGANIZATION_DENIED:
         message = (
             f"The Scaleway API refused to {_ORGANIZATION_DENIED[operation]} in the scope of the"
-            " organization, in the second rule of its policy (ADR-029 A2a). Fix the policy with"
+            " organization, in the second rule of its policy. Fix the policy with"
             " the bootstrap."
         )
         return _finding(API_DENIED, message, operation)

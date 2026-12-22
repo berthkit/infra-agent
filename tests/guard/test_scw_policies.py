@@ -48,6 +48,7 @@ from scw_guard_fixtures import (
     project_rule,
     rule,
     scw_tenancy,
+    two_applications,
 )
 
 OTHER_ORGANIZATION = "0a000000-0000-4000-8000-000000000002"
@@ -120,19 +121,6 @@ def places(found: Sequence[Finding]) -> list[tuple[str, str]]:
 
 def codes(found: Sequence[Finding]) -> list[str]:
     return [one.code for one in found]
-
-
-def two_applications() -> Tenancy:
-    """The second operator has a plan application too (model_copy skips the validation)."""
-    tenancy = scw_tenancy()
-    identities = tenancy.project.identities.scaleway
-    assert identities is not None
-    first, second = identities.operators
-    second = second.model_copy(update={"application_id": OTHER_APPLICATION})
-    scaleway = identities.model_copy(update={"operators": (first, second)})
-    changed = tenancy.project.identities.model_copy(update={"scaleway": scaleway})
-    project = tenancy.project.model_copy(update={"identities": changed})
-    return Tenancy(tenancy.client, project, tenancy.project_dir)
 
 
 # --- what passes -------------------------------------------------------------------------------
