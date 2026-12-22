@@ -69,8 +69,8 @@ def _add_version_18_to_every_class(value: Any) -> None:
 REJECTED: dict[str, Edit] = {
     "unknown top-level key": _set(("budget",), 1),
     "unknown key in an assessment": _set((*PG, "storageGb", "step"), 5),
-    # Review r1, condition 15: the axis equivalent comes with Z2.7b.1.
-    "the axis equivalent before Z2.7b.1": _set(
+    # Plan Z2.7b.1, D1: the axis equivalent is a section of its own, never a key here.
+    "the axis equivalent in a component": _set(
         ("components", "bucket", "equivalent"), {"kind": "full"}
     ),
     "a note without a value is not a default": _drop((*PG, "version", "note")),
@@ -468,11 +468,13 @@ def test_the_model_rejects_a_difference(name: str) -> None:
 
 
 def test_a_source_only_a_fact_used_must_go_with_it() -> None:
-    """The sources of a fact count as used: without the facts that name scw-s3-api the
+    """The sources of a fact count as used: without the fact that names scw-s3-api the
     source is unused, and the catalogue does not load."""
     value = data("scaleway")
-    for key in ("public-access-by-policy", "no-stolen-key-read-detection"):
-        del value["differences"][key]
+    del value["differences"]["public-access-by-policy"]
+    option = value["equivalents"]["s3"]["options"][0]
+    option["differences"].remove("public-access-by-policy")
+    option["sources"].remove("scw-s3-api")  # an option names its sources too (Z2.7b.1)
     with pytest.raises(ValidationError, match="every entry of sources must be used"):
         catalog(value)
     del value["sources"]["scw-s3-api"]
@@ -503,7 +505,10 @@ def test_the_scope_of_a_difference(scope: str, problem: bool) -> None:
     value = data()
     value["differences"] = {"x-boundary": {**BOUNDARY, "scope": scope}}
     expected = (
-        ["aws differences x-boundary: the scope public is neither platform nor a type of component"]
+        [
+            "aws differences x-boundary: the scope public is neither platform nor a type of "
+            "component, nor a service whose option without a component names it"
+        ]
         if problem
         else []
     )
@@ -513,6 +518,162 @@ def test_the_scope_of_a_difference(scope: str, problem: bool) -> None:
 def test_platform_is_not_a_type_of_component() -> None:
     """Review r1, condition 8: the reserved word never collides with a type."""
     assert DIFFERENCE_PLATFORM not in COMPONENT_TYPES
+
+
+# --- equivalents of AWS services (plan Z2.7b.1, "Reguły modelu"; conditions 6, 7, 11, 12) ---
+
+OPTION: dict[str, Any] = {
+    "id": "trial-store",
+    "target": "Trial Store (S3), v2.0",
+    "value": "partial",
+    "component": "bucket",
+    "milestone": "MD.3",
+    "differences": ["x-boundary", "x-fact"],
+    "sources": ["vpc-cidr"],
+    "note": None,
+}
+SECOND = {**OPTION, "id": "second-store", "target": "Second Store"}
+FULL = {**OPTION, "value": "full", "differences": ["x-boundary"]}
+NONE = {**OPTION, **dict.fromkeys(("id", "target", "component", "milestone")), "value": "none"}
+NONE["differences"] = []
+
+
+def _options(*options: dict[str, Any], service: str = "s3") -> Any:
+    """The data of aws with trial differences and ``options`` for ``service``."""
+    value = data()
+    value["differences"] = {
+        "x-boundary": {**BOUNDARY, "scope": "bucket"},
+        "x-fact": FACT,
+        "x-ecs": {**FACT, "scope": "ecs"},
+        "x-network": {**FACT, "scope": "network"},
+    }
+    value["equivalents"] = {service: {"options": list(options)}}
+    if service != "ecs":
+        del value["differences"]["x-ecs"]
+    return value
+
+
+OPTIONS_REJECTED: dict[str, tuple[dict[str, Any], ...]] = {
+    "no options": (),
+    "an unknown key": ({**OPTION, "price": 1},),
+    "a value outside the list": ({**OPTION, "value": "most"},),
+    **{f"no key {key}": ({k: v for k, v in OPTION.items() if k != key},) for key in OPTION},
+    "no sources": ({**OPTION, "sources": []},),
+    "a source that does not exist": ({**OPTION, "sources": ["ghost"]},),
+    "a target with a tag": ({**OPTION, "target": "Trial <b>Store</b>"},),
+    "a note with a link": ({**OPTION, "note": "See <a href=x>this</a>."},),
+    "a target of 81 characters": ({**OPTION, "target": "x" * 81},),
+    "a milestone of another form": ({**OPTION, "milestone": "Z1.4"},),
+    "an option without an id": ({**OPTION, "id": None},),
+    "an option without a target": ({**OPTION, "target": None},),
+    **{
+        f"none with a value of {key}": ({**NONE, key: OPTION[key]},)
+        for key in ("id", "target", "component", "milestone")
+    },
+    "none next to another option": (OPTION, NONE),
+    "a repeated id": (OPTION, {**SECOND, "id": OPTION["id"]}),
+    "a repeated target": (OPTION, {**SECOND, "target": OPTION["target"]}),
+    "unsorted differences": ({**OPTION, "differences": ["x-fact", "x-boundary"]},),
+    "a repeated difference": ({**OPTION, "differences": ["x-fact", "x-fact"]},),
+    "a difference that does not exist": ({**OPTION, "differences": ["ghost", "x-fact"]},),
+    "partial without a fact": ({**OPTION, "differences": ["x-boundary"]},),
+    "full with a fact": ({**FULL, "differences": ["x-fact"]},),
+}
+
+
+# The message of each rule of its own, so that a case fails for the reason it names.
+OPTION_RULES = {
+    "an option without an id": "needs an id and a target",
+    "none with a value of milestone": "none takes null as",
+    "none next to another option": "must be the only option",
+    "a repeated id": "must not repeat an item",
+    "a repeated target": "must not repeat an item",
+    "a difference that does not exist": "every difference must be in differences",
+    "partial without a fact": "partial needs a difference",
+    "full with a fact": "full takes no fact",
+}
+
+
+@pytest.mark.parametrize("name", sorted(OPTIONS_REJECTED))
+def test_the_model_rejects_an_option(name: str) -> None:
+    with pytest.raises(ValidationError, match=OPTION_RULES.get(name)):
+        catalog(_options(*OPTIONS_REJECTED[name]))
+
+
+@pytest.mark.parametrize("options", [(OPTION,), (OPTION, SECOND), (FULL,), (NONE,)])
+def test_the_model_accepts_options(options: tuple[dict[str, Any], ...]) -> None:
+    equivalents = catalog(_options(*options)).equivalents
+    assert isinstance(equivalents, MappingProxyType)
+    assert [option.id for option in equivalents["s3"].options] == [o["id"] for o in options]
+
+
+SECTION_REJECTED = {
+    "no section": _drop(("equivalents",)),
+    "a service outside the list": _set(("equivalents", "sqs"), {"options": [NONE]}),
+    "an unknown key of a service": _set(("equivalents", "s3", "default"), "trial-store"),
+}
+
+
+@pytest.mark.parametrize("name", sorted(SECTION_REJECTED))
+def test_the_section_is_required_and_closed(name: str) -> None:
+    value = _options(OPTION)
+    SECTION_REJECTED[name](value)
+    with pytest.raises(ValidationError):
+        catalog(value)
+
+
+def test_full_takes_no_unsupported_field() -> None:
+    """Condition 12: a field the platform does not support in the component of the option."""
+    value = _options(FULL)
+    fields = value["components"]["bucket"]["supported"]["fields"]
+    sources = fields["versioning"]["sources"]
+    fields["versioning"] = {"kind": "unsupported", "reason": "No.", "milestone": None}
+    value["equivalents"]["s3"]["options"][0]["sources"] = ["vpc-cidr", *sources]
+    with pytest.raises(ValidationError, match="full takes no fact and no unsupported field"):
+        catalog(value)
+    value["equivalents"]["s3"]["options"][0].update(value="partial", differences=["x-fact"])
+    assert isinstance(catalog(value), Catalog)
+
+
+@pytest.mark.parametrize(
+    ("service", "changes", "problem"),
+    [
+        ("s3", {}, None),
+        ("ecs", {"component": None, "differences": ["x-ecs"]}, None),
+        ("s3", {"component": "service"}, "s3 trial-store: service is not a type of component"),
+        ("s3", {"differences": ["x-network"]}, "the scope of x-network is not bucket"),
+        ("s3", {"component": None}, "s3 trial-store: the scope of x-fact is not s3"),
+        # The scope of a service stands only when an option without a component names it.
+        ("ecs", {}, "differences x-ecs: the scope ecs is neither platform nor a type of"),
+    ],
+)
+def test_what_an_option_names(service: str, changes: dict[str, Any], problem: str | None) -> None:
+    """Condition 11, D5: a component of spec.yaml and differences of its own scope."""
+    found = catalog_problems(catalog(_options({**OPTION, **changes}, service=service)))
+    if problem is None:
+        assert found == []
+    else:
+        assert any(problem in line for line in found), found
+
+
+def test_the_scope_of_a_service_needs_the_option_to_name_the_difference() -> None:
+    """D5: an option without a component opens the scope only for what it names."""
+    value = _options({**OPTION, "component": None, "differences": ["x-ecs"]}, service="ecs")
+    value["differences"]["x-other"] = {**FACT, "scope": "ecs"}
+    (problem,) = catalog_problems(catalog(value))
+    assert problem.startswith("aws differences x-other: the scope ecs is neither")
+
+
+@pytest.mark.parametrize("milestone", ["MD.3", "M5.9", None])
+def test_the_milestone_of_a_planned_component(milestone: str | None) -> None:
+    value = _options({**OPTION, "milestone": milestone})
+    _planned_bucket(value)
+    found = catalog_problems(catalog(value))
+    assert found == (
+        []
+        if milestone == "M5.9"
+        else ["aws equivalents s3 trial-store: the milestone differs from the one of supported"]
+    )
 
 
 def test_the_lists_are_read_only() -> None:
