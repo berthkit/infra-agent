@@ -60,8 +60,12 @@ WORKER_NAMES = frozenset({identity.MODULE, identity.MODULE + ".__main__"})
 NAMES_THE_PACKAGE = {
     TESTS / "test_botocore_boundary.py": "the import boundary of botocore; starts no process",
 }
-# The cloud fuse names the worker module to refuse it, and only that (plan Z1.11.7i, F2).
-FUSE_NAMES = {TESTS / "cloud_fuse.py": frozenset({"identity.MODULE"})}
+# The cloud fuse names the worker module to refuse it, and only that (plan Z1.11.7i, F2);
+# it and conftest.py install and remove it, real_worker.py lifts it (D9 (3)).
+FUSE_NAMES = {
+    TESTS / "cloud_fuse.py": frozenset({"identity.MODULE", "lifts the cloud fuse"}),
+    TESTS / "conftest.py": frozenset({"lifts the cloud fuse"}),
+}
 # Not collected by pytest (no test_ prefix): the manual probe for the sandbox (U14), which
 # is meant to reach STS on the sandbox account.
 OUTSIDE_PYTEST = TESTS / "sandbox"
@@ -287,6 +291,7 @@ LOG_BACKEND = "aws_log_backend"
 GUARDS = "account_guards"
 CLOUD_PORTS = "real_cloud_ports"  # plan Z1.11.7i, D2, A4
 COMPOSITION = (PORTS, LOG_BACKEND, GUARDS, CLOUD_PORTS)
+LIFTS = "lifts the cloud fuse"  # plan Z1.11.7i, D9 (3)
 
 
 def _is_probe(name: str | None) -> bool:
@@ -316,6 +321,19 @@ def _import_hits(node: ast.Import | ast.ImportFrom) -> set[str]:
     return found
 
 
+def _lifts_the_fuse(node: ast.AST) -> bool:
+    """``lifted``, ``_lifted``, ``FUSE.remove``/``install``, or a replaced ``runner._Tree``."""
+    if isinstance(node, ast.Attribute):
+        owner = node.value.id if isinstance(node.value, ast.Name) else ""
+        owner = node.value.attr if isinstance(node.value, ast.Attribute) else owner
+        return (
+            node.attr in ("lifted", "_lifted")
+            or (node.attr in ("remove", "install") and owner == "FUSE")
+            or (node.attr == "_Tree" and not isinstance(node.ctx, ast.Load))
+        )
+    return isinstance(node, ast.Constant) and str(node.value).endswith(("_lifted", "_Tree"))
+
+
 def starts_the_worker(tree: ast.AST) -> set[str]:
     """What in ``tree`` can start the real subprocess other than through real_worker.py.
 
@@ -325,6 +343,8 @@ def starts_the_worker(tree: ast.AST) -> set[str]:
     """
     found: set[str] = set()
     for node in ast.walk(tree):
+        if _lifts_the_fuse(node):
+            found.add(LIFTS)
         if isinstance(node, ast.ImportFrom | ast.Import):
             found |= _import_hits(node)
         elif isinstance(node, ast.ClassDef) and node.name in RUNNERS:
@@ -398,6 +418,16 @@ def starts_the_worker(tree: ast.AST) -> set[str]:
             {"the worker module's name"},
         ),
         ("runpy.run_module('infra.adapters.aws.worker.__main__')", {"the worker module's name"}),
+        # Plan Z1.11.7i, D9 (3): lifting or replacing the cloud fuse.
+        ("with cloud_fuse.FUSE.lifted():\n    main([])", {LIFTS}),
+        ("FUSE.remove()\nFUSE.install()", {LIFTS}),
+        ("monkeypatch.setattr(FUSE, '_lifted', 1)", {LIFTS}),
+        ("monkeypatch.setattr(runner, '_Tree', runner._Tree.__mro__[1])", {LIFTS}),
+        ("runner._Tree = Tree", {LIFTS}),
+        ("setattr(r, '_Tree', T)", {LIFTS}),
+        ("monkeypatch.setattr('infra.adapters.tools.runner._Tree', T)", {LIFTS}),
+        ("assert runner._Tree.__name__ == '_FusedTree' and FUSE.active", set()),
+        ("items.remove(x)\nplugins.install()\nparametrize('lifted', [lifted])", set()),
         # Miss: the logic in the pytest process (moto, Stubber), patch targets, the runner,
         # stand-in ports and names that only look alike.
         ("from infra.adapters.aws.worker import logic\nlogic.run(request)", set()),
