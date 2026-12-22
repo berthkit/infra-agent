@@ -1,6 +1,6 @@
 """The write of ``generated/`` of a stage, phase by phase (plan Z1.5.9c, D2, T13; conditions
-Security 1, 2, 4-7, W3, W4, W9). Every failure without ``RENDER-WRITE-001`` leaves the tree
-from the directory above the repository as it was."""
+Security 1, 2, 4-7, W3, W4, W9; plan Z1.5.9e, E4-E6, Security 3d, 4, 10). Every failure without
+``RENDER-WRITE-001`` leaves the tree from the directory above the repository as it was."""
 
 import errno
 import os
@@ -18,7 +18,7 @@ from infra.adapters.fs import generated_files, repo_files
 from infra.adapters.fs.discovery import LocalRepoContext
 from infra.adapters.fs.paths import RepoRoot, inside, path_failure
 from infra.domain.render import GENERATED_FILES
-from infra.domain.results import Failed
+from infra.domain.results import Failed, LeftBehind
 
 STAGE = "projects/shop/envs/dev/stages/files"
 DIRECTORY = PurePosixPath(STAGE, "generated")
@@ -264,12 +264,45 @@ def test_a_link_at_a_temporary_name_gets_no_content(
     names = {generated_files.temp_name(LOCK) for _ in range(2)}  # 64 random bits (S4)
     assert len(names) == 2 and all(re.fullmatch(rf"\.{re.escape(LOCK)}{TEMP}", n) for n in names)
     fixed_temps(monkeypatch)
+    before = tree(repo.parent)
     codes = failure(repo)
     # Linux: the exclusive create refuses the link. Windows follows a dangling link, so at
-    # most an empty file appears at its target, and the check of the handle stops the write.
-    assert codes == ([PATH] if WINDOWS else [WRITE])
+    # most an empty file appears at its target, and the check of the handle stops the write,
+    # which may have made that file: RENDER-WRITE-001 too (E6, Security 10).
+    assert codes == ([PATH, WRITE] if WINDOWS else [WRITE])
     assert temp.is_symlink() and temps(repo) == [temp.name]
-    assert (outside.read_bytes() == b"") if WINDOWS else not outside.exists()
+    made = {"victim/x": b""} if WINDOWS else {}
+    assert tree(repo.parent) == before | made
+
+
+def test_a_file_of_another_at_a_temporary_name_is_not_written(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Security 3d: the exclusive create ("xb") on every system.
+    old(repo)
+    temp = generated(repo) / f".{LOCK}.infra-tmp-{FIXED}"
+    temp.write_bytes(b"not infra's\n")
+    fixed_temps(monkeypatch)
+    before = tree(repo.parent)
+    assert failure(repo, FILES, OLD[LOCK]) == [WRITE]
+    assert tree(repo.parent) == before
+
+
+def test_a_link_at_generated_after_its_check_writes_nothing(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # E5, Security 4: the entry of generated is a directory and not a link or a junction, also
+    # when the link comes right after the check of the path.
+    link("junction" if WINDOWS else "symlink", generated(repo), repo.parent / "victim")
+    real, calls = inside, []
+
+    def late(root: RepoRoot, rel: PurePosixPath) -> Path:
+        calls.append(rel)  # the first call checks generated before the link is there
+        return real(root, rel.parent) / rel.name if len(calls) == 1 else real(root, rel)
+
+    monkeypatch.setattr(generated_files, "inside", late)
+    monkeypatch.setattr(generated_files._Write, "prepare", refuse)  # before any entry
+    assert unchanged(repo) == [PATH]
 
 
 @pytest.mark.parametrize("disk", [b"new\n", None], ids=["changed", "removed"])
@@ -355,6 +388,8 @@ def test_generated_swapped_during_the_write_is_never_a_success(
     repo: Path, monkeypatch: pytest.MonkeyPatch, kind: str, at: int
 ) -> None:
     # The last one is seen only by the check after the replacement (condition Security 2).
+    if kind == "junction" and not WINDOWS:  # a skip inside the write would be left behind
+        pytest.skip("junctions exist only on Windows")
     old(repo)
     moved = repo.parent / "victim" / "moved"
 
@@ -404,20 +439,81 @@ def test_a_temporary_file_that_cannot_be_removed_is_reported(
     assert failure(repo, FILES, OLD[LOCK]) == [PATH, *[WRITE] * len(FILES)]
 
 
-@pytest.mark.parametrize("moved", [True, False], ids=["moved", "removed"])
+OUT_OF_SIGHT = [("moved", False), ("removed", False), ("link", False), ("swap_real", False)]
+OUT_OF_SIGHT += [("link", True), ("file", True)]  # also where every entry has one identity
+
+
+@pytest.mark.parametrize(("how", "same"), OUT_OF_SIGHT, ids=[f"{h}-{s}" for h, s in OUT_OF_SIGHT])
 def test_temporary_files_out_of_sight_at_the_clean_up_are_reported(
-    repo: Path, monkeypatch: pytest.MonkeyPatch, moved: bool
+    repo: Path, monkeypatch: pytest.MonkeyPatch, how: str, same: bool
 ) -> None:
-    # impl-rv r1, Security 1: generated/ moved away hides the temporary files of the call.
+    # impl-rv Z1.5.9c r1, Security 1: generated/ moved away hides the temporary files of the
+    # call; E5, Security 4: so does any other entry in its place, a directory too.
     old(repo)
+    if same:  # a file system without stable identities: the kind of the entry still counts
+        monkeypatch.setattr(generated_files, "identity", lambda info: (7, 7))
 
     def lost(*args: Any) -> None:
-        if moved:
+        if how != "removed":
             generated(repo).rename(repo.parent / "victim" / "moved")
-        for name in [] if moved else temps(repo):
+        if how == "link":
+            (repo.parent / "victim" / "empty").mkdir()
+            link(
+                "junction" if WINDOWS else "symlink",
+                generated(repo),
+                repo.parent / "victim" / "empty",
+            )
+        elif how == "swap_real":
+            generated(repo).mkdir()
+        elif how == "file":
+            generated(repo).write_bytes(b"")
+        for name in temps(repo) if how == "removed" else []:
             (generated(repo) / name).unlink()
         raise path_failure("Gone.", None)
 
     monkeypatch.setattr(generated_files, "read_bytes", lost)
-    left = [WRITE] * len(FILES) if moved else []
+    left = [] if how == "removed" else [WRITE] * len(FILES)
     assert failure(repo, FILES, OLD[LOCK]) == [PATH, *left]
+
+
+def interrupted(monkeypatch: pytest.MonkeyPatch, error: BaseException, *, real: bool) -> None:
+    """``os.replace`` raises ``error`` at its first call, after a real replacement or before."""
+    original = os.replace
+
+    def replace(src: Any, dst: Any) -> None:
+        monkeypatch.setattr(os, "replace", original)
+        if real:
+            original(src, dst)
+        raise error
+
+    monkeypatch.setattr(os, "replace", replace)
+
+
+@pytest.mark.parametrize("real", [True, False], ids=["replaced", "not-replaced"])
+def test_an_unexpected_error_after_the_first_attempt_to_replace_is_left_behind(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, real: bool
+) -> None:
+    # E4, Security 1, 9: the attempt counts, not the replacement; no text of the error.
+    old(repo)
+    interrupted(monkeypatch, RuntimeError(str(repo)), real=real)
+    with pytest.raises(LeftBehind) as caught:
+        write(repo, FILES, OLD[LOCK])
+    assert isinstance(caught.value.cause, RuntimeError)
+    assert [f.code for f in caught.value.findings] == [WRITE]
+    assert all(str(repo.parent) not in f.message for f in caught.value.findings)
+    assert temps(repo) == []
+
+
+def test_an_unexpected_error_before_the_first_attempt_passes_unchanged(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    error = RuntimeError("phase 3")
+
+    def fsync(fd: int) -> None:
+        raise error
+
+    monkeypatch.setattr(os, "fsync", fsync)
+    before = tree(repo.parent)
+    with pytest.raises(RuntimeError) as caught:
+        write(repo)
+    assert caught.value is error and tree(repo.parent) == before

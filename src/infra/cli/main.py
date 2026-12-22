@@ -41,6 +41,7 @@ from infra.cli.context_options import (
 from infra.cli.exit_codes import ExitCode, exit_code_for
 from infra.cli.log_verify_bucket import parse_anchor, register_verify_bucket
 from infra.cli.output import CommandResult, Envelope, render_findings, render_json
+from infra.cli.render import register_render
 from infra.cli.terminal import prompting
 from infra.cli.trace import format_trace
 from infra.domain.results import Blocked, Failed, Finding, LeftBehind, sanitize_text
@@ -217,6 +218,8 @@ def build_app(*, cloud: CloudPorts | None = None) -> typer.Typer:
             today=datetime.now(UTC).date(),  # read once, here (plan Z1.3.9, D7)
         )
         return CommandResult(findings=list(result.findings), data=result.data(), text=result.text())
+
+    register_render(app)
 
     blueprint = _new_typer("Blueprints: ready sets of spec.yaml files for new stages (ADR-026).")
     blueprint.callback(invoke_without_command=True)(_require_subcommand)
