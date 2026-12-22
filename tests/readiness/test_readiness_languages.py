@@ -88,6 +88,28 @@ def test_the_statements_about_request_logs_in_polish() -> None:
         assert re.match(r" scaleway/docs-content@\w{12}:\S+ \(odczyt 2026-12-22\)", after)
 
 
+def test_the_words_of_the_verdict_and_of_the_tests() -> None:
+    """Their meaning, not only their language: most of them are not on the golden pages."""
+    verdicts = ("not_assessed", "blocked", "feasible_with_changes", "feasible")
+    polish = ("Nie oceniono wykonalności", "Zablokowane", "Wykonalne ze zmianami", "Wykonalne")
+    english = ("Feasibility was not assessed", "Blocked", "Feasible with changes", "Feasible")
+    assert POLISH.words["Verdict"] == dict(zip(verdicts, polish, strict=True))
+    assert ASSETS.texts["en"].words["Verdict"] == dict(zip(verdicts, english, strict=True))
+    assert list(POLISH.words["TestResult"].values()) == ["zweryfikowany", "niezweryfikowany"]
+    severity = {"blocker": "blokada", "redesign": "przeprojektowanie", "accept": "do przyjęcia"}
+    assert POLISH.words["Severity"] == severity
+    text, fixed = POLISH.text, POLISH.fixed
+    assert text["verdict"].startswith("{verdict}, dla ocenionych pozycji inwentarza w liczbie {ra")
+    assert text["not_tested"] == "Plan nie był testowany."
+    assert text["tested"].startswith("Przetestowane: pozycje inwentarza w zakresie zweryfikowanego")
+    assert text["tested"].endswith(" testu na danych syntetycznych: {items}.")
+    assert text["tested_nothing"].endswith("w jego zakresie nie było żadnej pozycji inwentarza.")
+    assert fixed["L2"].startswith("Raport powstał bez czytania danych: ")
+    assert fixed["L6"] == "Raport nie jest ofertą dostawcy i nie obiecuje oszczędności."
+    assert fixed["L7"].startswith("Raport nie jest opinią prawną i nie stwierdza, że spełniono ")
+    assert fixed["L8"].endswith(" W każdym innym przypadku plan nie był testowany.")
+
+
 def test_the_polish_texts_promise_nothing_and_name_nothing_private() -> None:
     whole = " ".join(leaves(POLISH.model_dump()).values()).replace("Audit Trail", "")
     banned = (

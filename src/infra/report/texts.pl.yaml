@@ -5,9 +5,9 @@ text:
   confidential: "Poufne: dane konta klienta."
   synthetic: "Dane syntetyczne: ten raport nie opisuje żadnego prawdziwego konta."
   # The first page.
-  verdict: "{verdict}; ocenione pozycje inwentarza: {rated}; pozycje bez oceny: {not_rated}; pozycje poza infra: {outside}; zasoby wymienione, ale nieocenione: {unassessed_resources} z {resources}."
+  verdict: "{verdict}, dla ocenionych pozycji inwentarza w liczbie {rated}; pozycje bez oceny: {not_rated}; pozycje poza infra: {outside}; zasoby wymienione, ale nieocenione: {unassessed_resources} z {resources}."
   ratings: "Oceny wybranych opcji: pełny {full}, częściowy {partial}, brak {none}."
-  definition: "Pełny: cel ma tę usługę bez znanej różnicy w faktach, a każdy parametr porównano albo go ona nie dotyczy. Częściowy: usługa istnieje i różni się co najmniej jeden fakt. Brak: cel nie ma takiej usługi. Ocena „częściowy” nie mówi, jak duża jest różnica."
+  definition: "Pełny: cel ma tę usługę bez znanej różnicy w faktach, a każdy parametr porównano albo oznaczono jako „nie dotyczy”. Częściowy: usługa istnieje i różni się co najmniej jeden fakt. Brak: cel nie ma takiej usługi. Ocena „częściowy” nie mówi, jak duża jest różnica."
   tested: "Przetestowane: pozycje inwentarza w zakresie zweryfikowanego testu na danych syntetycznych: {items}."
   tested_nothing: "Test zweryfikowano, ale w jego zakresie nie było żadnej pozycji inwentarza."
   not_tested: "Plan nie był testowany."
