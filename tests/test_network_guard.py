@@ -78,8 +78,7 @@ def test_the_guard_is_on() -> None:
 
 def test_a_unit_test_that_opens_a_socket_fails(pytester: pytest.Pytester) -> None:
     # A copy of the guard in a fresh pytest process (the outer one is already guarded).
-    pytester.makeconftest((TESTS / "conftest.py").read_text(encoding="utf-8"))
-    pytester.makepyfile(network_guard=(TESTS / "network_guard.py").read_text(encoding="utf-8"))
+    _guarded_copy(pytester)
     pytester.makepyfile(test_inner=INNER)
     result = pytester.runpytest_subprocess("-p", "no:cacheprovider", "-rA")
     result.assert_outcomes(failed=5, passed=2)
@@ -136,8 +135,10 @@ def test_never_runs():
 
 
 def _guarded_copy(pytester: pytest.Pytester) -> None:
+    """conftest.py with both modules it imports (plan Z1.11.7i, A10)."""
     pytester.makeconftest((TESTS / "conftest.py").read_text(encoding="utf-8"))
-    pytester.makepyfile(network_guard=(TESTS / "network_guard.py").read_text(encoding="utf-8"))
+    for name in ("network_guard", "cloud_fuse"):
+        pytester.makepyfile(**{name: (TESTS / f"{name}.py").read_text(encoding="utf-8")})
 
 
 def test_an_attempt_at_collection_blames_its_module(pytester: pytest.Pytester) -> None:
