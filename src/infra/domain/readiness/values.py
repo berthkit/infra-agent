@@ -40,6 +40,14 @@ Parameter = Literal[
     "size", "high-availability", "backups", "encryption", "private-network", "versions", "limits"
 ]
 PARAMETERS: Final[tuple[Parameter, ...]] = get_args(Parameter)
+# The parameters that protect data: one that is absent always has its gap, and one that is
+# not applicable excludes the rating full (M11, condition 29).
+PROTECTIVE: Final[tuple[Parameter, ...]] = (
+    "encryption",
+    "private-network",
+    "backups",
+    "high-availability",
+)
 ParameterState = Literal["same", "differs", "absent", "not-assessed", "not-applicable"]
 Aspect = Literal["availability", "durability", "outside-infra", "security"]
 Covered = Literal[Parameter, Aspect]

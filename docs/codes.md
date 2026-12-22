@@ -138,6 +138,15 @@ The content of a readiness report ([readiness.md](formats/readiness.md)). Severi
 | --- | --- | --- |
 | `READINESS-SECRET-001` | a key named like a credential (the same names as `TENANCY-SECRET-001`) at any depth | remove the field; a report never holds a credential |
 | `READINESS-SECRET-002` | a value, key or comment shaped like a credential (the same patterns as `TENANCY-SECRET-002`) | remove it from the file and from the git history, and revoke it with its issuer |
+| `READINESS-REDACTION-001` | a value, key or comment holds an ARN, the number of an account, a UUID, an e-mail address, the identifier of an AWS resource, a host of `amazonaws.com` or an IPv4 address | write a label such as `account-1` or `bucket-3` in its place |
+| `READINESS-REF-001` | an identifier stands twice or points at nothing, or a resource has no row in `mapping` | correct the identifier, or add what is missing |
+| `READINESS-SOURCE-001` | a fact, amount, volume, rating or compared parameter has no source, or the origin does not fit `method`, `mode` or the versions in `meta` | name an entry of `sources`; correct `origin` or `meta` |
+| `READINESS-EQUIVALENT-001` | the rating `full` or `partial` does not fit the differences, `weaker`, the parameters or `targetService` of the option | correct the rating, or add its proof |
+| `READINESS-GAP-001` | the rating `none`, an absent protection or a weaker aspect has no gap for the same resource | add the gap, or the parameter or aspect to its `covers` |
+| `READINESS-OPTION-001` | the reason of a choice has no declared priority or no text, or there is no option but its `weaker` or `alternatives` | correct `optionReason`, or name the `option` |
+| `READINESS-COST-001` | a row names both or none of `item` and `awsService`, a service and its resources both have rows, or one side has two currencies | keep one row for each cost and one currency for each side |
+| `READINESS-PLAN-001` | the point of no return stands twice, not at the cutover or differs from `stores`, or a step requires itself or a later one | correct the steps |
+| `READINESS-EVIDENCE-001` | `tested` does not fit the results of `tests` | write `true` only with a test that is `verified` |
 
 ## BLUEPRINT codes
 
