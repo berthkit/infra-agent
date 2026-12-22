@@ -143,7 +143,9 @@ def _rejected(what: str, result: ToolRun) -> VerificationError:
 class Tools:
     """The real verifiers: gpgv, cosign and gh, each run in a scratch directory."""
 
-    def __init__(self, *, gh: Path, gpgv: Path, work: Path, cosign: Path | None = None) -> None:
+    def __init__(
+        self, *, gh: Path, work: Path, gpgv: Path | None = None, cosign: Path | None = None
+    ) -> None:
         self._gh = gh
         self._gpgv = gpgv
         self._cosign = cosign
@@ -165,6 +167,9 @@ class Tools:
             raise LockgenError(msg)
 
     def gpgv(self, key: bytes, signature: Path, data: Path, *, pin: GpgPin) -> None:
+        if self._gpgv is None:  # the generator of the lock of modules needs gh only
+            msg = "gpgv is not prepared"
+            raise LockgenError(msg)
         with tempfile.TemporaryDirectory(dir=self._work) as scratch:
             # Only paths relative to the scratch directory reach gpgv: some Git for Windows
             # builds read C:\... (in GNUPGHOME or an argument) as relative and prepend the cwd.
@@ -247,6 +252,32 @@ class Tools:
                 ref,
                 "--predicate-type",
                 "https://slsa.dev/provenance/v1",
+            ]
+        )
+        if result.returncode != 0:
+            raise _rejected(f"SLSA attestation {image}", result)
+
+    def module_attestation(
+        self, image: str, *, repo: str, workflow: str, commit: str, ref: str
+    ) -> None:
+        """SLSA provenance of a package of modules from exactly ``commit`` and ``ref``, built
+        on a runner hosted by GitHub (plan Z1.5.1a, D2). Only the exit code decides."""
+        result = self.gh(
+            [
+                "attestation",
+                "verify",
+                f"oci://{image}",
+                "--repo",
+                repo,
+                "--signer-workflow",
+                workflow,
+                "--source-digest",
+                commit,
+                "--source-ref",
+                ref,
+                "--predicate-type",
+                "https://slsa.dev/provenance/v1",
+                "--deny-self-hosted-runners",
             ]
         )
         if result.returncode != 0:

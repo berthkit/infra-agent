@@ -18,16 +18,23 @@ from render.render_data import Checked, bucket, stage
 from render.state_data import BOOTSTRAP, DEV
 
 DIGEST = "sha256:" + "ab" * 32
-LOCK = {"aws/s3-bucket": ModulePackage("ghcr.io/example/infra-modules", DIGEST)}
+COMMIT = "1f" * 20
+LOCK = {
+    "aws/s3-bucket": ModulePackage(
+        "ghcr.io/example/infra-modules", DIGEST, "aws/s3-bucket/v0.1.0", COMMIT
+    )
+}
 TWO = (bucket("assets"), bucket("logs-archive", versioning=False, expire=30, noncurrent=None))
 
 
 def files(
-    checked: Checked | None = None, templates: Mapping[str, str] | None = None
+    checked: Checked | None = None,
+    templates: Mapping[str, str] | None = None,
+    lock: Mapping[str, ModulePackage] = LOCK,
 ) -> dict[str, str]:
     """The seven files of ``checked`` (the stage with ``TWO`` by default)."""
     checked = checked or stage(*TWO)
-    sources = module_sources(checked.stack, load_catalogs(), LOCK, checked.locate)
+    sources = module_sources(checked.stack, load_catalogs(), lock, checked.locate)
     provider = aws_provider(checked.stack, checked.tenancy)
     return stack_files(checked.mapping(), provider, sources, templates or load_templates())
 
@@ -37,11 +44,13 @@ def module_lines(main: str) -> list[str]:
     return [line for line in main.split("\n") if re.match(r"\s*(module|source)\b", line)]
 
 
-def call_lines(checked: Checked | None = None) -> list[str]:
+def call_lines(
+    checked: Checked | None = None, lock: Mapping[str, ModulePackage] = LOCK
+) -> list[str]:
     """``module_lines`` of one block per call, labelled with its component, with the source of
     its package (Security W1, impl-rv r1: the grammar sees lines, not blocks)."""
     checked = checked or stage(*TWO)
-    sources = module_sources(checked.stack, load_catalogs(), LOCK, checked.locate)
+    sources = module_sources(checked.stack, load_catalogs(), lock, checked.locate)
     return [
         line
         for call in checked.mapping().calls

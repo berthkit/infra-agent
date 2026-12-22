@@ -1,0 +1,6 @@
+# The packages of the modules this release of infra renders. Written only by
+# python -m infra.adapters.tools._lockgen.modules; the job lockgen checks it in CI.
+apiVersion: "infra/v0"
+kind: "ModulesLock"
+repository: "ghcr.io/berthkit/infra-modules"
+modules: {}

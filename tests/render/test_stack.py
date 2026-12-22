@@ -21,6 +21,8 @@ from infra.domain.render.providers import PROVIDER_LOCK_FILE
 from infra.domain.render.stack import (
     AWS_PROVIDER_VERSION,
     INPUTS_FILE,
+    MODULE_REGISTRIES,
+    MODULE_TAG,
     TOOL_VARIABLES,
     AwsProvider,
     ModulePackage,
@@ -32,7 +34,7 @@ from infra.domain.results import Blocked
 from infra.domain.tenancy.ids import ID_PATTERN
 from render.hcl_shape import shape_problems
 from render.render_data import ACCOUNT, OTHER, REGION, Checked, bucket, checked, other_stage, stage
-from render.stack_data import DIGEST, LOCK, TWO, call_lines, files, module_lines
+from render.stack_data import COMMIT, DIGEST, LOCK, TWO, call_lines, files, module_lines
 from spec.eu_data import eu_stage, eu_tenancy, shown
 
 GOLDEN = Path(__file__).parents[1] / "golden" / "render" / "stack"
@@ -222,6 +224,19 @@ def test_main_has_one_block_for_each_call_with_the_source_of_its_package() -> No
     assert len(call_lines()) == 2 * len(TWO)
 
 
+def test_main_takes_the_sources_of_any_lock() -> None:
+    # T3 of plan Z1.5.1a: a second lock, another repository and digest, gives its own lines.
+    other = {
+        "aws/s3-bucket": ModulePackage(
+            "ghcr.io/other/modules", "sha256:" + "cd" * 32, "aws/s3-bucket/v0.2.0", "2e" * 20
+        )
+    }
+    for lock in (LOCK, other):
+        assert module_lines(files(lock=lock)["main.tf"]) == call_lines(lock=lock)
+    assert call_lines(lock=other) != call_lines()
+    assert "ghcr.io/other/modules//aws/s3-bucket?digest=sha256:cdcd" in call_lines(lock=other)[1]
+
+
 @pytest.mark.parametrize(
     "lock",
     [
@@ -262,10 +277,18 @@ def test_an_entry_of_the_lock_must_be_a_package() -> None:
         module_sources(case.stack, load_catalogs(), lock, case.locate)  # type: ignore[arg-type]
 
 
+TAG = "aws/s3-bucket/v0.1.0"
+
+
 @pytest.mark.parametrize(
     ("repository", "digest"),
     [
         ("ghcr.io/X/infra-modules", DIGEST),
+        ("docker.io/x/infra-modules", DIGEST),
+        ("xghcr.io/x", DIGEST),
+        ("ghcr.io.example.com/x", DIGEST),
+        ("ghcr.io:443/x", DIGEST),
+        ("GHCR.io/x", DIGEST),
         ("ghcr.io", DIGEST),
         ("ghcr.io/../infra-modules", DIGEST),
         ("ghcr.io/x/../y", DIGEST),
@@ -283,8 +306,41 @@ def test_an_entry_of_the_lock_must_be_a_package() -> None:
 )
 def test_a_package_checks_itself(repository: str, digest: str) -> None:
     with pytest.raises(ValueError, match="a package of a module needs") as caught:
-        ModulePackage(repository, digest)
+        ModulePackage(repository, digest, TAG, COMMIT)
     assert "ghcr" not in str(caught.value)
+
+
+@pytest.mark.parametrize(
+    ("tag", "commit"),
+    [
+        ("aws/s3-bucket/v0.1", COMMIT),
+        ("aws/s3-bucket/0.1.0", COMMIT),
+        ("aws/s3-bucket/v01.1.0", COMMIT),
+        ("aws/s3-bucket/v0.1.0-rc1", COMMIT),
+        ("gcp/s3-bucket/v0.1.0", COMMIT),
+        ("aws/S3-bucket/v0.1.0", COMMIT),
+        ("aws/s/v0.1.0", COMMIT),
+        ("s3-bucket/v0.1.0", COMMIT),
+        (TAG + "\n", COMMIT),
+        (TAG, COMMIT[:-1]),
+        (TAG, COMMIT.upper()),
+        (TAG, COMMIT + "\n"),
+        (TAG, COMMIT + "0"),
+        (TAG.encode(), COMMIT),
+        (TAG, None),
+    ],
+)
+def test_a_package_names_a_release_of_its_module(tag: str, commit: str) -> None:
+    with pytest.raises(ValueError, match="a package of a module needs") as caught:
+        ModulePackage("ghcr.io/x", DIGEST, tag, commit)
+    assert "s3-bucket" not in str(caught.value)
+
+
+def test_the_tags_and_registries_of_modules() -> None:
+    assert frozenset({"ghcr.io"}) == MODULE_REGISTRIES
+    for tag in (TAG, "scaleway/bucket/v10.0.12", "aws/rds-postgres/v1.2.3"):
+        assert re.fullmatch(MODULE_TAG, tag)
+        assert ModulePackage("ghcr.io/x", DIGEST, tag, COMMIT).tag == tag
 
 
 def test_the_values_of_the_provider_are_in_the_file_of_inputs() -> None:
