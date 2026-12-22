@@ -433,3 +433,6 @@ tags:
 # What AWS does differently beyond the assessment of a field (plan Z1.3.4b; docs/catalog.md):
 # none, since the other platforms describe their differences from it.
 differences: {}
+# What stands in the place of an AWS service (plan Z2.7b.1): nothing here, since AWS is the
+# platform the others are compared with.
+equivalents: {}
