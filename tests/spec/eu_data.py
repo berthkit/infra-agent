@@ -4,7 +4,7 @@
   with a section ``aws`` added (both sections at once are valid, e.g. during a migration,
   docs/formats/project.md). The fixture on disk stays as it is.
 - ``eu_catalog``: a trial catalogue of the EU provider with a module for every type, and
-  the bucket, its list, regions, cost, tags, differences and rules of names of
+  the bucket, its list, regions, cost, tags, differences, equivalents and rules of names of
   ``scaleway.yaml`` (plan Z1.3.4b, D6; plan Z1.3.4c, D8), with trial kinds of names for
   postgres and the network. Data of the tests only, never of the package: postgres and the
   network, with their rules of names, come with Z5.9.1.
@@ -64,13 +64,13 @@ def eu_catalog() -> Catalog:
 
 def eu_catalog_data() -> Any:
     """The data of the catalogue of aws as scaleway (postgres and the network with modules
-    ``scaleway/…``) with the bucket, its list, the regions, sources, cost, tags and
-    differences of scaleway.yaml, and its naming with trial kinds of postgres and the network
+    ``scaleway/…``) with the bucket, its list, the regions, sources, cost, tags, differences
+    and equivalents of scaleway.yaml, and its naming with trial kinds of postgres and the network
     (plan Z1.3.4c, D8; their source is scw-regions, a trial only)."""
     value, eu = data("aws"), data("scaleway")
     value["platform"] = "scaleway"
     value["sources"] = {**value["sources"], **eu["sources"]}
-    for key in ("cost", "regions", "tags", "differences"):
+    for key in ("cost", "regions", "tags", "differences", "equivalents"):
         value[key] = eu[key]
     value["components"]["bucket"] = eu["components"]["bucket"]
     del value["modules"]["aws/s3-bucket"]
@@ -96,12 +96,12 @@ def eu_catalog_data() -> Any:
     value["naming"]["components"].update(
         network=["base", "role"], postgres=["base", "database", "role"]
     )
-    used = set(_named_sources({k: v for k, v in value.items() if k != "sources"}))
+    used = set(named_sources({k: v for k, v in value.items() if k != "sources"}))
     value["sources"] = {k: v for k, v in value["sources"].items() if k in used}
     return value
 
 
-def _named_sources(node: object) -> Iterator[str]:
+def named_sources(node: object) -> Iterator[str]:
     """Every source a list ``sources`` below ``node`` names: the catalogue keeps only the
     sources it uses."""
     if isinstance(node, dict):
@@ -109,10 +109,10 @@ def _named_sources(node: object) -> Iterator[str]:
             if key == "sources" and isinstance(child, list):
                 yield from child
             else:
-                yield from _named_sources(child)
+                yield from named_sources(child)
     elif isinstance(node, list):
         for child in node:
-            yield from _named_sources(child)
+            yield from named_sources(child)
 
 
 @cache
@@ -139,6 +139,7 @@ __all__ = [
     "eu_file",
     "eu_stage",
     "eu_tenancy",
+    "named_sources",
     "shown",
     "stage_file",
     "tenancy_of_text",
