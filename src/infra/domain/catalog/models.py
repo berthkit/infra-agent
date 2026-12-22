@@ -326,11 +326,16 @@ class AllowedTypes(_CatalogModel):
     ``managed`` is the block ``resource``; the names of the modes are those of the JSON of
     OpenTofu. Each list is sorted and without repeats and may be empty, but the entry
     allows at least one type, and none of them is forbidden (D3, D5).
+
+    ``with_data`` (plan Z1.8.1, D6): the types of ``managed`` whose delete or replacement
+    destroys data (ADR-035), for the policy ``stateful-protection``. Required, without a
+    default: a module that keeps data and forgot the key does not load (C14).
     """
 
     managed: TypeNames
     data: TypeNames
     ephemeral: TypeNames
+    with_data: TypeNames = Field(alias="withData")
     sources: SourceIds
     note: Note | None
 
@@ -361,6 +366,10 @@ class AllowedTypes(_CatalogModel):
         ]
         if forbidden:
             msg = "forbidden types: " + "; ".join(forbidden)
+            raise ValueError(msg)
+        outside = sorted(set(self.with_data) - set(self.managed))
+        if outside:
+            msg = "withData must list types of managed only: " + ", ".join(outside)
             raise ValueError(msg)
         return self
 
@@ -578,6 +587,17 @@ class Catalog(_CatalogModel):
         if missing:
             msg = "a module without a list of allowed types in modules: " + ", ".join(missing)
             raise ValueError(msg)
+        # Plan Z1.8.1, D6: a type keeps data or not, whichever module uses it.
+        with_data = {name for allowed in self.modules.values() for name in allowed.with_data}
+        uneven = sorted(
+            f"{module} {name}"
+            for module, allowed in self.modules.items()
+            for name in allowed.managed
+            if name in with_data and name not in allowed.with_data
+        )
+        if uneven:
+            msg = "a type with data must be in withData of every module that lists it: "
+            raise ValueError(msg + ", ".join(uneven))
         return self
 
 

@@ -31,6 +31,12 @@ from isolated_tofu import (
 )
 from self_reported import SELF_REPORTED
 
+# The contract test of the reader of plan.json, collected here as well: the CI step with the
+# tools runs this file alone (review Z1.8.1, W1).
+from test_plan_contract import (
+    test_the_reader_takes_the_plan_of_the_tofu_of_the_lock,  # noqa: F401
+)
+
 from cloud_fuse import FUSE
 from infra.adapters.templates import load_templates
 from infra.adapters.tools import doctor

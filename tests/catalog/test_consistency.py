@@ -20,7 +20,7 @@ from typing import Annotated, Any, get_args, get_origin
 import pytest
 from pydantic import BaseModel
 
-from catalog.catalog_data import AWS_ALLOWED, SCALEWAY_BUCKET_ALLOWED
+from catalog.catalog_data import AWS_ALLOWED, SCALEWAY_BUCKET_ALLOWED, data
 from infra.adapters.catalog import load_catalogs
 from infra.domain.catalog.allowed_types import TYPE_MODES
 from infra.domain.catalog.models import (
@@ -334,7 +334,7 @@ def test_the_lists_of_aws() -> None:
     entries = [pair for allowed in CATALOGS["aws"].modules.values() for pair in allowed.types()]
     assert (len(entries), len(set(entries))) == (58, 45)
     for allowed in CATALOGS["aws"].modules.values():
-        assert allowed.sources == ("tf-aws-types",)
+        assert allowed.sources[0] == "tf-aws-types"
         assert allowed.note is not None
         assert "Predicted" in allowed.note
 
@@ -353,7 +353,7 @@ def test_the_lists_of_scaleway() -> None:
     assert list(modules) == ["scaleway/bucket"]
     allowed = modules["scaleway/bucket"]
     assert {mode: list(allowed.of(mode)) for mode in TYPE_MODES} == SCALEWAY_BUCKET_ALLOWED
-    assert allowed.sources == ("tf-scw-types",)
+    assert allowed.sources == ("tf-scw-types", "tf-scw-bucket-destroy")
     assert allowed.note is not None
     assert "Predicted" in allowed.note
 
@@ -386,6 +386,69 @@ def test_the_source_of_the_types_names_the_provider_and_its_version(
     assert found.ref == ref
     assert version in found.title
     assert found.read == (dt.date(2026, 11, read) if platform == "aws" else dt.date(2026, 12, read))
+
+
+# --- the types with data (plan Z1.8.1, D6, D7; review r1, C14) ------------------------------
+
+# Types that surely keep data (ADR-035), written here on their own: one of them in managed of
+# a module without being in its withData fails this net, also for a module that comes later
+# (e.g. postgres of the EU provider with Z5.9.1).
+KEEP_DATA = frozenset(
+    {
+        "aws_db_instance",
+        "aws_dynamodb_table",
+        "aws_ebs_volume",
+        "aws_efs_file_system",
+        "aws_kms_key",
+        "aws_rds_cluster",
+        "aws_s3_bucket",
+        "scaleway_block_volume",
+        "scaleway_key_manager_key",
+        "scaleway_object_bucket",
+        "scaleway_rdb_instance",
+    }
+)
+WITH_DATA = {
+    "aws/rds-postgres": ("aws_db_instance", "aws_kms_key"),
+    "aws/s3-bucket": ("aws_s3_bucket",),
+    "aws/vpc-baseline": (),
+    "scaleway/bucket": ("scaleway_object_bucket",),
+}
+
+
+def _unprotected(catalog: Catalog) -> list[str]:
+    return [
+        f"{module} {name}"
+        for module, allowed in catalog.modules.items()
+        for name in allowed.managed
+        if name in KEEP_DATA and name not in allowed.with_data
+    ]
+
+
+def test_the_types_with_data_of_the_modules() -> None:
+    """D7: pinned in full, each with its sources besides the one of the types."""
+    found = {
+        module: allowed.with_data
+        for catalog in CATALOGS.values()
+        for module, allowed in catalog.modules.items()
+    }
+    assert found == WITH_DATA
+    for platform, catalog in CATALOGS.items():
+        assert _unprotected(catalog) == [], platform
+        for module, allowed in catalog.modules.items():
+            assert len(allowed.sources) == 1 + len(allowed.with_data), module
+            for source in allowed.sources[1:]:
+                assert catalog.sources[source].read == dt.date(2026, 12, 21), source
+                assert re.fullmatch(PINNED_REF, catalog.sources[source].ref), source
+
+
+def test_the_net_finds_a_type_with_data_left_out() -> None:
+    """C14: a module that keeps data with withData empty is caught, though the model loads it."""
+    value = data("scaleway")
+    value["modules"]["scaleway/bucket"]["withData"] = []
+    value["modules"]["scaleway/bucket"]["sources"] = ["tf-scw-types"]
+    del value["sources"]["tf-scw-bucket-destroy"]
+    assert _unprotected(Catalog.model_validate(value)) == ["scaleway/bucket scaleway_object_bucket"]
 
 
 # --- the bucket of the EU provider (plan Z1.3.4b, criterion) ------------------------------
