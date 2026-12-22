@@ -7,7 +7,8 @@ themselves are data of the package (``src/infra/catalog/``), read by the adapter
 ``infra.adapters.catalog``. From Z1.3.3b the lists of the types each module may use, by
 mode (section ``modules`` of a file), the types no module may ever use and the list of
 the stage file (``allowed_types.py``), and the one document of these lists for the
-policies (``policy_data.py``).
+policies (``policy_data.py``). From Z2.7b.1 the axis ``equivalent``: what a platform offers
+in the place of an AWS service (section ``equivalents``), which validation never reads.
 
 The package imports nothing from ``infra.domain.spec``: the spec depends on the
 catalogue, never the other way round (review r1 of plan Z1.3.3, condition 2). Whether a

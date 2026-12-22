@@ -21,7 +21,9 @@ the leaf fields of each model, the kind of each assessment and the neutral sizes
 adapter calls it on load, so a broken catalogue never ships as a silent "no assessment"
 (D3, D15). ``component_findings`` is the rule of one component, for the parameters of
 blueprints (Z1.3.10). It also checks that the tags ``infra:*`` fit the rules of tags of
-the platform (plan Z1.3.6d, D4).
+the platform (plan Z1.3.6d, D4), and that each option of the axis ``equivalent`` names a type
+of spec.yaml, its milestone and differences of its own scope (plan Z2.7b.1, D5); no rule of
+validation reads that axis.
 
 Two more rules read the catalogue, each on its own, so ``platform_rules`` stays the rule of
 the axis ``supported`` (plan Z1.3.5, D4, D2, D10): ``region_rule`` (SPEC-REGION-002, the
@@ -239,14 +241,46 @@ def catalog_problems(catalog: Catalog) -> list[str]:
             problem = _kind_problem(leaf, field)
             if problem is not None:
                 problems.append(f"{where} {kind} {key}: {problem}")
-    # Plan Z1.3.4b, D4: a difference is of the platform or of a type of component.
+    problems += _equivalent_problems(catalog)
+    return problems + _naming_problems(catalog) + _tag_problems(catalog)
+
+
+def _equivalent_problems(catalog: Catalog) -> list[str]:
+    """Plan Z1.3.4b, D4 and plan Z2.7b.1, D5, D6: a difference is of the platform, of a type of
+    component, or of an AWS service when an option of that service without a component names
+    it. An option names a type of spec.yaml or none, the milestone of a planned type, and only
+    differences of its component, or of its service when it has no component."""
+    where = catalog.platform
+    problems: list[str] = []
+    scopes = {DIFFERENCE_PLATFORM, *COMPONENT_TYPES}
+    named: set[tuple[str, str]] = set()  # (service, difference) of options without a component
+    for service, equivalent in catalog.equivalents.items():
+        for option in equivalent.options:
+            here = f"{where} equivalents {service} {option.id}"
+            if option.component is None:
+                named.update((service, key) for key in option.differences)
+            elif option.component not in COMPONENT_TYPES:
+                problems.append(f"{here}: {option.component} is not a type of component")
+            entry = catalog.components.get(option.component or "")
+            if (
+                entry is not None
+                and isinstance(entry.supported, PlannedSupport)
+                and option.milestone != entry.supported.milestone
+            ):
+                problems.append(f"{here}: the milestone differs from the one of supported")
+            problems.extend(
+                f"{here}: the scope of {key} is not {option.component or service}"
+                for key in option.differences
+                if catalog.differences[key].scope != (option.component or service)
+            )
     problems.extend(
         f"{where} differences {key}: the scope {difference.scope} is neither "
-        f"{DIFFERENCE_PLATFORM} nor a type of component"
+        f"{DIFFERENCE_PLATFORM} nor a type of component, nor a service whose option without a "
+        "component names it"
         for key, difference in catalog.differences.items()
-        if difference.scope != DIFFERENCE_PLATFORM and difference.scope not in COMPONENT_TYPES
+        if difference.scope not in scopes and (difference.scope, key) not in named
     )
-    return problems + _naming_problems(catalog) + _tag_problems(catalog)
+    return problems
 
 
 def _naming_problems(catalog: Catalog) -> list[str]:
