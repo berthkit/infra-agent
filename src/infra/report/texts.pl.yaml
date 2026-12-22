@@ -9,7 +9,9 @@ text:
   ratings: "Oceny wybranych opcji: pełny {full}, częściowy {partial}, brak {none}."
   definition: "Pełny: cel ma tę usługę bez znanej różnicy w faktach, a każdy parametr porównano albo go ona nie dotyczy. Częściowy: usługa istnieje i różni się co najmniej jeden fakt. Brak: cel nie ma takiej usługi. Ocena „częściowy” nie mówi, jak duża jest różnica."
   tested: "Przetestowane: pozycje inwentarza w zakresie zweryfikowanego testu na danych syntetycznych: {items}."
+  tested_nothing: "Test zweryfikowano, ale w jego zakresie nie było żadnej pozycji inwentarza."
   not_tested: "Plan nie był testowany."
+  accepted: "Luki z wagą „do przyjęcia”: {count}."
   critical: "{count}; bez wiersza w planie testu: {untested}"
   not_applicable_count: "pozycje inwentarza z parametrem ochronnym, który autor oznaczył jako „nie dotyczy”: {count}"
   parameters_count: "pozycje inwentarza, których parametrów nie oceniono: {count}"
@@ -62,7 +64,10 @@ text:
   whole_service: "cała usługa {service}, także jej nieocenione zasoby"
   no_row: "brak osobnej kwoty w pliku"
   cost_note: "Ostatnia kolumna porównuje tylko dwie kwoty tego samego zasobu w tej samej walucie i za ten sam okres. Sumy obu stron obejmują różne zasoby, dlatego raport nie podaje różnicy między nimi."
-  sum_missing: "nieznane kwoty: {unknown}; zasoby bez wiersza: {missing}"
+  no_costs: "nie podano kosztów"
+  sum_whole: "wszystkie kwoty znane"
+  sum_mixed: "Kwot w różnych walutach albo za różne okresy nie dodaje się do siebie."
+  sum_missing: "Ta suma nie obejmuje wszystkich kwot. nieznane kwoty: {unknown}; zasoby bez wiersza: {missing}"
   material: "To jest materiał do testu, a nie dowód, że test wykonano."
   no_plan: "bez wiersza w planie testu"
   manifest: "źródło {source}; cel {target}; liczba obiektów: {count}"
@@ -163,7 +168,6 @@ label:
 # Labels of the closed lists of the format.
 words:
   Verdict: {not_assessed: "Nie oceniono wykonalności", blocked: "Zablokowane", feasible_with_changes: "Wykonalne ze zmianami", feasible: "Wykonalne"}
-  TotalState: {complete: "wszystkie kwoty znane", partial: "suma częściowa", unknown: "nieznana"}
   Mode: {manual: "człowiek", tool: "infra", mixed: "człowiek i infra"}
   Priority: {fewest-changes: "najmniej zmian", most-managed: "najwięcej po stronie dostawcy", undeclared: "nie podano"}
   Origin: {tool: "z infra", catalog: "z katalogu infra", customer: "od klienta", manual: "od autora"}
