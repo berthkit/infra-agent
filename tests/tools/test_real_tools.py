@@ -37,6 +37,7 @@ from test_plan_contract import (
     test_the_reader_takes_the_plan_of_the_tofu_of_the_lock,  # noqa: F401
 )
 
+from cloud_fuse import FUSE
 from infra.adapters.templates import load_templates
 from infra.adapters.tools import doctor
 from infra.adapters.tools.doctor import PROBES, Launch, check_tools
@@ -67,6 +68,14 @@ pytestmark = pytest.mark.skipif(
 
 PROBED: list[ToolName] = ["checkov", "conftest", "infracost", "tflint", "tofu"]
 CHECKOV_FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "checkov"
+
+
+@pytest.fixture(autouse=True)
+def _plugins_of_the_real_home(monkeypatch: pytest.MonkeyPatch) -> None:
+    # The session's home is empty (plan Z1.11.7i, F1); the tools install tflint's ruleset
+    # into the real one, as in ci.yml (the image sets TFLINT_PLUGIN_DIR itself).
+    if not os.environ.get("TFLINT_PLUGIN_DIR"):
+        monkeypatch.setenv("TFLINT_PLUGIN_DIR", str(FUSE.tflint_plugins))
 
 
 def checkov_summary(report: object) -> dict[str, object]:

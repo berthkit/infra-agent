@@ -17,7 +17,14 @@ from infra.domain.context import ContextRequest
 
 # Command paths (without "infra") that resolve a context.
 CONTEXT_COMMANDS: frozenset[tuple[str, ...]] = frozenset(
-    {("context",), ("blueprint", "expand"), ("spec", "show"), ("log", "verify"), ("validate",)}
+    {
+        ("context",),
+        ("blueprint", "expand"),
+        ("spec", "show"),
+        ("log", "verify"),
+        ("log", "verify-bucket"),
+        ("validate",),
+    }
 )
 CONTEXT_OPTIONS = ("--repo", "--client", "--project", "--env", "--aws-profile", "--scw-profile")
 
