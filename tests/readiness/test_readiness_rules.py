@@ -119,6 +119,8 @@ REFUSED: list[tuple[str, Change, list[str]]] = [
     (SOURCE, {"mapping[4].equivalent.sources": []}, ["mapping[4].equivalent.sources"]),
     (SOURCE, {"mapping[2].parameters.rows[1].sources": []},
         ["mapping[2].parameters.rows[1].sources"]),
+    (SOURCE, {"mapping[0].parameters.rows[0].sources": []},
+        ["mapping[0].parameters.rows[0].sources"]),  # the state same
     (SOURCE, {"cost.source.rows[0].monthly.origin": "manual"},
         ["cost.source.rows[0].monthly.origin"]),
     (SOURCE, {"gaps[0].origin": "tool"}, ["gaps[0].origin"]),
@@ -295,7 +297,9 @@ def rated(place: str, value: str, change: Change) -> list[str | None]:
         "mapping[0].alternatives": [{**OTHER, "equivalent": {**RATED, "value": "none"}}]
     }
     base[f"{place}.equivalent.value"] = value
-    found = findings(written(changed(base | {f"{place}.{k}": v for k, v in change.items()})))
+    made = changed(base | {f"{place}.{k}": v for k, v in change.items()})
+    found = findings(written(_canary(made)))
+    assert not any("canary" in f.model_dump_json().lower() for f in found)
     return fields([f for f in found if f.code == EQUIVALENT])
 
 
@@ -329,10 +333,11 @@ LEAKS = [
     "acct123456789012-1",
     "a1234-5678-9012-1",
     "\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669\u0660\u0661\u0662",
+    "x@123456789012:y",  # a commit has this form in the ref of a source only
     "arn:aws:s3:::x",
     "arn:aws-cn:iam::x",
-    "01234567-89ab-cdef-0123-456789abcdef",
-    "01234567-89AB-CDEF-0123-456789ABCDEF",
+    "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+    "0A1B2C3D-4E5F-4A6B-8C7D-9E0F1A2B3C4D",
     "someone@example.com",
     "vpc-1a2b3c4d",
     "subnet-0123456789abcdef0",
@@ -340,6 +345,8 @@ LEAKS = [
     "i-0123456789abcdef0",
     "vol-1a2b3c4d",
     "eni-1a2b3c4d",
+    "fs-1a2b3c4d",
+    "rtbassoc-1a2b3c4d",
     "nat-0123456789abcdef0",
     "x.eu-central-1.rds.amazonaws.com",
     "10.0.0.5",
@@ -378,7 +385,7 @@ def test_redaction_reads_values_keys_and_comments() -> None:
         ('"Made-up page"', '"\\u0031\\u003234\\x35678-9012"', "sources.<key>.title"),
         ('"customer:made-up-export"', '"customer:1234-5678-9012"', "sources.<key>.ref"),
         ('"https://example.com/made-up"', '"https://example.com/10.0.0.5"', "sources.<key>.ref"),
-        ("callList: null", 'callList: "x@ec2.amazonaws.com"', "scope.callList"),
+        ("callList: null", 'callList: "x.ec2.amazonaws.com"', "scope.callList"),
         ('label: "account-1"', 'label: "a1234-5678-9012-1"', "scope.accounts[0].label"),
         ("reportId: ", 'reportId: "1234-5678-9012" # ', "meta.reportId"),
         ("  mode: ", "  vpc-1a2b3c4d: 1\n  mode: ", "meta.<key>"),
@@ -393,6 +400,7 @@ def test_redaction_reads_values_keys_and_comments() -> None:
         for text, place in ((inside, line), (f"{TEXT}{comment}\n", TEXT.count("\n") + 1)):
             [hit] = findings(text)
             assert (hit.code, fields([hit])) == (REDACTION, [None])
+            assert comment.split()[1] not in hit.model_dump_json()
             assert hit.location is not None and hit.location.line == place
         [hit] = findings(TEXT.replace("\n", "\r\n") + comment)
         assert hit.location is not None and hit.location.line == TEXT.count("\n") + 1

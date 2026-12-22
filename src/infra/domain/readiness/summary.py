@@ -51,7 +51,7 @@ class Summary:
     blockers: tuple[m.Gap, ...]
     decisions: tuple[m.Gap, ...]  # gaps with the severity blocker or redesign
     to_confirm: tuple[tuple[str, v.Parameter], ...]  # protections that nobody assessed
-    protection_not_applicable: int  # rows with a protection that is not applicable
+    protection_not_applicable: int  # rows of mapping with such a protection, one or more
     parameters_not_assessed: int  # rows without parameters, although they have an equivalent
     critical: int
     critical_without_test: int  # critical rows that no row of testPlan has
