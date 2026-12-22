@@ -69,6 +69,7 @@ __all__ = [
     "frozen_form",
     "logical_limits",
     "name_hash",
+    "name_scope",
     "resource_name",
     "shorten",
 ]
@@ -265,6 +266,22 @@ def _scope(rules: NameKindRules, kind: NameKind, placement: Placement) -> tuple[
     if rules.within == "account":
         return (placement.platform, kind, placement.account)
     return (placement.platform, kind, placement.account, placement.region)
+
+
+def name_scope(
+    kind: NameKind, platform: str, account: str, region: str | None, catalog: Catalog
+) -> tuple[str, ...] | None:
+    """The scope of a name of ``kind`` (``ResourceName.scope``); without the region, the
+    open scope of a kind whose scope has one (plan Z1.3.9c, D1), and None when the catalogue
+    has no rules for the kind. ``ValueError`` for another platform than the catalogue's."""
+    if platform != catalog.platform:
+        msg = "the platform differs from the catalogue's"
+        raise ValueError(msg)
+    rules = catalog.naming.kinds.get(kind) if catalog.naming is not None else None
+    if rules is None:
+        return None
+    scope = _scope(rules, kind, Placement(platform, account, region or ""))
+    return scope[:3] if region is None and rules.within == "account-region" else scope
 
 
 def _no_rules(platform: str) -> NameProblem:

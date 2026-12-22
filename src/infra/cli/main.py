@@ -227,6 +227,7 @@ def build_app() -> typer.Typer:
             found,
             found.environments,
             found.environment_reader,
+            found,
             load_catalogs(),
             today=datetime.now(UTC).date(),  # read once, here (plan Z1.3.9, D7)
         )

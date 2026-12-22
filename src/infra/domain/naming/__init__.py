@@ -40,6 +40,7 @@ from infra.domain.naming.names import (
     component_names,
     logical_limits,
     name_hash,
+    name_scope,
     resource_name,
     shorten,
 )
@@ -92,6 +93,7 @@ __all__ = [
     "logical_limits",
     "merged_lock",
     "name_hash",
+    "name_scope",
     "names_lock_bytes",
     "read_names_lock",
     "resource_name",
