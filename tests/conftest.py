@@ -1,9 +1,10 @@
 """Session-wide test setup.
 
-The whole test session runs without the network (plan Z1.1.13, P1-P4). The mechanism is
-in network_guard.py. The marker is registered here, not in pyproject.toml, so a copy of
-this file with network_guard.py works on its own (the pytester proof in
-tests/test_network_guard.py).
+The whole test session runs without the network (plan Z1.1.13, P1-P4) and without the real
+cloud subprocess, in an empty home directory (plan Z1.11.7i, D9, F1). The mechanisms are in
+network_guard.py and cloud_fuse.py; both are imported without a condition (S13). The marker
+is registered here, not in pyproject.toml, so a copy of this file with both modules works on
+its own (the pytester proofs in tests/test_network_guard.py).
 
 This is the only conftest.py: mypy checks tests/ as top-level modules, so a second one
 (it was tests/cli/conftest.py) would be a duplicate module named conftest.
@@ -15,6 +16,7 @@ from collections.abc import Callable, Generator
 
 import pytest
 
+import cloud_fuse
 from network_guard import GUARD, MARKER, MARKER_HELP, swallowed_message, take_attempts
 
 
@@ -26,10 +28,21 @@ def pytest_configure(config: pytest.Config) -> None:
     # count only the attempts of the code under test (plan Z1.2.4, B32, B35).
     importlib.import_module("urllib3.util.connection")
     GUARD.block()
+    cloud_fuse.FUSE.install()
 
 
 def pytest_unconfigure(config: pytest.Config) -> None:
+    cloud_fuse.FUSE.remove()
     GUARD.lift()
+
+
+def _swallowed(during: str = "the test") -> str | None:
+    """The report of every attempt of both guards since the last call, or None."""
+    network, cloud = take_attempts(), cloud_fuse.take_attempts()
+    parts = [swallowed_message(network, during=during)] if network else []
+    if cloud:
+        parts.append(cloud_fuse.swallowed_message(cloud, during=during))
+    return "\n".join(parts) or None
 
 
 @pytest.hookimpl(wrapper=True)
@@ -54,10 +67,10 @@ def pytest_make_collect_report(
     # An attempt swallowed while a module (or its directory's conftest.py) is collected
     # fails that collector, not the first test that runs later (plan Z1.1.14, P6).
     report = yield
-    attempts = take_attempts()
-    if attempts and not report.failed:
+    swallowed = _swallowed(during="collection")
+    if swallowed and not report.failed:
         report.outcome = "failed"
-        report.longrepr = swallowed_message(attempts, during="collection")
+        report.longrepr = swallowed
     return report
 
 
@@ -66,12 +79,13 @@ def pytest_runtest_makereport(
     item: pytest.Item, call: pytest.CallInfo[None]
 ) -> Generator[None, pytest.TestReport, pytest.TestReport]:
     report = yield
-    attempts = take_attempts()
-    if attempts and not report.failed:
-        # The code under test caught NetworkBlockedError; the attempt still fails the test,
-        # also when it then skipped or was marked xfail (review r1 of the code, D1).
+    swallowed = _swallowed()
+    if swallowed and not report.failed:
+        # The code under test caught NetworkBlockedError or CloudFuseError; the attempt still
+        # fails the test, also when it then skipped or was marked xfail (review r1 of the
+        # code, D1).
         report.outcome = "failed"
-        report.longrepr = swallowed_message(attempts)
+        report.longrepr = swallowed
         if hasattr(report, "wasxfail"):
             del report.wasxfail
     return report

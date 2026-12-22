@@ -25,7 +25,7 @@ Any answer infra does not know is an error (exit code 1), never "protected". Tha
 | --- | --- | --- |
 | sending the [queue](log.md#sending-the-queue) to the bucket | once, before the first write, also when only the removal of the files is left | no |
 | an ordinary write, with an empty queue | **no** | no |
-| verification of the log in the bucket (a later version) | yes | yes |
+| verification of the log in the bucket ([`infra log verify-bucket`](../commands/log-verify-bucket.md)) | yes | yes |
 
 The default retention covers only objects written after it was set. An entry sent to a bucket without it would stay without a retention, so the sending stops first: nothing is sent, and the files of the queue stay. This happens when the apply of the bootstrap was interrupted between the bucket and its configuration: finish the apply of the current package, then run the command again. If the apply is finished, somebody changed the bucket: check the audit logs of the backend account and follow the break-glass procedure.
 
