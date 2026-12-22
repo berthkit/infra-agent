@@ -1,17 +1,20 @@
 """A client repository with a stage of buckets, rendered by ``render_stage`` (plan Z1.5.9a):
 ``valid/s3`` copied to a test directory, with the stage ``files`` of two buckets in dev and
 the lock of the bootstrap; the lock of modules is the one of the tests until Z1.5.1. For the
-tests of the use case and for the show under ``tofu`` (T10)."""
+tests of the use case, of ``infra render`` and for the show under ``tofu`` (T10)."""
 
 import datetime as dt
 import shutil
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from infra.adapters.catalog import load_catalogs
 from infra.adapters.fs.discovery import discover
 from infra.adapters.templates import load_templates
 from infra.app.render import RenderedStage, RenderRequest, render_stage
+from infra.cli import render as render_command
 from infra.domain.context import ContextRequest
 from infra.domain.naming import names_lock_bytes
 from render.render_data import stage_text
@@ -62,3 +65,11 @@ def run(
         modules,
         today=today,
     )
+
+
+def with_test_modules(monkeypatch: pytest.MonkeyPatch) -> None:
+    """``infra render`` with the lock of modules of the tests until this test ends; without it
+    the command ends with exit code 2 (``RENDER-SUPPORT-001``). The only place in tests/ that
+    replaces ``infra.cli.render.NO_MODULES`` (plan Z1.5.9e, E2, A5), so the lock of modules of
+    a release changes one function."""
+    monkeypatch.setattr(render_command, "NO_MODULES", LOCK)
