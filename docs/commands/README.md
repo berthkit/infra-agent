@@ -22,7 +22,8 @@ infra [--version] [--json] [--help] COMMAND [ARGS]...
 | [infra spec show](spec-show.md) | shows the specification of the bootstrap stages with its `spec_hash`, offline |
 | [infra spec schema](spec-schema.md) | prints the JSON schema of `spec.yaml` for an editor, offline |
 | `infra log` | group: the decision log ([format](../formats/log.md)) |
-| [infra log verify](log-verify.md) | checks the integrity of the project's local decision log queue, with an anchor `(seq, hash)`, offline and without writing. It does not check the log in the bucket of the backend account; that comes with a later version |
+| [infra log verify](log-verify.md) | checks the integrity of the project's local decision log queue, with an anchor `(seq, hash)`, offline and without writing. It does not check the log in the bucket of the backend account; that is `infra log verify-bucket` |
+| [infra log verify-bucket](log-verify-bucket.md) | checks the decision log of the current stage in the log bucket and the bucket's Object Lock protection; a cloud command, read-only |
 | `infra tools` | group: the external tools pinned in `tools.lock.yaml` |
 | [infra tools install](tools-install.md) | installs the tools of the lock on this host, checked, all or nothing |
 | `infra stage` | group without subcommands in this version: stages and their statuses |
@@ -30,7 +31,7 @@ infra [--version] [--json] [--help] COMMAND [ARGS]...
 
 `infra` or a group without a subcommand ends with exit code 1 (`CLI-USAGE-001`, "Missing command.") and its help on stderr; `infra <group> --help` ends with 0. `infra --help` does not list a group without subcommands.
 
-All commands of this version are local: none uses a cloud account of the client. A cloud command will pass the [account guard](../codes.md#guard-codes) before it does anything.
+One command of this version is a cloud command: `infra log verify-bucket`. It passes the [account guard](../codes.md#guard-codes) before it does anything; the other commands are local and use no cloud account of the client.
 
 ## Global options
 

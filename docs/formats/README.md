@@ -39,4 +39,5 @@ The baseline is the first published commit; changes after it get a row here.
 | Contract | Change | Kind | What to do |
 | --- | --- | --- | --- |
 | [Approval document](approval.md), log entry `approval` | new kind `resource-action` (address and action of one change of a plan, `spec_hash` and `plan_hash`, no `op_id`) | compatible (a new kind); an older `infra` cannot read it | an older `infra` stops with `LOG-ENTRY-001` on such an entry only while a query reaches it: after the next status entry of the chain it reads and writes the chain again. `infra log verify` of an older version always reports the entry; update `infra` |
+| [`--json`](../commands/README.md#--json) of `infra log verify-bucket` | new command and its `--json` data ([log-verify-bucket.md](../commands/log-verify-bucket.md)) | compatible (a new command) | nothing; a consumer reads the new fields only from this command |
 | [Stage transitions](stage-transitions.md) | new page: the table of transitions of a stage, the outcomes of `decide`, the hash of each entry; in an entry `-> held`, `spec_hash` is that of the last status entry | compatible (a new page; no field of the log changes) | none |

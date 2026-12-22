@@ -436,24 +436,68 @@ class S3DecisionLog:
             raise Failed(worker_failure_finding("request-write")) from None
 
 
-class AwsLogBackendAdapter:
-    """``AwsLogBackend`` with ``runner`` (D8, D12): the probe and ``S3DecisionLog``."""
+class _Counted:
+    """``LogRunner`` that counts the runs it passes on (plan Z1.11.7i, D6)."""
 
     def __init__(self, runner: LogRunner) -> None:
         self._runner = runner
+        self.runs = 0
+
+    def run(self, access: WorkerAccess, request_file: Path) -> bytes | WorkerFailure:
+        self.runs += 1
+        return self._runner.run(access, request_file)
+
+
+class _LockedReader:
+    """``LockedLog``: the reading half of ``S3DecisionLog``. No ``create`` and no public way
+    to the object that has it: the role ``infra-log-writer`` may write, and the subprocess
+    runs every request it gets (plan Z1.11.7i, D6, S5)."""
+
+    def __init__(self, log: S3DecisionLog, counted: _Counted) -> None:
+        self._log, self._counted = log, counted
+
+    @property
+    def local_queue(self) -> bool:
+        return False
+
+    @property
+    def runs(self) -> int:
+        return self._counted.runs
+
+    def list_chain(self, chain: ChainRef) -> Listing:
+        return self._log.list_chain(chain)
+
+    def list_project(self) -> Listing:
+        return self._log.list_project()
+
+    def read(self, chain: ChainRef, seq: int) -> bytes | None:
+        return self._log.read(chain, seq)
+
+    def read_locked(self, chain: ChainRef, seq: int) -> LockedEntry | None:
+        return self._log.read_locked(chain, seq)
+
+
+class AwsLogBackendAdapter:
+    """``AwsLogBackend`` with ``runner`` (D8, D12): the probe and ``S3DecisionLog``. One
+    counter of runs for everything it starts (plan Z1.11.7i, D6)."""
+
+    def __init__(self, runner: LogRunner) -> None:
+        self._runner = runner
+        self._counted = _Counted(runner)
 
     def probe_bucket(self, access: WorkerAccess, target: LogTarget) -> bool:
-        return probe_bucket(self._runner, access, target)
+        return probe_bucket(self._counted, access, target)
 
     def bucket_lock(self, access: WorkerAccess, target: LogTarget) -> LockResult:
-        return bucket_lock(self._runner, access, target)
+        return bucket_lock(self._counted, access, target)
 
     def open_log(
         self, access: WorkerAccess, target: LogTarget, client: str, project: str
     ) -> DecisionLog:
-        return S3DecisionLog(access, target, client, project, self._runner)
+        return S3DecisionLog(access, target, client, project, self._counted)
 
     def open_locked(
         self, access: WorkerAccess, target: LogTarget, client: str, project: str
     ) -> LockedLog:
-        return S3DecisionLog(access, target, client, project, self._runner)
+        log = S3DecisionLog(access, target, client, project, self._counted)
+        return _LockedReader(log, self._counted)

@@ -23,6 +23,7 @@ CONTEXT_COMMANDS: frozenset[tuple[str, ...]] = frozenset(
         ("blueprint", "expand"),
         ("spec", "show"),
         ("log", "verify"),
+        ("log", "verify-bucket"),
         ("validate",),
         ("render",),
     }

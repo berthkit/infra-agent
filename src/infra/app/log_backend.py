@@ -32,7 +32,7 @@ from infra.domain.log.keys import ChainRef
 from infra.domain.results import Blocked
 from infra.domain.tenancy.check import Tenancy
 from infra.ports.aws_identity import WorkerAccess
-from infra.ports.aws_log import AwsLogBackend
+from infra.ports.aws_log import AwsLogBackend, LockedLog
 from infra.ports.decision_log import (
     CreateOutcome,
     DecisionLog,
@@ -173,3 +173,20 @@ def open_log_for_read(
         if unsent:
             raise Blocked(*unsent)
     return backend.open_log(access, target, chain.client, chain.project)
+
+
+def open_log_for_verify(
+    access: WorkerAccess,
+    target: LogTarget,
+    chain: ChainRef,
+    backend: AwsLogBackend,
+    queue: QueueFactory,
+) -> LockedLog:
+    """The bucket's log of ``chain`` for a check of its protection (plan Z1.11.7i, D5): a
+    queue of the chain ``bootstrap`` that is not empty is ``Blocked`` as in
+    ``open_log_for_read``. Nothing is probed, sent or removed, and the log cannot write."""
+    if chain.environment is None:
+        unsent = unsent_findings(chain, queue(chain.client, chain.project).list_chain(chain))
+        if unsent:
+            raise Blocked(*unsent)
+    return backend.open_locked(access, target, chain.client, chain.project)

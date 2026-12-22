@@ -23,7 +23,9 @@ in the credentials step. ``CheckedLogRunner`` gives them to the adapter as its `
 
 A test that replaces ``identity.run_tool`` (``decision_log.run_tool`` for the log mode) with
 a stand-in that never starts the worker module marks it with ``stand_in``; only then are the
-checks skipped. Nothing here is a hook
+checks skipped. Only this file lifts the session's cloud fuse (``cloud_fuse.py``), in the real
+branch after ``check_before_start`` and for one run (plan Z1.11.7i, D9, F4); a stand-in never
+does. Nothing here is a hook
 in the production code (D12): the checks read the files and the answer the test already has.
 ``test_real_worker.py`` makes every test go through here (static scan) and proves the checks.
 """
@@ -35,6 +37,7 @@ from typing import Any, Final
 import pytest
 from aws_isolated import HELPER
 
+from cloud_fuse import FUSE
 from infra.adapters.aws import decision_log, identity
 from infra.adapters.aws.decision_log import WorkerLogRunner
 from infra.adapters.aws.identity import WorkerIdentitySource
@@ -111,12 +114,12 @@ def probe(
     python: Path | None = None,
 ) -> IdentityFacts | Finding:
     """``WorkerIdentitySource(timeout, python).probe`` with the checks of D18."""
-    real = _real()
-    if real:
-        check_before_start(paths)
-    result = WorkerIdentitySource(timeout, python).probe(paths, request)
-    if real:
-        check_before_caller(result, paths.directory)
+    if not _real():
+        return WorkerIdentitySource(timeout, python).probe(paths, request)
+    check_before_start(paths)
+    with FUSE.lifted():  # one run, after the checks (plan Z1.11.7i, F4)
+        result = WorkerIdentitySource(timeout, python).probe(paths, request)
+    check_before_caller(result, paths.directory)
     return result
 
 
@@ -151,12 +154,12 @@ def run_log(
     python: Path | None = None,
 ) -> bytes | WorkerFailure:
     """``WorkerLogRunner(timeout, python).run`` with the checks of D18 (condition 18)."""
-    real = _real(decision_log)
-    if real:
-        check_before_start(access.paths)
-    out = WorkerLogRunner(timeout, python).run(access, request_file)
-    if real:
-        check_log_answer(out, access.paths.directory)
+    if not _real(decision_log):
+        return WorkerLogRunner(timeout, python).run(access, request_file)
+    check_before_start(access.paths)
+    with FUSE.lifted():  # one run, after the checks (plan Z1.11.7i, F4)
+        out = WorkerLogRunner(timeout, python).run(access, request_file)
+    check_log_answer(out, access.paths.directory)
     return out
 
 
