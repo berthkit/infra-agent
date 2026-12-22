@@ -1,0 +1,70 @@
+{% macro line(spans) %}
+{% for span in spans %}
+{% if span.to %}<a href="#{{ span.to }}">{{ span.text }}</a>
+{% elif span.kind == "free" %}<bdi>{{ span.text }}</bdi>
+{% elif span.kind == "note" %}<small>{{ span.text }}</small>
+{% elif span.kind == "strong" %}<strong>{{ span.text }}</strong>
+{% else %}{{ span.text }}
+{% endif %}
+{% endfor %}
+{% endmacro %}
+<!doctype html>
+<html data-report="infra.readiness" lang="{{ lang }}">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-{{ style_hash }}'; base-uri 'none'; form-action 'none'">
+<title>{{ title }}</title>
+<style>{% include "readiness.css" %}</style>
+</head>
+<body>
+<header>
+<h1>{{ title }}</h1>
+</header>
+<main>
+{% for section in sections %}
+<section id="{{ section.id }}">
+<h2>{{ section.title }}</h2>
+{% for notice in notices %}
+<p><strong>{{ notice }}</strong></p>
+{% endfor %}
+{% for block in section.blocks %}
+{% if block.title %}
+<h3{% if block.id %} id="{{ block.id }}"{% endif %}>{{ block.title }}</h3>
+{% endif %}
+{% for spans in block.lines %}
+<p>
+{{ line(spans) }}</p>
+{% endfor %}
+{% if block.rows %}
+<table>
+{% if block.head %}
+<thead>
+<tr>
+{% for name in block.head %}
+<th>{{ name }}</th>
+{% endfor %}
+</tr>
+</thead>
+{% endif %}
+<tbody>
+{% for row in block.rows %}
+<tr{% if row.id %} id="{{ row.id }}"{% endif %}>
+{% for cell in row.cells %}
+<td>
+{% for spans in cell %}
+<div>
+{{ line(spans) }}</div>
+{% endfor %}
+</td>
+{% endfor %}
+</tr>
+{% endfor %}
+</tbody>
+</table>
+{% endif %}
+{% endfor %}
+</section>
+{% endfor %}
+</main>
+</body>
+</html>

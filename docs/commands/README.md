@@ -24,6 +24,8 @@ infra [--version] [--json] [--help] COMMAND [ARGS]...
 | `infra log` | group: the decision log ([format](../formats/log.md)) |
 | [infra log verify](log-verify.md) | checks the integrity of the project's local decision log queue, with an anchor `(seq, hash)`, offline and without writing. It does not check the log in the bucket of the backend account; that is `infra log verify-bucket` |
 | [infra log verify-bucket](log-verify-bucket.md) | checks the decision log of the current stage in the log bucket and the bucket's Object Lock protection; a cloud command, read-only |
+| `infra readiness` | group: reports on leaving AWS ([format](../formats/readiness.md)) |
+| [infra readiness render](readiness-render.md) | checks `readiness.yaml` and writes its report as one HTML page beside it, offline |
 | `infra tools` | group: the external tools pinned in `tools.lock.yaml` |
 | [infra tools install](tools-install.md) | installs the tools of the lock on this host, checked, all or nothing |
 | `infra stage` | group without subcommands in this version: stages and their statuses |

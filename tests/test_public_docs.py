@@ -56,7 +56,7 @@ def pages() -> list[str]:
 def texts() -> list[str]:
     """The text files a visitor reads besides the pages: code, workflows, the image."""
     places = [ROOT / "src", ROOT / ".github", ROOT / "docker"]
-    suffixes = {".py", ".yaml", ".yml", ".toml", ".sh", ".txt", ".lock", ""}
+    suffixes = {".py", ".yaml", ".yml", ".toml", ".sh", ".txt", ".lock", ".j2", ".css", ""}
     found = [p for place in places for p in place.rglob("*") if p.is_file()]
     found += [p for p in ROOT.glob("*") if p.is_file() and p.name not in PRIVATE_FILES]
     return sorted(

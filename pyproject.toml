@@ -165,8 +165,8 @@ source_modules = [
     "infra.__main__", "infra.adapters.aws.decision_log", "infra.adapters.aws.env",
     "infra.adapters.aws.files", "infra.adapters.aws.identity", "infra.adapters.aws.protocol",
     "infra.adapters.blueprints", "infra.adapters.catalog",
-    "infra.adapters.fs", "infra.adapters.scaleway", "infra.adapters.templates",
-    "infra.adapters.terminal", "infra.adapters.tools", "infra.app",
+    "infra.adapters.fs", "infra.adapters.report", "infra.adapters.scaleway",
+    "infra.adapters.templates", "infra.adapters.terminal", "infra.adapters.tools", "infra.app",
     "infra.cli", "infra.domain", "infra.ports",
 ]
 forbidden_modules = ["awscrt", "boto3", "botocore", "moto", "s3transfer"]
