@@ -82,6 +82,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }} # gh api and gh attestation verify, read only
         run: uv run --locked python -m infra.adapters.tools._lockgen --check --fail-on-stale
+      # A package moved, removed or made private after the merge (plan Z1.5.1a, W2).
+      - name: the lock of modules still matches its packages
+        env:
+          GH_TOKEN: ${{ github.token }} # gh api and gh attestation verify, read only
+        run: uv run --locked python -m infra.adapters.tools._lockgen.modules --check
 
   network-tests:
     name: generator network tests

@@ -164,8 +164,11 @@ class Online:
             msg = f"gh api {path}: not JSON"
             raise LockgenError(msg) from None
 
-    def manifest(self, registry: str, repository: str, reference: str) -> Manifest:
-        """The index behind a tag or digest, read with an anonymous pull token."""
+    def manifest(
+        self, registry: str, repository: str, reference: str, *, accept: str | None = None
+    ) -> Manifest:
+        """The index behind a tag or digest, read with an anonymous pull token; ``accept``
+        asks for another type, e.g. the manifest of a package of modules."""
         if registry not in _MANIFEST_HOSTS:
             msg = f"unsupported registry {registry}"
             raise LockgenError(msg)
@@ -178,7 +181,7 @@ class Online:
             msg = f"{registry}: no pull token for {repository}"
             raise LockgenError(msg) from None
         url = f"https://{_MANIFEST_HOSTS[registry]}/v2/{repository}/manifests/{reference}"
-        accept = ", ".join(sorted(INDEX_TYPES))
+        accept = accept or ", ".join(sorted(INDEX_TYPES))
         data, headers = _registry_read(url, {"Accept": accept, "Authorization": f"Bearer {token}"})
         digest = headers.get("docker-content-digest", "").removeprefix("sha256:")
         return Manifest(headers.get("content-type", ""), data, digest)
