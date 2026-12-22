@@ -1,8 +1,9 @@
 """Check readiness.yaml from its text (plan Z2.7b.2a).
 
 ``check_readiness`` runs the shared check of a human's file (``infra.domain.human_file``) and
-puts every list in one order, so the author may write them in any (D6). The order comes last:
-a finding points at the place in the file. Reading the file is an adapter's job (ADR-028).
+the rules of the report (``rules.py``), then puts every list in one order, so the author may
+write them in any (D6). The order comes last: a finding points at the place in the file.
+Reading the file is an adapter's job (ADR-028).
 """
 
 from typing import Any, cast
@@ -11,6 +12,7 @@ from pydantic import BaseModel
 
 from infra.domain.human_file import FileCheck, HumanFile, check_text
 from infra.domain.readiness.models import FIELD_NAMES, IDENTIFIER_MAPS, Model, Readiness
+from infra.domain.readiness.rules import redaction_findings, rule_findings
 from infra.domain.yaml_input import DataPath
 
 # Keys of earlier drafts of the format that infra computes or always shows (M12).
@@ -64,6 +66,10 @@ def check_readiness(text: str, shown: str) -> FileCheck[Readiness]:
     path of the file in them. Any finding gives None in place of the report, also a secret in
     a file of the right shape, so nobody can render a file with an error."""
     report, findings, parsed = check_text(text, shown, Readiness, READINESS_FILE)
+    if parsed is not None:
+        findings.extend(redaction_findings(text, parsed))
+        if report is not None:
+            findings.extend(rule_findings(report, parsed))
     if report is None or findings:
         return None, findings, parsed
     return cast(Readiness, _ordered(report)), findings, parsed
