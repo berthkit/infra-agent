@@ -1,7 +1,8 @@
 # CI for infra-agent (plan Z1.1.7): lint, types and tests on Linux for Python 3.14 and
-# 3.15 and on Windows and macOS arm64 for 3.14, in every PR (plan Z1.5.0, D1: standard
-# runners cost nothing in a public repository), and the amd64 image. Linux arm64, 3.15 on
-# Windows and macOS, and the arm64 image run in weekly.yml (plan Z1.5.0, D2; ADR-034).
+# 3.15 and on Windows for 3.14, in every PR (plan Z1.5.0, D1: standard runners cost
+# nothing in a public repository), and the amd64 image. macOS arm64 runs weekly and by hand
+# in macos-weekly.yml, outside ci-ok (ADR-025). Linux arm64, 3.15 on Windows and macOS, and
+# the arm64 image run in weekly.yml (plan Z1.5.0, D2; ADR-034).
 # No Intel job since 2026-12-16: it was most of the cost of a run.
 # No push trigger: a PR run already tests the merge commit, and a PR is merged only when
 # it is not behind main (CONTRIBUTING.md; plan Z1.1.15, P2). Run it by hand on main.
@@ -173,15 +174,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macos-26 is arm64, the macOS platform of tools.lock.yaml (ADR-025). weekly.yml
-        # copies this job as test-weekly, with Linux arm64 and no exclude (plan Z1.5.0, D4).
-        os: [ubuntu-24.04, windows-2025, macos-26]
+        # No macOS here: GitHub did not always assign a runner, and that blocked ci-ok
+        # (ADR-025). macos-weekly.yml copies this job as test-macos, and weekly.yml as
+        # test-weekly, with Linux arm64, macOS and no exclude (plan Z1.5.0, D4).
+        os: [ubuntu-24.04, windows-2025]
         python: ["3.14", "3.15"]
-        # Windows and macOS with 3.15 run in weekly.yml (plan Z1.5.0, D2).
+        # Windows with 3.15 runs in weekly.yml (plan Z1.5.0, D2).
         exclude:
           - os: windows-2025
-            python: "3.15"
-          - os: macos-26
             python: "3.15"
         include:
           # pre-commit needs PyYAML, which has no 3.15 wheels yet (ADR-009).
@@ -196,9 +196,6 @@ jobs:
           - os: windows-2025
             uv_archive: uv-x86_64-pc-windows-msvc.zip
             uv_sha256: "0cdc5b38fe5a8168ed6a25814f5ba43c21d313dd3187314fccb37b7cec46e021"
-          - os: macos-26
-            uv_archive: uv-aarch64-apple-darwin.tar.gz
-            uv_sha256: "81b811b57e4624df7ed3aac148e0359100d9962f3d9dce00aec533dc2e086731"
     env:
       INFRA_UV_ARCHIVE: ${{ matrix.uv_archive }}
       INFRA_UV_SHA256: ${{ matrix.uv_sha256 }}

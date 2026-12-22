@@ -85,13 +85,18 @@ A bump is its own commit made with `--write`, and the result of `--check` (`iden
 
 A PR that changes anything in `src/infra/adapters/tools/` or `docker/Dockerfile` runs the job `lockgen`, which rebuilds the lock files from the publishers' releases. When a publisher moved the tag of a base image, `lockgen` is red through no fault of the author: add a commit made with `--write --refresh-images`.
 
-## macOS in a pull request
+## macOS
 
-Every PR runs `test (macos-26, 3.14)` (macOS 26, arm64), a cell of the matrix `test`: the checks, the full `pytest`, `infra tools install`, `doctor` and the tests with the real tools. `ci-ok` passes only when every cell of `test` passed; no change may skip macOS.
+macOS does not run in a pull request and is not part of `ci-ok`, because GitHub did not always assign a macOS runner and that blocked merges. `macos-weekly.yml` runs `test (macos-26, 3.14)` (macOS 26, arm64) every Monday and by hand, with the steps of the job `test` of `ci.yml`: the checks, the full `pytest`, `infra tools install`, `doctor` and the tests with the real tools. `weekly.yml` runs macOS with Python 3.14 and 3.15 in its whole matrix.
+
+- **A red weekly run on macOS is a red `main`:** fix it before the next merge.
+- **A run that ended `cancelled` without a runner** proves nothing: start it again with `gh workflow run macos-weekly.yml --ref main`.
+- **A PR that changes code dependent on the operating system:** a maintainer can run the tests on macOS before the merge with `gh workflow run macos-weekly.yml --ref <branch>`.
+- **The steps have three copies:** `test` in `ci.yml`, `test-weekly` in `weekly.yml` and `test-macos` in `macos-weekly.yml`. Change all three together, `timeout-minutes` too; `tests/ci/test_workflow.py` fails when they differ.
 
 The lists of paths are `LOCK_*` and `PLATFORM_*` in `.github/scripts/changes.py`. A new file that depends on the operating system outside those paths fails `test_os_dependent_files_count_as_platform`; add its directory to the list.
 
-When no macOS runner is available, the cell ends `cancelled` and `ci-ok` says `test cancelled: cancelled or got no runner: run it again`. Run the failed jobs again. A cell stopped by `timeout-minutes` may be reported as `cancelled` too, and a new run will not help: when its log shows the steps ran until the limit, raise `timeout-minutes` in both twins, `test` in `ci.yml` and `test-weekly` in `weekly.yml`. Never change `ci.yml` or `ci_ok.py` in the blocked PR to get past it. When no runner comes for more than a day, only a maintainer's decision written in the task's `plan.md` allows the merge without a green `ci-ok`; a run on a maintainer's Mac is evidence recorded there, not a status on GitHub. After such a merge run `gh workflow run ci.yml --ref main`, or wait for the next weekly run.
+When a job of `ci.yml` gets no runner, it ends `cancelled` and `ci-ok` says `test cancelled: cancelled or got no runner: run it again`. Run the failed jobs again. A cell stopped by `timeout-minutes` may be reported as `cancelled` too, and a new run will not help: when its log shows the steps ran until the limit, raise `timeout-minutes`. Never change `ci.yml` or `ci_ok.py` in the blocked PR to get past it. When no runner comes for more than a day, only a maintainer's decision written in the task's `plan.md` allows the merge without a green `ci-ok`. After such a merge run `gh workflow run ci.yml --ref main`, or wait for the next weekly run.
 
 ## What `ci-ok` does not protect
 
