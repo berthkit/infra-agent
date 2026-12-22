@@ -64,7 +64,7 @@ def test_every_job_green_passes() -> None:
 
 
 def test_the_gate_expects_the_jobs_of_ci_yml_and_no_macos_job() -> None:
-    # Plan Z1.5.0, D1: macOS is a combination of test, with no exception of its own.
+    # macOS runs outside ci.yml, in macos-weekly.yml and weekly.yml (ADR-025).
     assert ci_ok.EXPECTED_JOBS == ("changes", "image", "lint", "lockgen", "test")
 
 
@@ -78,7 +78,7 @@ def test_a_red_or_cancelled_required_job_fails(job: str, result: str) -> None:
 @pytest.mark.parametrize("job", list(GREEN))
 @pytest.mark.parametrize("result", ["cancelled", "abandoned"])
 def test_a_job_without_a_runner_is_run_again(job: str, result: str) -> None:
-    # Plan Z1.5.0, D7: no macOS runner shows as test cancelled; same verdict, clearer reason.
+    # Plan Z1.5.0, D7: a cell without a runner shows as test cancelled; a clearer reason.
     (verdict,) = [v for v in ci_ok.decide(_needs(**{job: result}), "pull_request") if v.job == job]
     assert (verdict.ok, verdict.reason) == (False, RUN_AGAIN)
 
@@ -89,7 +89,7 @@ def test_a_skipped_required_job_fails(job: str) -> None:
     assert _decide(_needs(**{job: "skipped"}))[job] is False
 
 
-# --- changes, and macOS in every pull request (plan Z1.1.11, P4; plan Z1.5.0, D1) --------
+# --- changes, and the whole matrix in every pull request (plan Z1.1.11, P4; plan Z1.5.0) ---
 
 ALL_OUTPUTS = [PORTABLE, {"lock": "false", "platform": "true"}, EVERYTHING]
 
@@ -100,7 +100,7 @@ ALL_OUTPUTS = [PORTABLE, {"lock": "false", "platform": "true"}, EVERYTHING]
 def test_the_test_matrix_must_succeed_for_every_change(
     event: str, outputs: dict[str, str], result: str
 ) -> None:
-    # Plan Z1.5.0, W1: no change, not even a portable one, may skip macOS (a test cell).
+    # Plan Z1.5.0, W1: no change, not even a portable one, may skip a cell of test.
     needs = _needs(outputs, test=result)
     assert _decide(needs, event)["test"] is False
     assert not _passes(needs, event)
@@ -108,7 +108,7 @@ def test_the_test_matrix_must_succeed_for_every_change(
 
 @pytest.mark.parametrize("outputs", ALL_OUTPUTS, ids=repr)
 def test_an_old_macos_job_neither_stands_in_nor_may_be_skipped(outputs: dict[str, str]) -> None:
-    # Plan Z1.5.0, WI-1: test-macos is an unknown job now; it never replaces test.
+    # Plan Z1.5.0, WI-1: test-macos is no job of ci.yml; it never replaces test.
     needs = {**_needs(outputs, test="cancelled"), "test-macos": {"result": "success"}}
     assert not _passes(needs, "pull_request")
     needs = {**_needs(outputs), "test-macos": {"result": "skipped"}}
