@@ -58,6 +58,7 @@ from infra.app import guard as aws_guard
 from infra.app.guard import AwsGuardPorts
 from infra.app.scw_organization import (
     online_audit_alerts,
+    online_iam_keys_users,
     online_iam_policies,
     online_org_projects,
 )
@@ -71,9 +72,11 @@ from infra.domain.guard.scw_identity import (
     ScwIdentityCheck,
     api_key_request,
     check_key_identity,
+    not_plan_key,
     project_request,
     stops_reads,
 )
+from infra.domain.guard.scw_keys import ListedKey
 from infra.domain.guard.scw_lists import ReadCounter, ends_reads
 from infra.domain.guard.scw_profile import (
     IsolatedScwProfile,
@@ -122,12 +125,15 @@ class _Phases:
     key: IsolatedScwProfile
     scaleway: ScwGuardData | None
     found: list[Finding]  # the list of ``run``: every finding so far, without N1
-    last: tuple[Finding, ...] = ()  # the findings of the phase before
-    counter: ReadCounter = field(default_factory=ReadCounter)
-    key_clean: bool = False
-    application_id: str | None = None
-    organization_read: bool = False
-    config: ScwToolConfig | None = None
+    # Set by the phases only, so no caller can hand in a proof (plan Z1.2.5p, D16).
+    last: tuple[Finding, ...] = field(default=(), init=False)  # the findings of the phase before
+    counter: ReadCounter = field(default_factory=ReadCounter, init=False)
+    key_clean: bool = field(default=False, init=False)
+    application_id: str | None = field(default=None, init=False)
+    # Every active key of the organization, for part c; ``None``: no proof, never "no keys".
+    active_keys: tuple[ListedKey, ...] | None = field(default=None, init=False)
+    organization_read: bool = field(default=False, init=False)
+    config: ScwToolConfig | None = field(default=None, init=False)
 
 
 # The findings of a phase that ran, or ``None`` from one that may not start, which ends the
@@ -150,14 +156,24 @@ def _key_identity(now: _Phases) -> tuple[Finding, ...] | None:
 
 
 def _org_projects(now: _Phases) -> tuple[Finding, ...] | None:
-    if not now.key_clean or now.application_id is None:
+    if not now.key_clean:
         return None
+    if not now.application_id:  # the key's phase excludes it; explicit, not a missing proof only
+        return (not_plan_key(),)
     return online_org_projects(now.api, now.key, now.tenancy, now.counter)
+
+
+def _iam_keys_users(now: _Phases) -> tuple[Finding, ...] | None:
+    if ends_reads(now.last) or not now.application_id:
+        return None
+    checked = online_iam_keys_users(now.api, now.key, now.tenancy, now.counter, now.application_id)
+    now.active_keys = checked.active
+    return checked.findings
 
 
 def _iam_policies(now: _Phases) -> tuple[Finding, ...] | None:
     # Without the key's application ``check_policies`` skips the read sets of the plan role and
-    # finds nothing, though the lists then prove nothing. Today ``_org_projects`` stops first.
+    # finds nothing, though the lists then prove nothing. Today ``_iam_keys_users`` stops first.
     if ends_reads(now.last) or now.application_id is None:
         return None
     return online_iam_policies(now.api, now.key, now.tenancy, now.counter, now.application_id)
@@ -181,6 +197,7 @@ def _tofu_env(now: _Phases) -> tuple[Finding, ...] | None:
 ONLINE: Final[tuple[_Phase, ...]] = (
     _key_identity,
     _org_projects,
+    _iam_keys_users,
     _iam_policies,
     _audit_alerts,
     _tofu_env,

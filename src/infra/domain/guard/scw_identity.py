@@ -431,6 +431,11 @@ def _bearer(key: ApiKeyAnswer, tenancy: Tenancy) -> Finding | None:
         return _finding(NO_APPLICATION, message, "GetAPIKey")
     if key.application_id and not key.user_id and key.application_id in allowed:
         return None
+    return not_plan_key()
+
+
+def not_plan_key() -> Finding:
+    """``GUARD-IDENTITY-001``, also for a key that passed without its application (Z1.2.5p, D16)."""
     message = (
         "The key of the Scaleway profile does not belong to the plan application of an"
         " operator in project.yaml (it is a user's key or another application's). Use the"

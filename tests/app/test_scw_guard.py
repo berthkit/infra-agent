@@ -10,6 +10,7 @@ part f will (every check in ``DONE``) and shows what the guard hands out then.
 """
 
 from collections.abc import Callable, Mapping
+from dataclasses import fields
 from pathlib import Path
 from typing import Any
 
@@ -44,6 +45,7 @@ from infra.ports.account_guard import AccountGuard, GuardOutcome
 from infra.ports.scaleway import ScwConfigStore
 from scw_guard_fixtures import (
     ACCESS_KEY,
+    ADMIN,
     ALERT_MARK,
     ALERTS,
     APPLICATION,
@@ -56,6 +58,7 @@ from scw_guard_fixtures import (
     ORGANIZATION,
     OTHER_APPLICATION,
     OTHER_PROJECT,
+    PERSON_MARK,
     PLAN_FIELDS,
     PLAN_RULES,
     PROJECT,
@@ -67,8 +70,10 @@ from scw_guard_fixtures import (
     ScwApiStub,
     ScwFiles,
     ScwStore,
+    access_key,
     alert,
     answer,
+    application,
     backend_facts,
     backend_files,
     bootstrap_context,
@@ -77,12 +82,15 @@ from scw_guard_fixtures import (
     iam_policies,
     key_body,
     lift_n1,
+    list_body,
+    listed_key,
     policy,
     project_body,
     projects_body,
     rule,
     scw_config,
     scw_tenancy,
+    user_body,
     without_scaleway_identities,
 )
 
@@ -267,6 +275,7 @@ CHECKS = {
     "scw-profile": "check_profile",
     "profile-key-identity": "online_key_identity",
     "org-projects": "online_org_projects",
+    "iam-keys-users": "online_iam_keys_users",
     "iam-policies": "online_iam_policies",
     "audit-alerts": "online_audit_alerts",
     "tofu-env": "tool_config",
@@ -275,10 +284,12 @@ CHECKS = {
 ENVIRONMENT_ONLY = frozenset({"scw-profile"})
 # Checks called only when no finding of the earlier phases stops, N1 not counted (plan
 # Z1.2.5m, DM1, W-H2): the online phase, on the environment stage only, after it the projects,
-# the policies and the alerts of the organization (plan Z1.2.5b, D6; plan Z1.2.5n, D8; plan
-# Z1.2.5q, D7) and then the text of tofu's profile (plan Z1.2.5i, D2; after a finding of a phase
-# before them: ONLINE_FINDINGS, ORGANIZATION_FINDINGS, POLICY_FINDINGS and ALERT_FINDINGS below).
-OF_ORGANIZATION = frozenset({"org-projects", "iam-policies", "audit-alerts"})
+# the keys, the policies and the alerts of the organization (plan Z1.2.5b, D6; plan Z1.2.5p, D6;
+# plan Z1.2.5n, D8; plan Z1.2.5q, D7) and then the text of tofu's profile (plan Z1.2.5i, D2;
+# after a finding of a phase
+# before them: ONLINE_FINDINGS, ORGANIZATION_FINDINGS, KEY_FINDINGS, POLICY_FINDINGS and
+# ALERT_FINDINGS below).
+OF_ORGANIZATION = frozenset({"org-projects", "iam-keys-users", "iam-policies", "audit-alerts"})
 AFTER_THE_OTHERS = frozenset({"profile-key-identity", *OF_ORGANIZATION, "tofu-env"})
 
 
@@ -481,6 +492,17 @@ ALERTS_PATH = (
 )
 
 
+# Plan Z1.2.5p, W-S6: the people of project.yaml, each once; nobody of an answer.
+KEYS_CALLS = [
+    ("ListAPIKeys", PROJECTS_PATH.replace("/account/v3/projects", "/iam/v1alpha1/api-keys")),
+    (
+        "ListApplications",
+        PROJECTS_PATH.replace("/account/v3/projects", "/iam/v1alpha1/applications"),
+    ),
+    *(("GetUser", f"/iam/v1alpha1/users/{one}") for one in (*OPERATORS, ADMIN)),
+]
+
+
 def test_the_online_phases_read_the_key_and_the_organization_inside_the_aws_block() -> None:
     # D15: after guard_aws (its probe done, its files still there) and before N1; WM2: N1
     # alone does not hold the phase back. Plan Z1.2.5b, W-B20: exactly these requests. Plan
@@ -500,6 +522,7 @@ def test_the_online_phases_read_the_key_and_the_organization_inside_the_aws_bloc
         ("GetAPIKey", KEY_PATH),
         ("GetProject", PROJECT_PATH),
         ("ListProjects", PROJECTS_PATH),
+        *KEYS_CALLS,
         ("ListGroups", PROJECTS_PATH.replace("/account/v3/projects", "/iam/v1alpha1/groups")),
         ("ListPolicies", PROJECTS_PATH.replace("/account/v3/projects", "/iam/v1alpha1/policies")),
         *(
@@ -508,8 +531,8 @@ def test_the_online_phases_read_the_key_and_the_organization_inside_the_aws_bloc
         ),
         ("ListCustomAlertRules", ALERTS_PATH),
     ]
-    assert api.secrets == [SECRET_KEY] * 9
-    assert seen == [(1, False)] * 9
+    assert api.secrets == [SECRET_KEY] * 14
+    assert seen == [(1, False)] * 14
     assert outcome.scaleway == ONLINE_DATA  # W-V7: the only case with the online fields
     assert store.closed
 
@@ -617,7 +640,8 @@ def test_a_finding_of_the_organization_stops_tofu(
 ) -> None:
     # W-B13: the data of the key stays, because the key passed; also without N1 no file with
     # the secret and no environment. A finding on the second page ends the list. W-N15: the
-    # policies (5 requests) and the alerts (1) are read unless the finding ends the reads.
+    # keys and people (5 requests), the policies (5) and the alerts (1) are read unless the
+    # finding ends the reads.
     if lifted:
         lift_n1(monkeypatch)
     called, scw_store, api = spies(monkeypatch), ScwStore(), ScwApiStub(projects=pages)
@@ -625,10 +649,123 @@ def test_a_finding_of_the_organization_stops_tofu(
     outcome = run(eu_context(), scw_tenancy(), Store(), source, api=api, scw_store=scw_store)
     assert sorted(called) == sorted(DONE - {"tofu-env"} - (AFTER_PROJECTS if ends else set()))
     assert sorted(codes(outcome)) == sorted([found] if lifted else [found, "GUARD-INCOMPLETE-001"])
-    reads = 2 + len(pages) + (0 if ends else 6)
+    reads = 2 + len(pages) + (0 if ends else 11)
     assert (len(api.calls), outcome.scaleway) == (reads, ONLINE_DATA)
     assert (scw_store.materialized, outcome.tool_env, outcome.worker) == ([], None, None)
     assert FOREIGN_PROJECT not in repr(outcome) and PROJECT_NAME not in repr(outcome)
+
+
+# --- the keys, applications and people of the organization (plan Z1.2.5p, D6, D7, D15, D19) -----
+
+DOWN, EXPIRED_KEY = transport_finding("GetUser"), answer(b"", 401)
+FULL_PAGES = [answer(list_body("api_keys", [listed_key(n)], 99)) for n in range(60)]
+EXCHANGED = [
+    answer(list_body("api_keys", [listed_key()], 2)),
+    answer(list_body("api_keys", [listed_key(2, created_at="2026-12-11T10:05:01Z")], 2)),
+]
+STRANGER = iam_id(98)  # a bearer and an application no request may name (W-S6)
+# The change, the codes, the requests of the phase, whether it ends the reads and whether the
+# list of keys is a proof (W-A3, W-S1).
+KEY_FINDINGS = [
+    pytest.param(
+        {
+            "keys": [listed_key(), listed_key(1, application_id=None, user_id=STRANGER)],
+            "applications": [application(APPLICATION), application(STRANGER)],
+        },
+        ["GUARD-ORG-002", "GUARD-ORG-003"],
+        5,
+        False,
+        True,
+        id="strangers",
+    ),
+    pytest.param(
+        {"keys": [listed_key(), listed_key(1, expires_at=None)]},
+        ["GUARD-SESSION-004"],
+        5,
+        False,
+        True,
+        id="undated",
+    ),
+    pytest.param(
+        {"users": {OPERATORS[0]: answer(b"", 404), ADMIN: answer(user_body(ADMIN, mfa=False))}},
+        ["GUARD-IDENTITY-010", "GUARD-MFA-003"],
+        5,
+        False,
+        True,
+        id="people",
+    ),
+    pytest.param({"keys": []}, ["GUARD-API-006"], 5, False, False, id="no-own-key"),
+    pytest.param(
+        {"lists": {"ListAPIKeys": EXCHANGED}}, ["GUARD-API-003"], 6, False, False, id="exchanged"
+    ),
+    pytest.param(
+        {"lists": {"ListAPIKeys": answer(b"{}")}}, ["GUARD-API-003"], 5, False, False, id="keys-003"
+    ),
+    pytest.param(
+        {"lists": dict.fromkeys(("ListAPIKeys", "ListApplications", "GetUser"), answer(b"", 403))},
+        ["GUARD-API-002"] * 3,
+        5,
+        False,
+        False,
+        id="all-403",
+    ),
+    pytest.param(
+        {"lists": {"ListAPIKeys": FULL_PAGES}}, ["GUARD-API-005"], 59, True, False, id="keys-005"
+    ),
+    *(
+        pytest.param({"lists": {name: given}}, [code], reads, True, reads > 1, id=f"{name}-{code}")
+        for name, reads in (("ListAPIKeys", 1), ("ListApplications", 2), ("GetUser", 3))
+        for given, code in ((DOWN, "GUARD-API-001"), (EXPIRED_KEY, "GUARD-API-004"))
+    ),
+]
+
+
+@pytest.mark.parametrize("lifted", [False, True], ids=["n1", "every-check-done"])
+@pytest.mark.parametrize(("change", "found", "reads", "ends", "proof"), KEY_FINDINGS)
+def test_a_finding_of_the_keys_or_the_people_stops_tofu(
+    monkeypatch: pytest.MonkeyPatch,
+    change: dict[str, Any],
+    found: list[str],
+    reads: int,
+    ends: bool,
+    proof: bool,
+    lifted: bool,
+) -> None:
+    if lifted:
+        lift_n1(monkeypatch)
+    phases: list[scw_guard._Phases] = []
+    real = scw_guard._run_phases
+
+    def watching(online: Any, now: scw_guard._Phases) -> None:
+        phases.append(now)
+        real(online, now)
+
+    monkeypatch.setattr(scw_guard, "_run_phases", watching)
+    called, scw_store, api = spies(monkeypatch), ScwStore(), ScwApiStub(**change)
+    source = Source(backend_facts())
+    outcome = run(eu_context(), scw_tenancy(), Store(), source, api=api, scw_store=scw_store)
+    after = {"iam-policies", "audit-alerts"} if ends else set()
+    assert sorted(called) == sorted(DONE - {"tofu-env"} - after)
+    assert sorted(codes(outcome)) == sorted([*found, *([] if lifted else ["GUARD-INCOMPLETE-001"])])
+    assert (len(api.calls), outcome.scaleway) == (3 + reads + (0 if ends else 6), ONLINE_DATA)
+    assert (scw_store.materialized, outcome.tool_env, outcome.worker) == ([], None, None)
+    (now,) = phases
+    assert (now.active_keys is not None) == proof
+    for value in (STRANGER, access_key(1), access_key(2), PERSON_MARK, IAM_MARK):
+        assert value not in repr(outcome) and value not in repr(api.calls)
+
+
+@pytest.mark.parametrize("left", [0, 1, 2, 3, 4])
+def test_the_counter_holds_the_applications_and_the_people_too(left: int) -> None:
+    # D7: after one page of projects and 59 - ``left`` of keys, ``left`` requests are free.
+    pages = 59 - left
+    keys = [answer(list_body("api_keys", [listed_key(n)], pages)) for n in range(pages)]
+    api = ScwApiStub(lists={"ListAPIKeys": keys})
+    outcome = run(eu_context(), scw_tenancy(), Store(), Source(backend_facts()), api=api)
+    (one,) = (one for one in outcome.findings if one.code == "GUARD-API-005")
+    operation = "ListApplications" if left == 0 else "GetUser" if left < 4 else "ListGroups"
+    assert (one.location, len(api.calls)) == (Location(field=f"scaleway-api {operation}"), 62)
+    assert ("Delete the expired API keys" in one.message) == (left < 4)
 
 
 # --- the IAM policies of the organization (plan Z1.2.5n, D6-D8; W-N1, W-N7, W-N13, W-N15) -------
@@ -692,8 +829,8 @@ def test_a_finding_of_the_policies_or_the_alerts_stops_tofu(
     reads: int,
     lifted: bool,
 ) -> None:
-    # ``reads``: the requests after the list of projects; the first finding of a read ends its
-    # phase, and no answer or a 401 in the policies leaves the alerts unread (D7).
+    # ``reads``: the requests after the projects, the keys and the people; the first finding of a
+    # read ends its phase, and no answer or a 401 in the policies leaves the alerts unread (D7).
     if lifted:
         lift_n1(monkeypatch)
     called, scw_store, api = spies(monkeypatch), ScwStore(), ScwApiStub(**change)
@@ -702,7 +839,7 @@ def test_a_finding_of_the_policies_or_the_alerts_stops_tofu(
     ends = reads < 6 and found[0] in ("GUARD-API-001", "GUARD-API-004")
     assert sorted(called) == sorted(DONE - {"tofu-env"} - ({"audit-alerts"} if ends else set()))
     assert sorted(codes(outcome)) == sorted([*found, *([] if lifted else ["GUARD-INCOMPLETE-001"])])
-    assert (len(api.calls), outcome.scaleway) == (3 + reads, ONLINE_DATA)
+    assert (len(api.calls), outcome.scaleway) == (8 + reads, ONLINE_DATA)
     assert (scw_store.materialized, outcome.tool_env, outcome.worker) == ([], None, None)
     for value in (IAM_MARK, "IAMManager", ALERT_MARK, "principalId", *OPERATORS):
         assert value not in repr(outcome)
@@ -729,7 +866,7 @@ def test_one_counter_holds_every_request_of_the_organization(
     # policies they are not asked for, and nothing is ready for tofu.
     lift_n1(monkeypatch)
     called = spies(monkeypatch)
-    numbers = range(100, 160 - pages - 3 + over)
+    numbers = range(100, 160 - pages - 8 + over)
     held = [policy(n, *OPERATOR_RULES, user_id=OPERATORS[0]) for n in numbers]
     if over < 2:
         held[-1] = policy(numbers[-1], *PLAN_RULES, application_id=APPLICATION)
@@ -940,6 +1077,7 @@ ORDER = [
     "scw-env",
     "profile-key-identity",
     "org-projects",
+    "iam-keys-users",
     "iam-policies",
     "audit-alerts",
     "tofu-env",
@@ -969,7 +1107,7 @@ def test_a_warning_of_an_offline_phase_stops_nothing_and_stays_in_the_result(
     )
     n1 = [] if lifted else ["GUARD-INCOMPLETE-001"]
     assert sorted(codes(outcome)) == sorted(["GUARD-REGION-002", "TEST-EU-001", *n1])
-    assert (called, len(api.calls), outcome.scaleway) == (ORDER, 9, ONLINE_DATA)
+    assert (called, len(api.calls), outcome.scaleway) == (ORDER, 14, ONLINE_DATA)
     assert outcome.tool_env == (SCW_TOOL_ENV if lifted else None)
     assert (outcome.worker is not None, len(scw_store.materialized)) == (lifted, int(lifted))
 
@@ -980,7 +1118,7 @@ def test_a_warning_of_an_offline_phase_stops_nothing_and_stays_in_the_result(
         pytest.param(
             "online_key_identity",
             ScwIdentityCheck(()),
-            [],
+            ["GUARD-IDENTITY-001"],  # Z1.2.5p, D16: explicit, not only a missing proof
             "profile-key-identity",
             id="no-application",
         ),
@@ -1078,6 +1216,8 @@ def test_tofus_profile_needs_the_proof_that_the_organization_was_read() -> None:
 @pytest.mark.parametrize(
     ("phase", "application_id", "last"),
     [
+        pytest.param(scw_guard._iam_keys_users, None, (), id="keys-without-the-application"),
+        pytest.param(scw_guard._iam_keys_users, APPLICATION, (READS_ENDED,), id="keys-after-end"),
         pytest.param(scw_guard._iam_policies, None, (), id="policies-without-the-application"),
         pytest.param(scw_guard._audit_alerts, APPLICATION, (READS_ENDED,), id="alerts-after-end"),
     ],
@@ -1088,6 +1228,25 @@ def test_a_phase_that_may_not_start_reads_nothing_and_leaves_no_proof(
     now, api = phases_of(), ScwApiStub()
     now.api, now.key_clean, now.application_id, now.last = api, True, application_id, last
     assert (phase(now), api.calls, now.organization_read) == (None, [], False)
+    assert now.active_keys is None
+
+
+def test_no_proof_can_be_given_to_the_shared_object() -> None:
+    # Plan Z1.2.5p, D16, W-A4: only the phases set these fields.
+    given = {one.name for one in fields(scw_guard._Phases) if one.init}
+    assert given == {"api", "tenancy", "key", "scaleway", "found"}
+
+
+@pytest.mark.parametrize("nobody", [None, ""])
+def test_a_clean_key_without_its_application_is_identity_001_and_reads_nothing(
+    nobody: str | None,
+) -> None:
+    # The deferred remark 6 of impl-rv Z1.2.5n.
+    now, api = phases_of(), ScwApiStub()
+    now.api, now.key_clean, now.application_id = api, True, nobody
+    found = scw_guard._org_projects(now)
+    assert found is not None
+    assert ([one.code for one in found], api.calls) == (["GUARD-IDENTITY-001"], [])
 
 
 @pytest.mark.parametrize("stop", [RuntimeError, KeyboardInterrupt])
