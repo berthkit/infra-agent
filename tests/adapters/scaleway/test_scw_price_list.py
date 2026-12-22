@@ -223,6 +223,7 @@ def test_the_list_is_put_together_from_its_pages() -> None:
         [part(PRODUCTS[:30]), part(PRODUCTS[29:])],  # a product again
         [part([*PRODUCTS, PRODUCTS[0]], 51)],
         [part(PRODUCTS[:30]), part(PRODUCTS[30:], 51)],  # another total
+        [part(PRODUCTS[:30], 51), part(PRODUCTS[30:])],  # and one that the products reach
         [part(PRODUCTS, 49)],
         [part([{"sku": f"/x/{n}"}], 21) for n in range(21)],  # more than 20 pages
         [{"products": PRODUCTS}],
