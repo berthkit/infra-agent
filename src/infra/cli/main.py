@@ -19,7 +19,9 @@ from infra.adapters.blueprints import load_blueprints
 from infra.adapters.catalog import load_catalogs
 from infra.adapters.fs.discovery import discover, logical_cwd
 from infra.adapters.fs.paths import RepoRoot
+from infra.adapters.fs.readiness_files import ReadinessFiles
 from infra.adapters.fs.repo_files import LocalRepoFiles
+from infra.adapters.report import load_report
 from infra.adapters.tools import doctor as tool_doctor
 from infra.adapters.tools import install as tool_install
 from infra.adapters.tools.lock import TOOL_NAMES
@@ -27,6 +29,7 @@ from infra.app.blueprint import ExpandRequest, run_expand
 from infra.app.context import resolve_context
 from infra.app.init import run_init
 from infra.app.log_verify import LogVerifyRequest, run_log_verify
+from infra.app.readiness_render import render_report
 from infra.app.spec_show import run_spec_show
 from infra.app.validate import ValidateRequest, run_validate
 from infra.cli.cloud import local_command
@@ -384,6 +387,38 @@ def build_app() -> typer.Typer:
         return CommandResult(findings=warnings, data=result.data(), text=result.text())
 
     app.add_typer(log, name="log")
+
+    readiness = _new_typer("Reports on leaving AWS.")
+    readiness.callback(invoke_without_command=True)(_require_subcommand)
+
+    @readiness.command(
+        "render",
+        cls=_PlainUsage,
+        help=(
+            "Check the readiness file FILE and write its report as one HTML page beside it, "
+            "with the same name and .html. Offline; replaces only an older report."
+        ),
+    )
+    @local_command("reads one file and writes the report beside it, offline")
+    def readiness_render(
+        file: Annotated[
+            Path,
+            typer.Argument(
+                help="The data of the report, e.g. readiness.yaml.",
+                metavar="FILE",
+                show_default=False,
+            ),
+        ],
+    ) -> CommandResult:
+        if file.suffix != ".yaml":
+            raise typer.BadParameter("must be a file with the extension .yaml", param_hint="FILE")
+        files = ReadinessFiles(file)
+        report = render_report(files.read(), files.source.name, load_report())
+        files.write(report.html)
+        path = sanitize_text(file.with_suffix(".html").as_posix())
+        return CommandResult(data=report.data(path), text=report.text(path))
+
+    app.add_typer(readiness, name="readiness")
 
     # Groups without a command yet stay out of the help until their first command (audit
     # 2026-11-24, D2); tests/cli/test_command_kinds.py ties hidden to empty.

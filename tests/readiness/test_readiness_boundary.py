@@ -1,6 +1,7 @@
 """The report and the catalogue: no import, and the same words (plan Z2.7b.2a, D2, W3, W4)."""
 
 import ast
+import shutil
 from pathlib import Path
 from typing import Any, Literal, get_args
 
@@ -11,6 +12,7 @@ from pydantic import TypeAdapter
 import infra.domain.catalog
 import infra.domain.spec
 from infra.adapters.catalog import load_catalogs
+from infra.cli.main import main
 from infra.domain.catalog import models as catalog
 from infra.domain.catalog.sizes import SIZES
 from infra.domain.readiness import values as v
@@ -26,12 +28,27 @@ def words(annotation: Any) -> set[str]:
 
 def test_the_report_never_reaches_the_catalogue() -> None:
     graph = grimp.build_graph("infra", cache_dir=None)
-    ours = "infra.domain.readiness"
-    assert graph.find_modules_directly_imported_by(f"{ours}.check")
-    for other in ("domain.catalog", "adapters.catalog", "domain.spec.platform"):
-        other = f"infra.{other}"
-        assert other in graph.modules
-        assert not graph.chain_exists(importer=ours, imported=other, as_packages=True), other
+    ours = ("domain.readiness", "app.readiness_render", "adapters.report")
+    for name in (*ours, "adapters.fs.readiness_files"):
+        assert graph.find_modules_directly_imported_by(f"infra.{name}") or name == ours[0]
+        for other in ("domain.catalog", "adapters.catalog", "domain.spec.platform"):
+            assert f"infra.{other}" in graph.modules
+            chain = {"importer": f"infra.{name}", "imported": f"infra.{other}"}
+            assert not graph.chain_exists(**chain, as_packages=True), chain
+
+
+def test_the_command_works_without_a_catalogue(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(*_: object) -> None:
+        raise AssertionError("the report read the catalogue")
+
+    monkeypatch.setattr("infra.cli.main.load_catalogs", broken)
+    monkeypatch.setattr("infra.adapters.catalog.catalog_dir", broken)
+    load_catalogs.cache_clear()
+    source = tmp_path / "readiness.yaml"
+    shutil.copy(Path(__file__).parents[1] / "fixtures/readiness/synthetic.yaml", source)
+    assert main(["readiness", "render", str(source)]) == 0
 
 
 def test_outside_is_a_word_of_the_report_only() -> None:

@@ -48,6 +48,7 @@ LOCAL_COMMANDS: frozenset[Path] = frozenset(
         ("doctor",),
         ("init",),
         ("log", "verify"),
+        ("readiness", "render"),
         ("spec", "schema"),
         ("spec", "show"),
         ("tools", "install"),
@@ -323,6 +324,7 @@ def test_the_help_lists_no_hidden_group(capsys: pytest.CaptureFixture[str]) -> N
         "blueprint",
         "spec",
         "log",
+        "readiness",
         "tools",
     ]
 
@@ -333,7 +335,8 @@ def test_a_group_is_hidden_exactly_when_it_has_no_command() -> None:
         for path, cmd in walk(typer.main.get_command(build_app()))
         if path and is_group(cmd)
     }
-    assert set(groups) == {("spec",), ("stage",), ("state",), ("log",), ("blueprint",), ("tools",)}
+    names = ("blueprint", "log", "readiness", "spec", "stage", "state", "tools")
+    assert set(groups) == {(name,) for name in names}
     assert {path: cmd.hidden for path, cmd in groups.items()} == {
         path: not cmd.commands for path, cmd in groups.items()
     }
