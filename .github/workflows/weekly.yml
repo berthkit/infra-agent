@@ -4,7 +4,8 @@
 # Also what ci.yml leaves out of a pull request (plan Z1.5.0, D2): Linux arm64, Python
 # 3.15 on Windows and macOS (in the whole test matrix, test-weekly) and the arm64 image,
 # with the same steps as ci.yml (tests/ci/test_workflow.py). No ci-ok here, so it never
-# gates a merge; a red job is fixed in the next pull request.
+# gates a merge; a red job is fixed in the next pull request, a red macOS cell before the
+# next merge, like a red macos-weekly.yml (ADR-025).
 # No secrets beyond the read-only GITHUB_TOKEN.
 name: weekly
 

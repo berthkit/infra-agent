@@ -9,9 +9,9 @@ Writes two outputs to GITHUB_OUTPUT:
   publishers and verifies every package of a module;
 - platform=true when OS-dependent code or its tests changed (PLATFORM_PREFIXES,
   PLATFORM_PATHS: processes, signals, paths, the tool install, the network guard, the
-  rendered bytes, the Python and dependency pins, ci.yml). Since plan Z1.5.0 every pull
-  request runs macOS in the test matrix, so no job depends on it: ci-ok only checks that
-  it is true or false.
+  rendered bytes, the Python and dependency pins, ci.yml). No job depends on it: macOS runs
+  weekly and by hand (macos-weekly.yml, ADR-025), and ci-ok only checks that it is true or
+  false.
 
 On workflow_dispatch both are true, without git; ci.yml does not run on push. On
 pull_request the checkout is the merge commit of the PR (fetch-depth 2), so the diff with
