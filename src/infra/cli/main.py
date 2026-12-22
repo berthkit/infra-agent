@@ -44,6 +44,7 @@ from infra.cli.context_options import (
 from infra.cli.exit_codes import ExitCode, exit_code_for
 from infra.cli.log_verify_bucket import parse_anchor, register_verify_bucket
 from infra.cli.output import CommandResult, Envelope, render_findings, render_json
+from infra.cli.readiness_price import register_price
 from infra.cli.render import register_render
 from infra.cli.terminal import prompting
 from infra.cli.trace import format_trace
@@ -407,6 +408,7 @@ def build_app(*, cloud: CloudPorts | None = None) -> typer.Typer:
         path = sanitize_text(file.with_suffix(".html").as_posix())
         return CommandResult(data=report.data(path), text=report.text(path))
 
+    register_price(readiness, _PlainUsage)
     app.add_typer(readiness, name="readiness")
 
     # Groups without a command yet stay out of the help until their first command (audit

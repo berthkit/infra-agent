@@ -26,7 +26,13 @@ def words(annotation: Any) -> set[str]:
     return set(get_args(annotation))
 
 
-PRICES = ("domain.pricing.scaleway", "ports.price_list", "adapters.scaleway.price_list")
+PRICES = (
+    "domain.pricing.scaleway",
+    "ports.price_list",
+    "adapters.scaleway.price_list",
+    "adapters.price_list",
+    "app.readiness_price",
+)
 
 
 def test_the_report_never_reaches_the_catalogue() -> None:

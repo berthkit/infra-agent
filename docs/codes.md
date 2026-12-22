@@ -151,7 +151,7 @@ The content of a readiness report ([readiness.md](formats/readiness.md)) and the
 
 ## PRICING codes
 
-The public price list of the target (`infra readiness price`). Severity `error`, exit code 1, `source` `pricing`. No row is printed. The message never holds a part of the answer.
+The public price list of the target ([infra readiness price](commands/readiness-price.md)). Severity `error`, exit code 1, `source` `pricing`. No row is printed. The message never holds a part of the answer.
 
 | Code | When | What to do |
 | --- | --- | --- |

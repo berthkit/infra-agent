@@ -578,6 +578,30 @@ def test_the_client_is_built_without_arguments_and_certifi_read_once() -> None:
     assert found == {"adapters/scaleway/http.py: certifi.where"}
 
 
+def test_the_price_list_has_one_door_without_a_secret() -> None:
+    # Plan Z2.6.1, D2: the scan of cli/ above sees no module of adapters/, so the one that
+    # composes the public client is held here: what it takes, and who takes it.
+    door = SRC / "adapters" / "price_list.py"
+    assert cloud_references(_parse(door), "infra.adapters") == {
+        "infra.adapters.scaleway.http.ScwPublicApi",
+        "infra.adapters.scaleway.price_list.ScwPriceList",
+    }
+    wanted = frozenset({"public_price_list", "price_list", "ScwPublicApi", "ScwPriceList"})
+    users = {
+        path.relative_to(SRC).as_posix(): references(_parse(path), wanted)
+        for path in _sources()
+        if path != door and references(_parse(path), wanted)
+    }
+    assert users == {"cli/readiness_price.py": {"public_price_list"}}
+    outside = {
+        path.relative_to(SRC).as_posix()
+        for path in _sources("adapters")
+        if not path.is_relative_to(SRC / "adapters" / "scaleway")
+        and any("scaleway" in name for name in cloud_references(_parse(path), "infra.adapters"))
+    }
+    assert outside == {"adapters/price_list.py"}  # no second door
+
+
 def test_the_tls_scans_hit_and_miss() -> None:
     hits = {
         "import urllib.request": {"urllib.request"},

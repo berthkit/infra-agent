@@ -177,7 +177,7 @@ One row for each resource, also for one without an assessment.
 
 ### `cost`
 
-Each field is a list of rows or not assessed. An amount is `{status: "known", amount, currency, basis, origin, claim, sources}` or `{status: "unknown", reason}`, never zero for a missing price. A `monthly` amount also has `period` and `method`: `{status: "known", amount, currency, basis, period, method, origin, claim, sources}` with *Period* and *CostMethod*. There are no sums in the file.
+Each field is a list of rows or not assessed. An amount is `{status: "known", amount, currency, basis, origin, claim, sources}` or `{status: "unknown", reason}`, never zero for a missing price. A `monthly` amount also has `period` and `method`: `{status: "known", amount, currency, basis, period, method, origin, claim, sources}` with *Period* and *CostMethod*. There are no sums in the file. [`infra readiness price`](../commands/readiness-price.md) prints the rows of `target` that it has a price for.
 
 | Field | Value |
 | --- | --- |
