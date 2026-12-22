@@ -6,8 +6,8 @@ looked up at the call. tests/conftest.py replaces ``_Tree`` for the whole sessio
 subclass that refuses an argv naming the worker module before any process exists, on every
 way there: ``main([...])`` without ``app=``, ``build_app()`` without ``cloud=``, the module's
 ``app``, a spy that passes a call on to the real runner, a new adapter. One layer, not also a
-replacement of ``run_tool`` in the adapters (plan-rv Architekt Fable, minor 2; S12). Only
-``tests/adapters/aws/real_worker.py`` lifts it, for one run after the checks of D18 (F4).
+replacement of ``run_tool`` in the adapters. Only ``tests/adapters/aws/real_worker.py`` lifts
+it, for one run after the checks of D18 (F4).
 
 A refusal is recorded before ``CloudFuseError`` is raised, so the test fails also when the
 code under test swallows it (``main()`` turns it into ``CLI-INTERNAL-001``): the hooks of
@@ -59,6 +59,7 @@ class Fuse:
         self._patch: pytest.MonkeyPatch | None = None
         self._lifted = 0
         self.home: Path | None = None
+        self.tflint_plugins = Path.home() / ".tflint.d" / "plugins"  # real home: before install()
 
     @property
     def active(self) -> bool:
