@@ -750,13 +750,16 @@ class Equivalent(_CatalogModel):
             one.id: [_EFFECTS.index(getattr(one.profile, key).effect) for key in chosen.aspects]
             for one in self.options
         }
-        mine = ranks.pop(option.id)
+        mine = ranks[option.id]
         if first.value != "full" and any(
             a < b for other in ranks.values() for a, b in zip(mine, other, strict=True)
         ):
             return "another option has a better effect on an aspect"
-        if option is not first and mine in ranks.values():
+        if mine in [ranks[one.id] for one in self.options[: self.options.index(option)]]:
             return "of options with equal effects only the first one is recommended"
+        lost = option.profile is not None and option.profile.compatibility.effect == "loss"
+        if priority == "fewest-changes" and lost and not chosen.conditions:
+            return "an option with a loss of compatibility needs conditions"
         return None
 
 

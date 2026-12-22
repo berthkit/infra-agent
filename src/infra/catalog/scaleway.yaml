@@ -768,7 +768,7 @@ equivalents:
           versions: {state: "differs", sources: [], reason: null}
           limits: {state: "differs", sources: [], reason: null}
         profile:
-          compatibility: {effect: "neutral", text: "For strict compatibility with all features of PostgreSQL the documentation names this service instead of Serverless SQL Databases. The extensions of AWS are missing.", sources: ["scw-rdb-extensions", "scw-sql-differences"]}
+          compatibility: {effect: "neutral", text: "For strict compatibility with all features of PostgreSQL the documentation names this service instead of Serverless SQL Databases. Features of AWS alone, such as its extensions, are listed with the differences.", sources: ["scw-rdb-extensions", "scw-sql-differences"]}
           migration: {effect: "neutral", text: "Data comes in with a dump and restore, or without downtime with logical replication into PostgreSQL 16 or higher.", sources: ["scw-rdb-migration", "scw-rdb-replication"]}
           operations: {effect: "neutral", text: "A managed service: Scaleway provisions the database and handles its high availability and automated backups.", sources: ["scw-rdb-faq"]}
           scaling: {effect: "loss", text: "The node type is changed by hand, with several seconds of unavailability. Aurora serverless scales and pauses by itself.", sources: ["aws-aurora-pause", "aws-aurora-serverless", "scw-rdb-nodes"]}
@@ -838,7 +838,7 @@ equivalents:
           limits: {state: "differs", sources: [], reason: null}
         profile:
           compatibility: {effect: "loss", text: "The service must handle requests over HTTP, HTTP/2, WebSockets or gRPC, need no persistent local storage and have an image for linux/amd64.", sources: ["scw-container-faq", "scw-container-limits"]}
-          migration: {effect: "neutral", text: "An image that meets the conditions runs as it is: its port, vCPU and memory are settings of the container, and there is no server to provision.", sources: ["scw-container-faq", "scw-container-limits"]}
+          migration: {effect: "neutral", text: "The task definition is not used: its values, such as the port, vCPU and memory, have to be entered again as settings of the container. An image that meets the conditions is used as it is, and there is no server to provision.", sources: ["aws-ecs-task-definition", "scw-container-faq", "scw-container-limits"]}
           operations: {effect: "neutral", text: "There are no servers to provision, scale or maintain, as with Fargate.", sources: ["aws-fargate", "scw-container-faq"]}
           scaling: {effect: "neutral", text: "The platform starts and stops instances of the container with the load. Amazon ECS changes the number of tasks automatically by scaling policies.", sources: ["aws-ecs-scaling", "scw-container-faq"]}
           security: {effect: "loss", differences: ["container-network-filtering", "container-no-disk-encryption"], sources: []}

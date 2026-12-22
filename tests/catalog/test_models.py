@@ -882,6 +882,8 @@ RECOMMENDED_REJECTED: list[tuple[dict[str, Any], Edit, str]] = [
     # Worse on one of two aspects, and better on the other one.
     (TWO, _set((*OTHER, "operations"), LOSS), "a better effect on an aspect"),
     (TWO, _set(("recommended", "fewest-changes", "option"), "second-store"), "with equal effects"),
+    # A loss of compatibility for fewest-changes, without what the service must fit.
+    (TWO, _set(("options", 0, "profile", "compatibility"), LOSS), "needs conditions"),
     (TWO, _set((*MOST, "conditions"), ["x-boundary"]), CONDITION),
     (TWO, _set((*MOST, "conditions"), ["x-keys"]), CONDITION),
 ]
@@ -906,6 +908,21 @@ def test_the_model_rejects_a_recommendation(section: dict[str, Any], edit: Edit,
 )
 def test_the_accepted_recommendations(section: dict[str, Any], edits: tuple[Edit, ...]) -> None:
     assert catalog_problems(catalog(_trial(section, *edits))) == []
+
+
+def test_a_loss_of_compatibility_with_conditions_is_accepted() -> None:
+    value = _trial(TWO, _set(("options", 0, "profile", "compatibility"), LOSS))
+    value["equivalents"]["s3"]["recommended"]["fewest-changes"]["conditions"] = ["x-fact"]
+    assert catalog_problems(catalog(value)) == []
+
+
+def test_the_earliest_of_equal_options_is_recommended() -> None:
+    """The first option is worse, the second and the third are equal: the second one stands."""
+    third = {**TWO["options"][1], "id": "third-store", "target": "Third Store"}
+    section = {**TWO, "options": [*TWO["options"], third]}
+    assert catalog_problems(catalog(_trial(section))) == []
+    with pytest.raises(ValidationError, match="with equal effects"):
+        catalog(_trial(section, _set((*MOST, "option"), "third-store")))
 
 
 def _change(index: int, states: dict[str, Any], *facts: str, **profile: dict[str, Any]) -> Edit:
@@ -954,6 +971,11 @@ def test_the_check_of_the_protective_aspects(edit: Edit, problem: str, weaker: s
     assert catalog_problems(catalog(_trial(TWO, edit))) == expected + computed
     stated = _set((*MOST, "weaker"), weaker.split(", ") if weaker else [])
     assert catalog_problems(catalog(_trial(TWO, edit, stated))) == expected
+
+
+def test_a_weaker_the_data_do_not_give_is_rejected() -> None:
+    value = _trial(TWO, _set((*MOST, "weaker"), ["security"]))
+    assert catalog_problems(catalog(value)) == [AT + "most-managed: weaker is empty"]
 
 
 def test_weaker_compares_with_the_first_option() -> None:

@@ -26,6 +26,7 @@ from infra.domain.catalog.allowed_types import TYPE_MODES
 from infra.domain.catalog.models import (
     AWS_SERVICES,
     PARAMETERS,
+    PROTECTION_PARAMETERS,
     AspectEffect,
     AwsService,
     Catalog,
@@ -644,6 +645,7 @@ def test_each_source_of_scaleway_names_what_it_says() -> None:
         "scw-storage-classes": ("3 Availability Zones", "varies by region"),
         "scw-container-limits": ("6000 mvCPU", "12228 MB", "60 minutes"),
         "aws-fargate-tasks": ("32 vCPU", "244 GB"),
+        "scw-k8s-service": ("within 30 days",),
         "aws-fargate-storage": ("1.4.0 or later",),
         "aws-fargate-network": ("up to 5 security groups",),
     }.items():
@@ -959,6 +961,15 @@ def test_the_profiles_and_the_recommendations() -> None:
             else:  # no choice: no reason, no condition and nothing weaker
                 assert row[2:] == [equivalent.options[0].id, "-", "-", "-"], service
     assert (effects, chosen) == (PROFILES, RECOMMENDED)
+    texts = {(o.id, aspect): e.text for o, aspect, e in _aspects() if isinstance(e, AspectEffect)}
+    for key, words in {
+        ("managed-postgres", "compatibility"): "are listed with the differences",
+        ("managed-postgres", "migration"): "PostgreSQL 16 or higher",
+        ("serverless-sql", "migration"): "below about 100 GB",
+        ("serverless-sql", "scaling"): "15 vCPU with 4 GB of memory each",
+        ("serverless-containers", "migration"): "have to be entered again",
+    }.items():
+        assert words in texts[key], key
     table = DOCS.read_text(encoding="utf-8").split("| AWS service | Priority |", 1)[1]
     rows = table.split("\n\n", 1)[0].replace("`", "").replace("\u2013", "-").splitlines()[2:]
     assert [row.strip("| ").split(" | ") for row in rows] == chosen
@@ -968,6 +979,9 @@ def test_every_fact_outside_the_parameters_has_its_place() -> None:
     differences = CATALOGS["scaleway"].differences
     facts = {k for k, d in differences.items() if isinstance(d, DifferenceFact) and not d.concerns}
     assert facts == set(OUTSIDE)
+    reasons = {"migration", "tags", "notifications", "architecture of the image", "protocol"}
+    reasons |= {"deployment", "features of a session"}  # the only ones that protect nothing
+    assert set(OUTSIDE.values()) <= reasons | set(PROTECTION_PARAMETERS)
     for option, aspect, entry in _aspects():
         if isinstance(entry, ProtectionEffect):
             belong = {key for key in option.differences if OUTSIDE.get(key) == aspect}
@@ -1011,6 +1025,15 @@ def test_the_prose_of_the_docs() -> None:
         "that the **first** option does not have. It says that a loss is another one, not that it "
         "is larger, and an empty list does not mean that nothing is lost",
         "a limit of the tool and not a fault of the option",
+        "`fewest-changes` means the fewest changes in the code, the queries and the definition",
+        "The protective aspects are never a `gain` and never a reason. `security` covers the "
+        "parameters `encryption` and `private-network`, and also logs, public access and",
+        "When the first option has `loss` or `unknown` and another one has `neutral`, the "
+        "catalogue does not load.",
+        "`conditions` are facts a service must fit before the recommendation holds",
+        "with a `loss` of `compatibility` cannot be recommended for `fewest-changes` without them",
+        "| nodes have public IP addresses by default, for outgoing traffic; the control plane "
+        "always has one |",
     ):
         assert sentence in docs, sentence
     assert CATALOGS["scaleway"].sources["scw-rdb-concepts"].title == (
