@@ -58,7 +58,7 @@ class Meta(Model):
     mode: v.Mode
     synthetic: StrictBool
     priority: v.Priority
-    language: Literal["en"]
+    language: Literal["en", "pl"]
     tool_version: v.Version | None
     catalog_version: v.Version | None
     scan_date: v.Day

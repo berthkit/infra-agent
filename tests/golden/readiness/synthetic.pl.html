@@ -1,0 +1,3151 @@
+<!doctype html>
+<html data-report="infra.readiness" lang="pl">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-NVdvNJFI5WZuVygZUQAxugpSTD9H8IAkSD/64bt0lI8='; base-uri 'none'; form-action 'none'">
+<title>Raport gotowości do wyjścia z AWS</title>
+<style>body {
+  margin: 2rem auto;
+  max-width: 72rem;
+  padding: 0 1rem;
+  background: #ffffff;
+  color: #1a1a1a;
+  font: 1rem/1.5 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+h1, h2, h3 { line-height: 1.25; }
+h2 { margin-top: 3rem; border-bottom: 2px solid #1a1a1a; }
+h3 { margin-top: 2rem; }
+table { width: 100%; margin: 1rem 0; border-collapse: collapse; table-layout: fixed; }
+th, td {
+  padding: 0.4rem 0.6rem;
+  border: 1px solid #b0b0b0;
+  text-align: left;
+  vertical-align: top;
+  overflow: hidden;
+}
+th { background: #eeeeee; }
+td:first-child:nth-last-child(2) { width: 14rem; }
+small { color: #444444; }
+a { color: #1a1a1a; }
+tr { break-inside: avoid; }
+@media print {
+  body { margin: 0; max-width: none; font-size: 0.8rem; }
+  section { break-before: page; }
+}
+</style>
+</head>
+<body>
+<header>
+<h1>Raport gotowości do wyjścia z AWS</h1>
+</header>
+<main>
+<section id="sec-summary">
+<h2>Pierwsza strona</h2>
+<p><strong>Poufne: dane konta klienta.</strong></p>
+<p><strong>Dane syntetyczne: ten raport nie opisuje żadnego prawdziwego konta.</strong></p>
+<p>
+<strong>Wykonalne ze zmianami, dla ocenionych pozycji inwentarza w liczbie 5; pozycje bez oceny: 1; pozycje poza infra: 1; zasoby wymienione, ale nieocenione: 10 z 19.</strong>
+</p>
+<p>
+Oceny wybranych opcji: pełny 1, częściowy 3, brak 1.
+</p>
+<p>
+Pełny: cel ma tę usługę bez znanej różnicy w faktach, a każdy parametr porównano albo oznaczono jako „nie dotyczy”. Częściowy: usługa istnieje i różni się co najmniej jeden fakt. Brak: cel nie ma takiej usługi. Ocena „częściowy” nie mówi, jak duża jest różnica.
+</p>
+<h3>Blokady i decyzje do podjęcia</h3>
+<p>
+Luki z wagą „do przyjęcia”: 1.
+<a href="#gap-gap-002">gap-002</a>
+</p>
+<table>
+<thead>
+<tr>
+<th>Identyfikator</th>
+<th>Zasoby</th>
+<th>Dotyczy</th>
+<th>Opis</th>
+<th>Sposób rozwiązania</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>
+<div>
+<a href="#gap-gap-001">gap-001</a>
+</div>
+<div>
+<strong>przeprojektowanie</strong>
+</div>
+<div>
+różnica możliwości
+</div>
+</td>
+<td>
+<div>
+<a href="#item-inv-003">inv-003 (database-1)</a>
+</div>
+</td>
+<td>
+<div>
+szyfrowanie
+</div>
+<div>
+wysoka dostępność
+</div>
+</td>
+<td>
+<div>
+<bdi>Made-up: the disk of the target database has no encryption and one zone holds it.</bdi>
+<small>(fakt, od autora)</small>
+</div>
+<div>
+<a href="#src-made-up-page">made-up-page</a>
+<small>(odczyt 2026-11-02)</small>
+</div>
+</td>
+<td>
+<div>
+<bdi>Made-up: encrypt the sensitive columns in the application.</bdi>
+<small>(tekst autora)</small>
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<a href="#gap-gap-003">gap-003</a>
+</div>
+<div>
+<strong>przeprojektowanie</strong>
+</div>
+<div>
+brak odpowiednika
+</div>
+</td>
+<td>
+<div>
+<a href="#item-inv-006">inv-006 (service-1..3)</a>
+</div>
+</td>
+<td>
+<div>
+nic nie podano
+</div>
+</td>
+<td>
+<div>
+<bdi>Made-up: the target has no service of this kind.</bdi>
+<small>(ocena, od autora)</small>
+</div>
+<div>
+<a href="#src-made-up-page">made-up-page</a>
+<small>(odczyt 2026-11-02)</small>
+</div>
+</td>
+<td>
+<div>
+<bdi>Made-up: run the containers on virtual machines.</bdi>
+<small>(tekst autora)</small>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+<table>
+<tbody>
+<tr>
+<td>
+<div>
+<strong>Klient</strong>
+</div>
+</td>
+<td>
+<div>
+<bdi>Made-up Bicycle Rental Ltd.</bdi>
+<small>(tekst autora)</small>
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>Identyfikator</strong>
+</div>
+</td>
+<td>
+<div>
+made-up-report-1
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>Stan z dnia</strong>
+</div>
+</td>
+<td>
+<div>
+2026-11-02
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>Cel</strong>
+</div>
+</td>
+<td>
+<div>
+scaleway, pl-waw
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>Kto wypełnił plik</strong>
+</div>
+</td>
+<td>
+<div>
+człowiek
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>Wersje infra i jej katalogu</strong>
+</div>
+</td>
+<td>
+<div>
+nie podano; 0.0.0-made-up
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>Priorytet</strong>
+</div>
+</td>
+<td>
+<div>
+najmniej zmian
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>Do potwierdzenia</strong>
+</div>
+</td>
+<td>
+<div>
+<a href="#item-inv-003">inv-003 (database-1)</a>
+kopie zapasowe
+</div>
+<div>
+pozycje inwentarza z parametrem ochronnym, który autor oznaczył jako „nie dotyczy”: 0
+</div>
+<div>
+pozycje inwentarza, których parametrów nie oceniono: 3
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>Funkcje krytyczne lub istotne</strong>
+</div>
+</td>
+<td>
+<div>
+2; bez wiersza w planie testu: 0
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>W AWS</strong>
+</div>
+</td>
+<td>
+<div>
+100.00 EUR miesięcznie
+</div>
+<div>
+Ta suma nie obejmuje wszystkich kwot. nieznane kwoty: 1; zasoby bez wiersza: 4
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>U celu</strong>
+</div>
+</td>
+<td>
+<div>
+200.00 EUR miesięcznie
+</div>
+<div>
+Ta suma nie obejmuje wszystkich kwot. nieznane kwoty: 1; zasoby bez wiersza: 4
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>Koszty jednorazowe</strong>
+</div>
+</td>
+<td>
+<div>
+10.00 EUR
+</div>
+<div>
+Ta suma nie obejmuje wszystkich kwot. nieznane kwoty: 1; zasoby bez wiersza: 0
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>Test</strong>
+</div>
+</td>
+<td>
+<div>
+Przetestowane: pozycje inwentarza w zakresie zweryfikowanego testu na danych syntetycznych: 1.
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>Czas trwania</strong>
+</div>
+</td>
+<td>
+<div>
+<bdi>Made-up: about two weeks</bdi>
+<small>(ocena, od autora)</small>
+</div>
+<div>
+<small>(nie podano źródła)</small>
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>Zostaje w AWS</strong>
+</div>
+</td>
+<td>
+<div>
+rodzaje zasobów, które zostają w AWS: 3
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>Wynagrodzenie od dostawcy</strong>
+</div>
+</td>
+<td>
+<div>
+Autorzy nie otrzymują wynagrodzenia od dostawcy docelowego.
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="sec-scope">
+<h2>Zakres</h2>
+<p><strong>Poufne: dane konta klienta.</strong></p>
+<p><strong>Dane syntetyczne: ten raport nie opisuje żadnego prawdziwego konta.</strong></p>
+<p>
+Autor deklaruje, że przy zbieraniu danych identyfikatory konta zastąpiono etykietami. Czytnik infra sprawdził plik tylko pod kątem znanych postaci identyfikatorów.
+</p>
+<h3>Konta</h3>
+<table>
+<thead>
+<tr>
+<th>Identyfikator</th>
+<th>Opis</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>
+<div>
+account-1
+</div>
+</td>
+<td>
+<div>
+<bdi>Made-up production account</bdi>
+<small>(tekst autora)</small>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+<table>
+<tbody>
+<tr>
+<td>
+<div>
+<strong>Regiony</strong>
+</div>
+</td>
+<td>
+<div>
+eu-central-1
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>Dostęp</strong>
+</div>
+</td>
+<td>
+<div>
+eksport wykonany przez klienta
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>Sprawdzenie tożsamości</strong>
+</div>
+</td>
+<td>
+<div>
+nie oceniono: brak dostępu
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>Lista wywołań</strong>
+</div>
+</td>
+<td>
+<div>
+brak listy wywołań
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>Dowód, że nie czytano danych</strong>
+</div>
+</td>
+<td>
+<div>
+deklaracja
+</div>
+<div>
+<bdi>Made-up statement: only lists were exported</bdi>
+<small>(tekst autora)</small>
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>Nie zbadano</strong>
+</div>
+</td>
+<td>
+<div>
+<bdi>Application code</bdi>
+<small>(tekst autora)</small>
+</div>
+<div>
+<bdi>Settings of the organization</bdi>
+<small>(tekst autora)</small>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="sec-inventory">
+<h2>Inwentarz</h2>
+<p><strong>Poufne: dane konta klienta.</strong></p>
+<p><strong>Dane syntetyczne: ten raport nie opisuje żadnego prawdziwego konta.</strong></p>
+<table>
+<thead>
+<tr>
+<th>Zasób</th>
+<th>Usługa</th>
+<th>Atrybuty</th>
+<th>Deklaracje</th>
+<th>Ilość danych</th>
+<th>Pochodzenie</th>
+</tr>
+</thead>
+<tbody>
+<tr id="item-inv-001">
+<td>
+<div>
+<strong>inv-001</strong>
+</div>
+<div>
+bucket-1
+</div>
+<div>
+bucket
+</div>
+</td>
+<td>
+<div>
+s3, bucket
+</div>
+<div>
+eu-central-1, liczba: 1
+</div>
+</td>
+<td>
+<div>
+wersjonowanie: tak
+</div>
+<div>
+szyfrowanie: tak
+</div>
+</td>
+<td>
+<div>
+dane wewnętrzne
+<small>(założenie, od klienta)</small>
+<small>(nie podano źródła)</small>
+</div>
+<div>
+wspiera funkcję krytyczną lub istotną
+<small>(fakt, od klienta)</small>
+<a href="#src-made-up-interview">made-up-interview</a>
+<small>(odczyt 2026-11-02)</small>
+</div>
+<div>
+zarządza Terraform
+<small>(fakt, od klienta)</small>
+<a href="#src-made-up-interview">made-up-interview</a>
+<small>(odczyt 2026-11-02)</small>
+</div>
+</td>
+<td>
+<div>
+100 GB
+</div>
+<div>
+liczba obiektów: 1000
+</div>
+<div>
+<small>(fakt, od klienta)</small>
+<a href="#src-made-up-export">made-up-export</a>
+<small>(odczyt 2026-11-01)</small>
+</div>
+</td>
+<td>
+<div>
+<small>(od klienta)</small>
+<a href="#src-made-up-export">made-up-export</a>
+<small>(odczyt 2026-11-01)</small>
+</div>
+</td>
+</tr>
+<tr id="item-inv-002">
+<td>
+<div>
+<strong>inv-002</strong>
+</div>
+<div>
+bucket-2..3
+</div>
+<div>
+bucket
+</div>
+</td>
+<td>
+<div>
+s3, bucket
+</div>
+<div>
+eu-central-1, liczba: 2
+</div>
+</td>
+<td>
+<div>
+wersjonowanie: nie
+</div>
+</td>
+<td>
+<div>
+nie podano klasy danych
+<small>(od klienta)</small>
+</div>
+<div>
+nie podano, czy wspiera funkcję krytyczną
+<small>(od klienta)</small>
+</div>
+<div>
+nie wiadomo, co tym zarządza
+<small>(od autora)</small>
+</div>
+</td>
+<td>
+<div>
+nie oceniono: brak dostępu
+</div>
+</td>
+<td>
+<div>
+<small>(od klienta)</small>
+<a href="#src-made-up-export">made-up-export</a>
+<small>(odczyt 2026-11-01)</small>
+</div>
+</td>
+</tr>
+<tr id="item-inv-003">
+<td>
+<div>
+<strong>inv-003</strong>
+</div>
+<div>
+database-1
+</div>
+<div>
+PostgreSQL
+</div>
+</td>
+<td>
+<div>
+rds-postgresql, db-instance
+</div>
+<div>
+eu-central-1, liczba: 1
+</div>
+</td>
+<td>
+<div>
+silnik: postgres
+</div>
+<div>
+wersja: 17
+</div>
+<div>
+wielkość: mała
+</div>
+<div>
+klasa AWS: db.t4g.small
+</div>
+<div>
+dysk w GB: 100
+</div>
+<div>
+szyfrowanie: tak
+</div>
+<div>
+wysoka dostępność: tak
+</div>
+</td>
+<td>
+<div>
+dane osobowe
+<small>(założenie, od klienta)</small>
+<small>(nie podano źródła)</small>
+</div>
+<div>
+wspiera funkcję krytyczną lub istotną
+<small>(fakt, od klienta)</small>
+<a href="#src-made-up-interview">made-up-interview</a>
+<small>(odczyt 2026-11-02)</small>
+</div>
+<div>
+nie zarządza tym żadne narzędzie
+<small>(założenie, od klienta)</small>
+<small>(nie podano źródła)</small>
+</div>
+</td>
+<td>
+<div>
+50 GB
+</div>
+<div>
+liczba obiektów: nie dotyczy
+</div>
+<div>
+<small>(fakt, od klienta)</small>
+<a href="#src-made-up-export">made-up-export</a>
+<small>(odczyt 2026-11-01)</small>
+</div>
+</td>
+<td>
+<div>
+<small>(od klienta)</small>
+<a href="#src-made-up-export">made-up-export</a>
+<small>(odczyt 2026-11-01)</small>
+</div>
+</td>
+</tr>
+<tr id="item-inv-004">
+<td>
+<div>
+<strong>inv-004</strong>
+</div>
+<div>
+database-2
+</div>
+<div>
+PostgreSQL
+</div>
+</td>
+<td>
+<div>
+aurora-postgresql-serverless-v2, db-cluster
+</div>
+<div>
+eu-central-1, liczba: 1
+</div>
+</td>
+<td>
+<div>
+silnik: aurora-postgresql
+</div>
+<div>
+wersja: 17.4
+</div>
+<div>
+Aurora: Serverless v2
+</div>
+<div>
+wielkość: brak wspólnej klasy
+</div>
+<div>
+szyfrowanie: tak
+</div>
+</td>
+<td>
+<div>
+dane wewnętrzne
+<small>(założenie, od klienta)</small>
+<small>(nie podano źródła)</small>
+</div>
+<div>
+nie wspiera funkcji krytycznej ani istotnej
+<small>(założenie, od klienta)</small>
+<small>(nie podano źródła)</small>
+</div>
+<div>
+nie wiadomo, co tym zarządza
+<small>(od autora)</small>
+</div>
+</td>
+<td>
+<div>
+nie oceniono: brak źródła
+</div>
+</td>
+<td>
+<div>
+<small>(od klienta)</small>
+<a href="#src-made-up-export">made-up-export</a>
+<small>(odczyt 2026-11-01)</small>
+</div>
+</td>
+</tr>
+<tr id="item-inv-005">
+<td>
+<div>
+<strong>inv-005</strong>
+</div>
+<div>
+network-1
+</div>
+<div>
+sieć
+</div>
+</td>
+<td>
+<div>
+vpc, vpc
+</div>
+<div>
+eu-central-1, liczba: 1
+</div>
+</td>
+<td>
+<div>
+nie odczytano
+</div>
+</td>
+<td>
+<div>
+nie podano klasy danych
+<small>(od klienta)</small>
+</div>
+<div>
+nie podano, czy wspiera funkcję krytyczną
+<small>(od klienta)</small>
+</div>
+<div>
+nie wiadomo, co tym zarządza
+<small>(od autora)</small>
+</div>
+</td>
+<td>
+<div>
+nie oceniono: poza zakresem
+</div>
+</td>
+<td>
+<div>
+<small>(od klienta)</small>
+<a href="#src-made-up-export">made-up-export</a>
+<small>(odczyt 2026-11-01)</small>
+</div>
+</td>
+</tr>
+<tr id="item-inv-006">
+<td>
+<div>
+<strong>inv-006</strong>
+</div>
+<div>
+service-1..3
+</div>
+<div>
+usługa
+</div>
+</td>
+<td>
+<div>
+ecs, service
+</div>
+<div>
+eu-central-1, liczba: 3
+</div>
+</td>
+<td>
+<div>
+nie odczytano
+</div>
+</td>
+<td>
+<div>
+nie podano klasy danych
+<small>(od klienta)</small>
+</div>
+<div>
+nie podano, czy wspiera funkcję krytyczną
+<small>(od klienta)</small>
+</div>
+<div>
+nie wiadomo, co tym zarządza
+<small>(od autora)</small>
+</div>
+</td>
+<td>
+<div>
+nie oceniono: poza zakresem
+</div>
+</td>
+<td>
+<div>
+<small>(od klienta)</small>
+<a href="#src-made-up-export">made-up-export</a>
+<small>(odczyt 2026-11-01)</small>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+<h3>Wymienione, nieocenione</h3>
+<table>
+<thead>
+<tr>
+<th>Usługa</th>
+<th>Rodzaj</th>
+<th>Zasoby</th>
+<th>Pochodzenie</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>
+<div>
+lambda
+</div>
+</td>
+<td>
+<div>
+function
+</div>
+</td>
+<td>
+<div>
+10
+</div>
+</td>
+<td>
+<div>
+<small>(od klienta)</small>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+<h3>Zależności</h3>
+<table>
+<thead>
+<tr>
+<th>Od</th>
+<th>Do</th>
+<th>Rodzaj</th>
+<th>Pochodzenie</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>
+<div>
+<a href="#item-inv-006">inv-006 (service-1..3)</a>
+</div>
+</td>
+<td>
+<div>
+<a href="#item-inv-003">inv-003 (database-1)</a>
+</div>
+</td>
+<td>
+<div>
+reads-writes
+</div>
+</td>
+<td>
+<div>
+<small>(od klienta)</small>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="sec-mapping">
+<h2>Usługi u celu</h2>
+<p><strong>Poufne: dane konta klienta.</strong></p>
+<p><strong>Dane syntetyczne: ten raport nie opisuje żadnego prawdziwego konta.</strong></p>
+<p>
+Pełny: cel ma tę usługę bez znanej różnicy w faktach, a każdy parametr porównano albo oznaczono jako „nie dotyczy”. Częściowy: usługa istnieje i różni się co najmniej jeden fakt. Brak: cel nie ma takiej usługi. Ocena „częściowy” nie mówi, jak duża jest różnica.
+</p>
+<p>
+Ocena mówi, czy cel ma daną usługę. Wiersz „infra” mówi, czy infra umie ją wdrożyć.
+</p>
+<h3 id="map-inv-001">inv-001 (bucket-1)</h3>
+<table>
+<tbody>
+<tr>
+<td>
+<div>
+<strong>Zasób</strong>
+</div>
+</td>
+<td>
+<div>
+<a href="#item-inv-001">inv-001 (bucket-1)</a>
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>Cel</strong>
+</div>
+</td>
+<td>
+<div>
+<bdi>Object Storage</bdi>
+<small>(tekst autora)</small>
+</div>
+<div>
+pl-waw
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>Ocena</strong>
+</div>
+</td>
+<td>
+<div>
+<strong>pełny</strong>
+<small>(ocena, z katalogu infra)</small>
+<a href="#src-made-up-page">made-up-page</a>
+<small>(odczyt 2026-11-02)</small>
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>infra</strong>
+</div>
+</td>
+<td>
+<div>
+wdraża to moduł
+<small>(z katalogu infra)</small>
+</div>
+<div>
+scaleway/bucket, od wersji 0.1.0 narzędzia infra
+</div>
+<div>
+<small>Ten status wpisał autor; nie porównano go z wydanymi modułami.</small>
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>Wybór</strong>
+</div>
+</td>
+<td>
+<div>
+object-storage
+</div>
+<div>
+wybór według priorytetu: najmniej zmian
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>Słabsze aspekty</strong>
+</div>
+</td>
+<td>
+<div>
+nic nie zapisano
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>Różnice</strong>
+</div>
+</td>
+<td>
+<div>
+<bdi>Made-up: infra sets one rule for the whole bucket.</bdi>
+<small>(tekst autora)</small>
+<small>granica infra</small>
+</div>
+<div>
+<small>(nie podano źródła)</small>
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>Parametry</strong>
+</div>
+</td>
+<td>
+<div>
+kopie zapasowe: bez różnic
+<a href="#src-made-up-page">made-up-page</a>
+<small>(odczyt 2026-11-02)</small>
+</div>
+<div>
+szyfrowanie: bez różnic
+<a href="#src-made-up-page">made-up-page</a>
+<small>(odczyt 2026-11-02)</small>
+</div>
+<div>
+wysoka dostępność: bez różnic
+<a href="#src-made-up-page">made-up-page</a>
+<small>(odczyt 2026-11-02)</small>
+</div>
+<div>
+limity: bez różnic
+<a href="#src-made-up-page">made-up-page</a>
+<small>(odczyt 2026-11-02)</small>
+</div>
+<div>
+sieć prywatna: bez różnic
+<a href="#src-made-up-page">made-up-page</a>
+<small>(odczyt 2026-11-02)</small>
+</div>
+<div>
+wielkość: nie dotyczy
+<bdi>A bucket has no size</bdi>
+<small>(tekst autora)</small>
+</div>
+<div>
+wersje: nie dotyczy
+<bdi>No engine</bdi>
+<small>(tekst autora)</small>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+<h3 id="map-inv-002">inv-002 (bucket-2..3)</h3>
+<table>
+<tbody>
+<tr>
+<td>
+<div>
+<strong>Zasób</strong>
+</div>
+</td>
+<td>
+<div>
+<a href="#item-inv-002">inv-002 (bucket-2..3)</a>
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>Cel</strong>
+</div>
+</td>
+<td>
+<div>
+<bdi>Object Storage</bdi>
+<small>(tekst autora)</small>
+</div>
+<div>
+pl-waw
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>Ocena</strong>
+</div>
+</td>
+<td>
+<div>
+nie oceniono: brak dostępu
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>infra</strong>
+</div>
+</td>
+<td>
+<div>
+moduł wdraża to z innymi parametrami
+<small>(od autora)</small>
+</div>
+<div>
+scaleway/bucket, od wersji 0.1.0 narzędzia infra
+</div>
+<div>
+<small>Ten status wpisał autor; nie porównano go z wydanymi modułami.</small>
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>Wybór</strong>
+</div>
+</td>
+<td>
+<div>
+wybór bez opcji z katalogu
+</div>
+<div>
+Wybór autora:
+</div>
+<div>
+<bdi>Made-up: nobody asked about these buckets yet</bdi>
+<small>(ocena autora)</small>
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>Słabsze aspekty</strong>
+</div>
+</td>
+<td>
+<div>
+nie porównano
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>Różnice</strong>
+</div>
+</td>
+<td>
+<div>
+nie porównano
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>Parametry</strong>
+</div>
+</td>
+<td>
+<div>
+Parametrów nie oceniono.
+</div>
+<div>
+nie oceniono: brak dostępu
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+<h3 id="map-inv-003">inv-003 (database-1)</h3>
+<table>
+<tbody>
+<tr>
+<td>
+<div>
+<strong>Zasób</strong>
+</div>
+</td>
+<td>
+<div>
+<a href="#item-inv-003">inv-003 (database-1)</a>
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>Cel</strong>
+</div>
+</td>
+<td>
+<div>
+<bdi>Managed Database for PostgreSQL</bdi>
+<small>(tekst autora)</small>
+</div>
+<div>
+pl-waw
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>Ocena</strong>
+</div>
+</td>
+<td>
+<div>
+<strong>częściowy</strong>
+<small>(ocena, z katalogu infra)</small>
+<a href="#src-made-up-page">made-up-page</a>
+<small>(odczyt 2026-11-02)</small>
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>infra</strong>
+</div>
+</td>
+<td>
+<div>
+planowane w późniejszej wersji
+<small>(z katalogu infra)</small>
+</div>
+<div>
+kamień milowy MD.6
+</div>
+<div>
+<small>Ten status wpisał autor; nie porównano go z wydanymi modułami.</small>
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>Wybór</strong>
+</div>
+</td>
+<td>
+<div>
+managed-postgres
+</div>
+<div>
+wybór według priorytetu: najmniej zmian
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>Słabsze aspekty</strong>
+</div>
+</td>
+<td>
+<div>
+nic nie zapisano
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>Różnice</strong>
+</div>
+</td>
+<td>
+<div>
+<bdi>Made-up: the target database keeps its disk without encryption.</bdi>
+<small>(tekst autora)</small>
+<small>fakt</small>
+</div>
+<div>
+<a href="#src-made-up-page">made-up-page</a>
+<small>(odczyt 2026-11-02)</small>
+</div>
+<div>
+<bdi>Made-up: both nodes of the target stand in one zone.</bdi>
+<small>(tekst autora)</small>
+<small>fakt</small>
+</div>
+<div>
+<a href="#src-made-up-page">made-up-page</a>
+<small>(odczyt 2026-11-02)</small>
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>Parametry</strong>
+</div>
+</td>
+<td>
+<div>
+kopie zapasowe: do potwierdzenia, nie oceniono
+<bdi>No source found</bdi>
+<small>(tekst autora)</small>
+</div>
+<div>
+szyfrowanie: brak u celu
+<a href="#src-made-up-page">made-up-page</a>
+<small>(odczyt 2026-11-02)</small>
+</div>
+<div>
+wysoka dostępność: różni się
+<a href="#src-made-up-page">made-up-page</a>
+<small>(odczyt 2026-11-02)</small>
+</div>
+<div>
+limity: bez różnic
+<a href="#src-made-up-page">made-up-page</a>
+<small>(odczyt 2026-11-02)</small>
+</div>
+<div>
+sieć prywatna: bez różnic
+<a href="#src-made-up-page">made-up-page</a>
+<small>(odczyt 2026-11-02)</small>
+</div>
+<div>
+wielkość: bez różnic
+<a href="#src-made-up-page">made-up-page</a>
+<small>(odczyt 2026-11-02)</small>
+</div>
+<div>
+wersje: bez różnic
+<a href="#src-made-up-page">made-up-page</a>
+<small>(odczyt 2026-11-02)</small>
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>Alternatywa</strong>
+</div>
+</td>
+<td>
+<div>
+<strong>serverless-postgres</strong>
+</div>
+<div>
+<bdi>Serverless SQL Database</bdi>
+<small>(tekst autora)</small>
+</div>
+<div>
+<strong>częściowy</strong>
+<small>(ocena, od autora)</small>
+<a href="#src-made-up-page">made-up-page</a>
+<small>(odczyt 2026-11-02)</small>
+</div>
+<div>
+<bdi>Made-up: both nodes of the target stand in one zone.</bdi>
+<small>(tekst autora)</small>
+<small>fakt</small>
+</div>
+<div>
+<a href="#src-made-up-page">made-up-page</a>
+<small>(odczyt 2026-11-02)</small>
+</div>
+<div>
+kopie zapasowe: bez różnic
+<a href="#src-made-up-page">made-up-page</a>
+<small>(odczyt 2026-11-02)</small>
+</div>
+<div>
+szyfrowanie: bez różnic
+<a href="#src-made-up-page">made-up-page</a>
+<small>(odczyt 2026-11-02)</small>
+</div>
+<div>
+wysoka dostępność: różni się
+<a href="#src-made-up-page">made-up-page</a>
+<small>(odczyt 2026-11-02)</small>
+</div>
+<div>
+limity: do potwierdzenia, nie oceniono
+<bdi>Not compared</bdi>
+<small>(tekst autora)</small>
+</div>
+<div>
+sieć prywatna: bez różnic
+<a href="#src-made-up-page">made-up-page</a>
+<small>(odczyt 2026-11-02)</small>
+</div>
+<div>
+wielkość: bez różnic
+<a href="#src-made-up-page">made-up-page</a>
+<small>(odczyt 2026-11-02)</small>
+</div>
+<div>
+wersje: bez różnic
+<a href="#src-made-up-page">made-up-page</a>
+<small>(odczyt 2026-11-02)</small>
+</div>
+<div>
+<a href="#src-made-up-page">made-up-page</a>
+<small>(odczyt 2026-11-02)</small>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+<h3 id="map-inv-004">inv-004 (database-2)</h3>
+<table>
+<tbody>
+<tr>
+<td>
+<div>
+<strong>Zasób</strong>
+</div>
+</td>
+<td>
+<div>
+<a href="#item-inv-004">inv-004 (database-2)</a>
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>Cel</strong>
+</div>
+</td>
+<td>
+<div>
+<bdi>Managed Database for PostgreSQL</bdi>
+<small>(tekst autora)</small>
+</div>
+<div>
+fr-par
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>Ocena</strong>
+</div>
+</td>
+<td>
+<div>
+<strong>częściowy</strong>
+<small>(ocena, od autora)</small>
+<a href="#src-made-up-page">made-up-page</a>
+<small>(odczyt 2026-11-02)</small>
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>infra</strong>
+</div>
+</td>
+<td>
+<div>
+planowane w późniejszej wersji
+<small>(z katalogu infra)</small>
+</div>
+<div>
+kamień milowy MD.6
+</div>
+<div>
+<small>Ten status wpisał autor; nie porównano go z wydanymi modułami.</small>
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>Wybór</strong>
+</div>
+</td>
+<td>
+<div>
+managed-postgres
+</div>
+<div>
+Przyjęto pierwszą opcję:
+</div>
+<div>
+<bdi>Made-up: no option fits the priority better</bdi>
+<small>(ocena autora)</small>
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>Słabsze aspekty</strong>
+</div>
+</td>
+<td>
+<div>
+dostępność
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>Różnice</strong>
+</div>
+</td>
+<td>
+<div>
+<bdi>Made-up: the size of the target database does not follow the load.</bdi>
+<small>(tekst autora)</small>
+<small>fakt</small>
+</div>
+<div>
+<a href="#src-made-up-page">made-up-page</a>
+<small>(odczyt 2026-11-02)</small>
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>Parametry</strong>
+</div>
+</td>
+<td>
+<div>
+Parametrów nie oceniono.
+</div>
+<div>
+nie oceniono: brak źródła
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+<h3 id="map-inv-005">inv-005 (network-1)</h3>
+<table>
+<tbody>
+<tr>
+<td>
+<div>
+<strong>Zasób</strong>
+</div>
+</td>
+<td>
+<div>
+<a href="#item-inv-005">inv-005 (network-1)</a>
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>Cel</strong>
+</div>
+</td>
+<td>
+<div>
+<bdi>VPC and Private Networks</bdi>
+<small>(tekst autora)</small>
+</div>
+<div>
+pl-waw
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>Ocena</strong>
+</div>
+</td>
+<td>
+<div>
+<strong>częściowy</strong>
+<small>(ocena, od autora)</small>
+<a href="#src-made-up-page">made-up-page</a>
+<small>(odczyt 2026-11-02)</small>
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>infra</strong>
+</div>
+</td>
+<td>
+<div>
+planowane w późniejszej wersji
+<small>(z katalogu infra)</small>
+</div>
+<div>
+kamień milowy MD.6
+</div>
+<div>
+<small>Ten status wpisał autor; nie porównano go z wydanymi modułami.</small>
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>Wybór</strong>
+</div>
+</td>
+<td>
+<div>
+private-networks
+</div>
+<div>
+wybór według priorytetu: najmniej zmian
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>Słabsze aspekty</strong>
+</div>
+</td>
+<td>
+<div>
+nie porównano
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>Różnice</strong>
+</div>
+</td>
+<td>
+<div>
+<bdi>Made-up: both nodes of the target stand in one zone.</bdi>
+<small>(tekst autora)</small>
+<small>fakt</small>
+</div>
+<div>
+<a href="#src-made-up-page">made-up-page</a>
+<small>(odczyt 2026-11-02)</small>
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>Parametry</strong>
+</div>
+</td>
+<td>
+<div>
+Parametrów nie oceniono.
+</div>
+<div>
+nie oceniono: brak źródła
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+<h3 id="map-inv-006">inv-006 (service-1..3)</h3>
+<table>
+<tbody>
+<tr>
+<td>
+<div>
+<strong>Zasób</strong>
+</div>
+</td>
+<td>
+<div>
+<a href="#item-inv-006">inv-006 (service-1..3)</a>
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>Cel</strong>
+</div>
+</td>
+<td>
+<div>
+brak odpowiednika usługi
+</div>
+<div>
+pl-waw
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>Ocena</strong>
+</div>
+</td>
+<td>
+<div>
+<strong>brak</strong>
+<small>(ocena, od autora)</small>
+<a href="#src-made-up-page">made-up-page</a>
+<small>(odczyt 2026-11-02)</small>
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>infra</strong>
+</div>
+</td>
+<td>
+<div>
+Poza infra: katalog nie ma dla tego celu ani komponentu, ani kamienia milowego. To nie jest status wsparcia.
+<small>(od autora)</small>
+</div>
+<div>
+<small>Ten status wpisał autor; nie porównano go z wydanymi modułami.</small>
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>Wybór</strong>
+</div>
+</td>
+<td>
+<div>
+wybór bez opcji z katalogu
+</div>
+<div>
+Wybór autora:
+</div>
+<div>
+<bdi>Made-up: the author found no service of this kind</bdi>
+<small>(ocena autora)</small>
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>Słabsze aspekty</strong>
+</div>
+</td>
+<td>
+<div>
+nie porównano
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>Różnice</strong>
+</div>
+</td>
+<td>
+<div>
+nie porównano
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>Parametry</strong>
+</div>
+</td>
+<td>
+<div>
+Parametrów nie oceniono.
+</div>
+<div>
+nie oceniono: brak odpowiednika usługi
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="sec-gaps">
+<h2>Luki</h2>
+<p><strong>Poufne: dane konta klienta.</strong></p>
+<p><strong>Dane syntetyczne: ten raport nie opisuje żadnego prawdziwego konta.</strong></p>
+<table>
+<thead>
+<tr>
+<th>Identyfikator</th>
+<th>Zasoby</th>
+<th>Dotyczy</th>
+<th>Opis</th>
+<th>Sposób rozwiązania</th>
+</tr>
+</thead>
+<tbody>
+<tr id="gap-gap-001">
+<td>
+<div>
+<strong>gap-001</strong>
+</div>
+<div>
+<strong>przeprojektowanie</strong>
+</div>
+<div>
+różnica możliwości
+</div>
+</td>
+<td>
+<div>
+<a href="#item-inv-003">inv-003 (database-1)</a>
+</div>
+</td>
+<td>
+<div>
+szyfrowanie
+</div>
+<div>
+wysoka dostępność
+</div>
+</td>
+<td>
+<div>
+<bdi>Made-up: the disk of the target database has no encryption and one zone holds it.</bdi>
+<small>(fakt, od autora)</small>
+</div>
+<div>
+<a href="#src-made-up-page">made-up-page</a>
+<small>(odczyt 2026-11-02)</small>
+</div>
+</td>
+<td>
+<div>
+<bdi>Made-up: encrypt the sensitive columns in the application.</bdi>
+<small>(tekst autora)</small>
+</div>
+</td>
+</tr>
+<tr id="gap-gap-002">
+<td>
+<div>
+<strong>gap-002</strong>
+</div>
+<div>
+<strong>do przyjęcia</strong>
+</div>
+<div>
+różnica możliwości
+</div>
+</td>
+<td>
+<div>
+<a href="#item-inv-004">inv-004 (database-2)</a>
+</div>
+</td>
+<td>
+<div>
+dostępność
+</div>
+<div>
+wielkość
+</div>
+</td>
+<td>
+<div>
+<bdi>Made-up: the target database has a fixed size and one zone.</bdi>
+<small>(ocena, od autora)</small>
+</div>
+<div>
+<a href="#src-made-up-page">made-up-page</a>
+<small>(odczyt 2026-11-02)</small>
+</div>
+</td>
+<td>
+<div>
+brak znanego rozwiązania
+</div>
+</td>
+</tr>
+<tr id="gap-gap-003">
+<td>
+<div>
+<strong>gap-003</strong>
+</div>
+<div>
+<strong>przeprojektowanie</strong>
+</div>
+<div>
+brak odpowiednika
+</div>
+</td>
+<td>
+<div>
+<a href="#item-inv-006">inv-006 (service-1..3)</a>
+</div>
+</td>
+<td>
+<div>
+nic nie podano
+</div>
+</td>
+<td>
+<div>
+<bdi>Made-up: the target has no service of this kind.</bdi>
+<small>(ocena, od autora)</small>
+</div>
+<div>
+<a href="#src-made-up-page">made-up-page</a>
+<small>(odczyt 2026-11-02)</small>
+</div>
+</td>
+<td>
+<div>
+<bdi>Made-up: run the containers on virtual machines.</bdi>
+<small>(tekst autora)</small>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="sec-dataAndState">
+<h2>Dane i stan</h2>
+<p><strong>Poufne: dane konta klienta.</strong></p>
+<p><strong>Dane syntetyczne: ten raport nie opisuje żadnego prawdziwego konta.</strong></p>
+<h3>Przeniesienie danych</h3>
+<table>
+<thead>
+<tr>
+<th>Zasób</th>
+<th>Metoda</th>
+<th>Dopuszczalny przestój</th>
+<th>Punkt bez powrotu</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>
+<div>
+<a href="#item-inv-001">inv-001 (bucket-1)</a>
+</div>
+</td>
+<td>
+<div>
+kopia obiektów
+</div>
+<div>
+manifest
+</div>
+</td>
+<td>
+<div>
+<bdi>Made-up: one hour without writes</bdi>
+<small>(założenie, od klienta)</small>
+</div>
+<div>
+<a href="#src-made-up-interview">made-up-interview</a>
+<small>(odczyt 2026-11-02)</small>
+</div>
+</td>
+<td>
+<div>
+<a href="#step-4">krok 4</a>
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<a href="#item-inv-003">inv-003 (database-1)</a>
+</div>
+</td>
+<td>
+<div>
+zrzut i odtworzenie
+</div>
+<div>
+liczby wierszy i sumy kontrolne
+</div>
+</td>
+<td>
+<div>
+nie oceniono: decyzja jeszcze nie zapadła
+</div>
+</td>
+<td>
+<div>
+<a href="#step-4">krok 4</a>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+<h3>Zostaje w AWS</h3>
+<table>
+<thead>
+<tr>
+<th>Zasób</th>
+<th>Do kiedy</th>
+<th>Pochodzenie</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>
+<div>
+<bdi>Made-up archive of old invoices</bdi>
+<small>(tekst autora)</small>
+</div>
+</td>
+<td>
+<div>
+2030-01-31
+</div>
+</td>
+<td>
+<div>
+<small>(od klienta)</small>
+<a href="#src-made-up-interview">made-up-interview</a>
+<small>(odczyt 2026-11-02)</small>
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<bdi>Made-up audit bucket</bdi>
+<small>(tekst autora)</small>
+</div>
+</td>
+<td>
+<div>
+do upływu terminu po ostatnim zapisie (liczba dni: 100)
+</div>
+</td>
+<td>
+<div>
+<small>(od klienta)</small>
+<a href="#src-made-up-interview">made-up-interview</a>
+<small>(odczyt 2026-11-02)</small>
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<bdi>Made-up encryption key</bdi>
+<small>(tekst autora)</small>
+</div>
+</td>
+<td>
+<div>
+nie oceniono: brak źródła
+</div>
+</td>
+<td>
+<div>
+<small>(od autora)</small>
+<small>(nie podano źródła)</small>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Identyfikator</th>
+<th>Opis</th>
+</tr>
+</thead>
+<tbody>
+<tr id="fixed-F1">
+<td>
+<div>
+F1
+</div>
+</td>
+<td>
+<div>
+Według dokumentacji dostawcy na podstawie logów żądań u celu żądań do danych nie da się przypisać do klucza ani tożsamości; logi te zawierają nazwy obiektów i adres źródłowy i trwają domyślnie 7 dni (ustawienie od 1 do 1825 dni).
+</div>
+<div>
+scaleway/docs-content@11781ff3f1df:pages/object-storage/optimization-monitoring/monitor-usage.mdx
+<small>(odczyt 2026-12-22)</small>
+</div>
+<div>
+scaleway/docs-content@11781ff3f1df:pages/cockpit/concepts.mdx
+<small>(odczyt 2026-12-22)</small>
+</div>
+</td>
+</tr>
+<tr id="fixed-F2">
+<td>
+<div>
+F2
+</div>
+</td>
+<td>
+<div>
+Gdy człowiek uruchamia kopiowanie ze swojej stacji roboczej, dane przechodzą przez tę stację.
+</div>
+</td>
+</tr>
+<tr id="fixed-F3">
+<td>
+<div>
+F3
+</div>
+</td>
+<td>
+<div>
+Dopóki stan, klucze i log zostają w AWS, przeniesienie jest tylko częściowe.
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="sec-cost">
+<h2>Koszty</h2>
+<p><strong>Poufne: dane konta klienta.</strong></p>
+<p><strong>Dane syntetyczne: ten raport nie opisuje żadnego prawdziwego konta.</strong></p>
+<p>
+Ostatnia kolumna porównuje tylko dwie kwoty tego samego zasobu w tej samej walucie i za ten sam okres. Sumy obu stron obejmują różne zasoby, dlatego raport nie podaje różnicy między nimi.
+</p>
+<table>
+<thead>
+<tr>
+<th>Zasób</th>
+<th>W AWS</th>
+<th>U celu</th>
+<th>Cel minus AWS</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>
+<div>
+cała usługa rds-postgresql, także jej nieocenione zasoby
+</div>
+</td>
+<td>
+<div>
+<strong>100.00 EUR miesięcznie</strong>
+</div>
+<div>
+rachunek
+</div>
+<div>
+<bdi>Made-up bill of one month</bdi>
+<small>(fakt, od klienta)</small>
+</div>
+<div>
+<a href="#src-made-up-bill">made-up-bill</a>
+<small>(odczyt 2026-11-01)</small>
+</div>
+</td>
+<td>
+<div>
+nie porównano
+</div>
+</td>
+<td>
+<div>
+nie porównano
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<a href="#item-inv-001">inv-001 (bucket-1)</a>
+</div>
+</td>
+<td>
+<div>
+nieznane: brak źródła
+</div>
+</td>
+<td>
+<div>
+brak osobnej kwoty w pliku
+</div>
+</td>
+<td>
+<div>
+nie porównano
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<a href="#item-inv-003">inv-003 (database-1)</a>
+</div>
+</td>
+<td>
+<div>
+brak osobnej kwoty w pliku
+</div>
+</td>
+<td>
+<div>
+<strong>200.00 EUR miesięcznie</strong>
+</div>
+<div>
+cena z cennika
+</div>
+<div>
+<bdi>Made-up price of one node</bdi>
+<small>(ocena, od autora)</small>
+</div>
+<div>
+<a href="#src-made-up-page">made-up-page</a>
+<small>(odczyt 2026-11-02)</small>
+</div>
+</td>
+<td>
+<div>
+nie porównano
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<a href="#item-inv-006">inv-006 (service-1..3)</a>
+</div>
+</td>
+<td>
+<div>
+brak osobnej kwoty w pliku
+</div>
+</td>
+<td>
+<div>
+nieznane: brak odpowiednika usługi
+</div>
+</td>
+<td>
+<div>
+nie porównano
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+<h3>Koszty jednorazowe</h3>
+<table>
+<thead>
+<tr>
+<th>Rodzaj</th>
+<th>Opis</th>
+<th>Suma</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>
+<div>
+praca ludzi
+</div>
+</td>
+<td>
+<div>
+<bdi>Made-up work of the team</bdi>
+<small>(tekst autora)</small>
+</div>
+</td>
+<td>
+<div>
+nieznane: decyzja jeszcze nie zapadła
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+transfer danych na zewnątrz
+</div>
+</td>
+<td>
+<div>
+<bdi>Made-up transfer of all data</bdi>
+<small>(tekst autora)</small>
+</div>
+</td>
+<td>
+<div>
+<strong>10.00 EUR</strong>
+</div>
+<div>
+<bdi>Made-up price for 100 GB</bdi>
+<small>(ocena, od autora)</small>
+</div>
+<div>
+<a href="#src-made-up-page">made-up-page</a>
+<small>(odczyt 2026-11-02)</small>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+<h3>Zobowiązania</h3>
+<table>
+<thead>
+<tr>
+<th>Rodzaj</th>
+<th>Koniec</th>
+<th>Pochodzenie</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>
+<div>
+<bdi>Made-up reservation of one database</bdi>
+<small>(tekst autora)</small>
+</div>
+</td>
+<td>
+<div>
+2027-06-30
+</div>
+</td>
+<td>
+<div>
+<small>(od klienta)</small>
+<a href="#src-made-up-bill">made-up-bill</a>
+<small>(odczyt 2026-11-01)</small>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="sec-exitPlan">
+<h2>Plan wyjścia</h2>
+<p><strong>Poufne: dane konta klienta.</strong></p>
+<p><strong>Dane syntetyczne: ten raport nie opisuje żadnego prawdziwego konta.</strong></p>
+<table>
+<tbody>
+<tr>
+<td>
+<div>
+<strong>Czas trwania</strong>
+</div>
+</td>
+<td>
+<div>
+<bdi>Made-up: about two weeks</bdi>
+<small>(ocena, od autora)</small>
+</div>
+<div>
+<small>(nie podano źródła)</small>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Krok</th>
+<th>Zasoby</th>
+<th>Droga powrotna</th>
+<th>Wymaga</th>
+</tr>
+</thead>
+<tbody>
+<tr id="step-1">
+<td>
+<div>
+<strong>krok 1</strong>
+</div>
+<div>
+budowa celu
+</div>
+</td>
+<td>
+<div>
+<a href="#item-inv-001">inv-001 (bucket-1)</a>
+</div>
+<div>
+<a href="#item-inv-003">inv-003 (database-1)</a>
+</div>
+</td>
+<td>
+<div>
+<bdi>Remove the target</bdi>
+<small>(tekst autora)</small>
+</div>
+</td>
+<td>
+<div>
+<a href="#gap-gap-001">gap-001</a>
+</div>
+</td>
+</tr>
+<tr id="step-2">
+<td>
+<div>
+<strong>krok 2</strong>
+</div>
+<div>
+kopiowanie
+</div>
+</td>
+<td>
+<div>
+<a href="#item-inv-001">inv-001 (bucket-1)</a>
+</div>
+</td>
+<td>
+<div>
+<bdi>Empty the target bucket</bdi>
+<small>(tekst autora)</small>
+</div>
+</td>
+<td>
+<div>
+<a href="#step-1">step-1</a>
+</div>
+</td>
+</tr>
+<tr id="step-3">
+<td>
+<div>
+<strong>krok 3</strong>
+</div>
+<div>
+weryfikacja
+</div>
+</td>
+<td>
+<div>
+<a href="#item-inv-001">inv-001 (bucket-1)</a>
+</div>
+</td>
+<td>
+<div>
+<bdi>Copy again</bdi>
+<small>(tekst autora)</small>
+</div>
+</td>
+<td>
+<div>
+<a href="#step-2">step-2</a>
+</div>
+</td>
+</tr>
+<tr id="step-4">
+<td>
+<div>
+<strong>krok 4</strong>
+</div>
+<div>
+przełączenie
+</div>
+<div>
+<strong>Punkt bez powrotu</strong>
+</div>
+</td>
+<td>
+<div>
+<a href="#item-inv-001">inv-001 (bucket-1)</a>
+</div>
+<div>
+<a href="#item-inv-003">inv-003 (database-1)</a>
+</div>
+</td>
+<td>
+<div>
+<bdi>None: new data is only at the target</bdi>
+<small>(tekst autora)</small>
+</div>
+</td>
+<td>
+<div>
+<a href="#step-3">step-3</a>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="sec-testPlan">
+<h2>Materiał do testu</h2>
+<p><strong>Poufne: dane konta klienta.</strong></p>
+<p><strong>Dane syntetyczne: ten raport nie opisuje żadnego prawdziwego konta.</strong></p>
+<p>
+To jest materiał do testu, a nie dowód, że test wykonano.
+</p>
+<table>
+<thead>
+<tr>
+<th>Zasoby</th>
+<th>Scenariusz</th>
+<th>Oczekiwany dowód</th>
+<th>Odpowiedzialna rola</th>
+<th>Wymaga</th>
+</tr>
+</thead>
+<tbody>
+<tr id="plan-test-plan-1">
+<td>
+<div>
+<strong>test-plan-1</strong>
+</div>
+<div>
+<a href="#item-inv-001">inv-001 (bucket-1)</a>
+</div>
+</td>
+<td>
+<div>
+<bdi>Made-up: copy a sample of objects and compare both lists</bdi>
+<small>(ocena, od autora)</small>
+</div>
+<div>
+<small>(nie podano źródła)</small>
+</div>
+</td>
+<td>
+<div>
+<bdi>Two lists with equal digests</bdi>
+<small>(tekst autora)</small>
+</div>
+</td>
+<td>
+<div>
+<bdi>Made-up platform team</bdi>
+<small>(tekst autora)</small>
+</div>
+</td>
+<td>
+<div>
+nic nie podano
+</div>
+</td>
+</tr>
+<tr id="plan-test-plan-2">
+<td>
+<div>
+<strong>test-plan-2</strong>
+</div>
+<div>
+<a href="#item-inv-003">inv-003 (database-1)</a>
+</div>
+</td>
+<td>
+<div>
+<bdi>Made-up: restore the database at the target</bdi>
+<small>(ocena, od autora)</small>
+</div>
+<div>
+<small>(nie podano źródła)</small>
+</div>
+</td>
+<td>
+<div>
+nie oceniono: decyzja jeszcze nie zapadła
+</div>
+</td>
+<td>
+<div>
+<bdi>Made-up database team</bdi>
+<small>(tekst autora)</small>
+</div>
+</td>
+<td>
+<div>
+<a href="#gap-gap-001">gap-001</a>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="sec-evidence">
+<h2>Dowody</h2>
+<p><strong>Poufne: dane konta klienta.</strong></p>
+<p><strong>Dane syntetyczne: ten raport nie opisuje żadnego prawdziwego konta.</strong></p>
+<p>
+Przetestowane: pozycje inwentarza w zakresie zweryfikowanego testu na danych syntetycznych: 1.
+</p>
+<h3>Test</h3>
+<table>
+<thead>
+<tr>
+<th>Identyfikator</th>
+<th>Zasoby</th>
+<th>Wynik</th>
+<th>Manifesty</th>
+<th>Odpowiedzialna rola</th>
+</tr>
+</thead>
+<tbody>
+<tr id="test-test-1">
+<td>
+<div>
+<strong>test-1</strong>
+</div>
+<div>
+<a href="#plan-test-plan-1">test-plan-1</a>
+</div>
+</td>
+<td>
+<div>
+<a href="#item-inv-001">inv-001 (bucket-1)</a>
+</div>
+</td>
+<td>
+<div>
+<strong>zweryfikowany</strong>
+</div>
+<div>
+2026-10-30, sandbox, synthetic
+</div>
+</td>
+<td>
+<div>
+źródło abababababababababababababababababababababababababababababababab; cel abababababababababababababababababababababababababababababababab; liczba obiektów: 100
+</div>
+<div>
+brak kontroli wierszy
+</div>
+<div>
+brak wpisów w logu
+</div>
+</td>
+<td>
+<div>
+<bdi>Made-up platform team</bdi>
+<small>(tekst autora)</small>
+</div>
+<div>
+made-up-copy 1.0.0
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+<h3>Wymagania</h3>
+<table>
+<thead>
+<tr>
+<th>Wymaganie</th>
+<th>Oczekiwany dowód</th>
+<th>Opis</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>
+<div>
+<bdi>Made-up internal rule: a plan has a test</bdi>
+<small>(tekst autora)</small>
+</div>
+<div>
+<a href="#src-made-up-policy">made-up-policy</a>
+<small>(odczyt 2026-11-02)</small>
+</div>
+</td>
+<td>
+<div>
+<a href="#sec-testPlan">Materiał do testu</a>
+</div>
+<div>
+<a href="#test-test-1">test-1</a>
+</div>
+</td>
+<td>
+<div>
+<bdi>Made-up: one bucket was tested</bdi>
+<small>(ocena autora)</small>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="sec-limitations">
+<h2>Ograniczenia</h2>
+<p><strong>Poufne: dane konta klienta.</strong></p>
+<p><strong>Dane syntetyczne: ten raport nie opisuje żadnego prawdziwego konta.</strong></p>
+<table>
+<thead>
+<tr>
+<th>Identyfikator</th>
+<th>Opis</th>
+</tr>
+</thead>
+<tbody>
+<tr id="fixed-L1">
+<td>
+<div>
+L1
+</div>
+</td>
+<td>
+<div>
+Raport opisuje stan z dnia podanego na pierwszej stronie. Nie monitoruje konta.
+</div>
+</td>
+</tr>
+<tr id="fixed-L2">
+<td>
+<div>
+L2
+</div>
+</td>
+<td>
+<div>
+Raport powstał bez czytania danych: obiektów, wierszy, wartości sekretów, skryptów startowych i zmiennych środowiskowych. Wiadomo z niego tylko, że one istnieją.
+</div>
+</td>
+</tr>
+<tr id="fixed-L3">
+<td>
+<div>
+L3
+</div>
+</td>
+<td>
+<div>
+Zasoby wymienione, ale nieocenione, nie mają w raporcie oceny ani ceny.
+</div>
+</td>
+</tr>
+<tr id="fixed-L4">
+<td>
+<div>
+L4
+</div>
+</td>
+<td>
+<div>
+Ocena mówi, czy dostawca ma odpowiednik usługi. To, czy infra umie go wdrożyć i od której wersji, raport podaje osobno.
+</div>
+</td>
+</tr>
+<tr id="fixed-L5">
+<td>
+<div>
+L5
+</div>
+</td>
+<td>
+<div>
+Ceny pochodzą z publicznych cenników odczytanych w podanym dniu. Nie obejmują rabatów, zobowiązań ani umów indywidualnych, chyba że raport wymienia je w zobowiązaniach.
+</div>
+</td>
+</tr>
+<tr id="fixed-L6">
+<td>
+<div>
+L6
+</div>
+</td>
+<td>
+<div>
+Raport nie jest ofertą dostawcy i nie obiecuje oszczędności.
+</div>
+</td>
+</tr>
+<tr id="fixed-L7">
+<td>
+<div>
+L7
+</div>
+</td>
+<td>
+<div>
+Raport nie jest opinią prawną i nie stwierdza, że spełniono jakiekolwiek przepisy.
+</div>
+</td>
+</tr>
+<tr id="fixed-L8">
+<td>
+<div>
+L8
+</div>
+</td>
+<td>
+<div>
+Plan nazywamy przetestowanym tylko wtedy, gdy co najmniej jeden test ma wynik „zweryfikowany”. W każdym innym przypadku plan nie był testowany.
+</div>
+</td>
+</tr>
+<tr id="fixed-L9">
+<td>
+<div>
+L9
+</div>
+</td>
+<td>
+<div>
+Dopóki infra nie obsługuje backendu u dostawcy z UE, jej stan, klucze i log zostają w AWS, więc migracja jest częściowa.
+</div>
+</td>
+</tr>
+<tr id="fixed-L10">
+<td>
+<div>
+L10
+</div>
+</td>
+<td>
+<div>
+Według dokumentacji dostawcy logi żądań do Object Storage u celu nie zawierają tożsamości ani klucza dostępu, a Object Storage nie jest objęty Audit Trail; na podstawie tych logów żądania do danych nie da się przypisać do klucza ani tożsamości. Logi żądań zawierają ścieżkę żądania, czyli nazwy obiektów, i adres źródłowy. Są trzymane domyślnie 7 dni (ustawienie od 1 do 1825 dni), a skrócenie retencji nieodwracalnie usuwa starsze logi. To stan dokumentacji z dnia podanego przy źródle, a nie wynik testu.
+</div>
+<div>
+scaleway/docs-content@11781ff3f1df:pages/object-storage/optimization-monitoring/monitor-usage.mdx
+<small>(odczyt 2026-12-22)</small>
+</div>
+<div>
+scaleway/docs-content@11781ff3f1df:pages/cockpit/concepts.mdx
+<small>(odczyt 2026-12-22)</small>
+</div>
+<div>
+scaleway/docs-content@11781ff3f1df:pages/audit-trail/reference-content/resource-integration-with-adt.mdx
+<small>(odczyt 2026-12-22)</small>
+</div>
+<div>
+scaleway/docs-content@11781ff3f1df:pages/cockpit/how-to/change-data-retention.mdx
+<small>(odczyt 2026-12-22)</small>
+</div>
+</td>
+</tr>
+<tr id="fixed-L12">
+<td>
+<div>
+L12
+</div>
+</td>
+<td>
+<div>
+Materiał do testu opisuje testy, które trzeba wykonać. Nie dowodzi, że jakiś test wykonano, i nie stwierdza, że plan przetestowano wystarczająco.
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Identyfikator</th>
+<th>Opis</th>
+</tr>
+</thead>
+<tbody>
+<tr id="lim-limitation-1">
+<td>
+<div>
+limitation-1
+</div>
+</td>
+<td>
+<div>
+<bdi>Made-up: the company does not exist</bdi>
+<small>(od autora)</small>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="sec-sources">
+<h2>Źródła</h2>
+<p><strong>Poufne: dane konta klienta.</strong></p>
+<p><strong>Dane syntetyczne: ten raport nie opisuje żadnego prawdziwego konta.</strong></p>
+<table>
+<thead>
+<tr>
+<th>Identyfikator</th>
+<th>Opis</th>
+<th>Odwołanie</th>
+<th>Odczyt</th>
+</tr>
+</thead>
+<tbody>
+<tr id="src-made-up-bill">
+<td>
+<div>
+<strong>made-up-bill</strong>
+</div>
+</td>
+<td>
+<div>
+<bdi>Made-up bill</bdi>
+<small>(tekst autora)</small>
+</div>
+</td>
+<td>
+<div>
+customer:made-up-bill 2026.10
+</div>
+<div>
+<small>dokument klienta, niepubliczny</small>
+</div>
+</td>
+<td>
+<div>
+2026-11-01
+</div>
+</td>
+</tr>
+<tr id="src-made-up-export">
+<td>
+<div>
+<strong>made-up-export</strong>
+</div>
+</td>
+<td>
+<div>
+<bdi>Made-up export</bdi>
+<small>(tekst autora)</small>
+</div>
+</td>
+<td>
+<div>
+customer:made-up-export
+</div>
+<div>
+<small>dokument klienta, niepubliczny</small>
+</div>
+</td>
+<td>
+<div>
+2026-11-01
+</div>
+</td>
+</tr>
+<tr id="src-made-up-interview">
+<td>
+<div>
+<strong>made-up-interview</strong>
+</div>
+</td>
+<td>
+<div>
+<bdi>Made-up call</bdi>
+<small>(tekst autora)</small>
+</div>
+</td>
+<td>
+<div>
+customer:made-up-interview
+</div>
+<div>
+<small>dokument klienta, niepubliczny</small>
+</div>
+</td>
+<td>
+<div>
+2026-11-02
+</div>
+</td>
+</tr>
+<tr id="src-made-up-page">
+<td>
+<div>
+<strong>made-up-page</strong>
+</div>
+</td>
+<td>
+<div>
+<bdi>Made-up page</bdi>
+<small>(tekst autora)</small>
+</div>
+</td>
+<td>
+<div>
+https://example.com/made-up
+</div>
+</td>
+<td>
+<div>
+2026-11-02
+</div>
+<div>
+strona
+</div>
+</td>
+</tr>
+<tr id="src-made-up-policy">
+<td>
+<div>
+<strong>made-up-policy</strong>
+</div>
+</td>
+<td>
+<div>
+<bdi>Made-up policy</bdi>
+<small>(tekst autora)</small>
+</div>
+</td>
+<td>
+<div>
+customer:made-up-policy
+</div>
+<div>
+<small>dokument klienta, niepubliczny</small>
+</div>
+</td>
+<td>
+<div>
+2026-11-02
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="sec-attestation">
+<h2>Oświadczenia</h2>
+<p><strong>Poufne: dane konta klienta.</strong></p>
+<p><strong>Dane syntetyczne: ten raport nie opisuje żadnego prawdziwego konta.</strong></p>
+<table>
+<tbody>
+<tr>
+<td>
+<div>
+<strong>Kto przygotował</strong>
+</div>
+</td>
+<td>
+<div>
+<bdi>Made-up reviewer</bdi>
+<small>(tekst autora)</small>
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>Kto sprawdził</strong>
+</div>
+</td>
+<td>
+<div>
+nikt
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>Dowód deklaracji</strong>
+</div>
+</td>
+<td>
+<div>
+<bdi>Made-up signed statement</bdi>
+<small>(tekst autora)</small>
+</div>
+<div>
+cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd
+</div>
+</td>
+</tr>
+<tr>
+<td>
+<div>
+<strong>Wynagrodzenie od dostawcy</strong>
+</div>
+</td>
+<td>
+<div>
+Autorzy nie otrzymują wynagrodzenia od dostawcy docelowego.
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</section>
+</main>
+</body>
+</html>

@@ -14,6 +14,7 @@ from infra.cli.main import main
 TESTS = Path(__file__).resolve().parents[1]
 TEXT = (TESTS / "fixtures" / "readiness" / "synthetic.yaml").read_text(encoding="utf-8")
 GOLDEN = (TESTS / "golden" / "readiness" / "synthetic.html").read_bytes()
+POLISH = (TESTS / "golden" / "readiness" / "synthetic.pl.html").read_bytes()
 
 
 @pytest.fixture
@@ -53,7 +54,7 @@ def test_the_report_and_its_data(source: Path, capsys: pytest.CaptureFixture[str
     [
         ('"Made-up page"', '"AKIA' + 'IOSFODNN7EXAMPLE"', "READINESS-SECRET-002"),
         ('value: "partial"', 'value: "full"', "READINESS-EQUIVALENT-001"),
-        ('language: "en"', 'language: "pl"', "INPUT-SCHEMA-001"),
+        ('language: "en"', 'language: "de"', "INPUT-SCHEMA-001"),
         ("scope:\n", "scope: [\n", "INPUT-YAML-001"),
     ],
 )
@@ -66,6 +67,16 @@ def test_a_file_with_a_finding_gives_no_report(
     assert code in {found["code"] for found in envelope["findings"]}
     assert {found["location"]["path"] for found in envelope["findings"]} == {"acme.yaml"}
     assert envelope["data"] is None and list(source.parent.iterdir()) == [source]
+
+
+def test_a_polish_report_has_the_same_data(
+    source: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    source.write_text(TEXT.replace('language: "en"', 'language: "pl"'), encoding="utf-8")
+    assert main(["readiness", "render", str(source), "--json"]) == 0
+    assert source.with_suffix(".html").read_bytes() == POLISH
+    data = json.loads(capsys.readouterr().out)["data"]
+    assert (data["verdict"], data["rated"]) == ("feasible_with_changes", 5)  # not translated
 
 
 def test_a_file_of_someone_else_is_kept(source: Path, capsys: pytest.CaptureFixture[str]) -> None:

@@ -69,7 +69,7 @@ CHANGES = [
     ('"confidential-', '"public-', "meta.classification", "'confidential-"),
     ("readiness/v0", "readiness/v1", "format", "'infra.readiness/v0'"),
     ('target: "scaleway"', 'target: "aws"', "meta.target", "'scaleway'"),
-    ('language: "en"', 'language: "pl"', "meta.language", "'en'"),
+    ('language: "en"', 'language: "de"', "meta.language", "'en' or 'pl'"),
     ('"fewest-changes"', '"lowest-cost"', "meta.priority", "'fewest-changes'"),
     ("synthetic: true", 'synthetic: "true"', "meta.synthetic", "true or false"),
     ("scanDate: 2026-11-02", "scanDate: 2026-11-02T12:30:00Z", "meta.scanDate", "without a time"),
