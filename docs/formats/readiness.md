@@ -4,7 +4,7 @@ The data of a readiness report: what an organization runs on AWS, what stands in
 
 **The file is confidential:** it describes the account of a customer. Do not commit it to a shared repository. An example with made-up data only is [synthetic.yaml](../../tests/fixtures/readiness/synthetic.yaml).
 
-In this version no command reads the file. The reader checks its shape, the grammar of each value, secrets, identifiers of the account and the [rules between the sections](#rules-between-the-sections). A file with any finding gives no report. The report comes later.
+[`infra readiness render`](../commands/readiness-render.md) makes the report. The reader checks its shape, the grammar of each value, secrets, identifiers of the account and the [rules between the sections](#rules-between-the-sections). A file with any finding gives no report.
 
 ## Rules of the file
 
