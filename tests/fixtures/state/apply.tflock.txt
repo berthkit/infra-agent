@@ -1,0 +1,1 @@
+{"ID":"3f1a2b4c-5d6e-4f70-8a9b-0c1d2e3f4a5b","Operation":"OperationTypeApply","Info":"","Who":"user@host.example","Version":"1.13.12","Created":"2026-12-21T10:15:30.123456789Z","Path":"infra-state-example/shop/prod/data.tfstate"}

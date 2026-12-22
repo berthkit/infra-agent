@@ -1,0 +1,1 @@
+Error: Failed to load state: decrypting the state: operation error KMS: Decrypt, https response error StatusCode: 400, RequestID: 00000000-0000-4000-8000-000000000000, AccessDeniedException: User: arn:aws:sts::123456789012:assumed-role/example/session is not authorized to perform: kms:Decrypt
