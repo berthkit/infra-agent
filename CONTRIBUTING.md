@@ -36,6 +36,8 @@ UV_PROJECT_ENVIRONMENT=.venv-3.15 uv run --locked --python 3.15 --no-group hooks
 
 Files have LF line endings (`.gitattributes`). Never commit secrets, `plan.bin`, `plan.json` or state files.
 
+Examples and fixtures hold **made-up data only**: labels such as `account-1` in place of identifiers, sources under `example.com`, and never an export of a real account, also not after a redaction.
+
 ## Merging
 
 1. **Only with a green `ci-ok` on the current commit of the PR.** It is the one check that counts. It is red when any job is red, cancelled, or skipped without an explicit exception (`.github/scripts/ci_ok.py`).

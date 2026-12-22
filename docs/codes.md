@@ -130,6 +130,15 @@ The choice of a stage in [infra spec show](commands/spec-show.md). Severity `err
 | `SPEC-SHOW-001` | the stage is not a bootstrap stage (the argument or the directory of a person's stage), or the argument is not a stage identifier | give `bootstrap` or `bootstrap-<environment>`; the specification of a person's stage is its `spec.yaml` |
 | `SPEC-SHOW-002` | the project has no such bootstrap stage: the environment is in the backend account or not in `project.yaml`; the message lists the stages of the project | give a stage from the message |
 
+## READINESS codes
+
+The content of a readiness report ([readiness.md](formats/readiness.md)). Severity `error`, exit code 1, `source` `readiness`. A field that does not match the format is `INPUT-SCHEMA-001` with the same source.
+
+| Code | When | What to do |
+| --- | --- | --- |
+| `READINESS-SECRET-001` | a key named like a credential (the same names as `TENANCY-SECRET-001`) at any depth | remove the field; a report never holds a credential |
+| `READINESS-SECRET-002` | a value, key or comment shaped like a credential (the same patterns as `TENANCY-SECRET-002`) | remove it from the file and from the git history, and revoke it with its issuer |
+
 ## BLUEPRINT codes
 
 Parameters, availability and writing of blueprints in [infra blueprint expand](commands/blueprint-expand.md). Severity `error`, exit code 1, `source` `blueprint`; a row with `info` does not change the exit code. All parameter errors come at once, and a parameter error stops the check of availability. Messages and locations contain no parameter values (`--set`) and no names outside the blueprint; the name of an entry on disk appears only in `path`.

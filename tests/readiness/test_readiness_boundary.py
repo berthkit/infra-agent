@@ -1,0 +1,80 @@
+"""The report and the catalogue: no import, and the same words (plan Z2.7b.2a, D2, W3, W4)."""
+
+import ast
+from pathlib import Path
+from typing import Any, Literal, get_args
+
+import grimp
+import pytest
+from pydantic import TypeAdapter
+
+import infra.domain.catalog
+import infra.domain.spec
+from infra.adapters.catalog import load_catalogs
+from infra.domain.catalog import models as catalog
+from infra.domain.catalog.sizes import SIZES
+from infra.domain.readiness import values as v
+from infra.domain.readiness.models import DataClass, Meta
+from infra.domain.spec.components import COMPONENT_MODELS
+from infra.domain.spec.models import DataClass as SpecDataClass
+
+
+def words(annotation: Any) -> set[str]:
+    assert annotation is not None and get_args(annotation)
+    return set(get_args(annotation))
+
+
+def test_the_report_never_reaches_the_catalogue() -> None:
+    graph = grimp.build_graph("infra", cache_dir=None)
+    ours = "infra.domain.readiness"
+    assert graph.find_modules_directly_imported_by(f"{ours}.check")
+    for other in ("domain.catalog", "adapters.catalog", "domain.spec.platform"):
+        other = f"infra.{other}"
+        assert other in graph.modules
+        assert not graph.chain_exists(importer=ours, imported=other, as_packages=True), other
+
+
+def test_outside_is_a_word_of_the_report_only() -> None:
+    def constants(package: Any) -> set[object]:
+        files = sorted(Path(package.__file__).parent.rglob("*.py"))
+        trees = [ast.parse(file.read_text(encoding="utf-8")) for file in files]
+        return {n.value for t in trees for n in ast.walk(t) if isinstance(n, ast.Constant)}
+
+    assert "outside" in constants(infra.domain.readiness)
+    assert "outside" not in constants(infra.domain.catalog) | constants(infra.domain.spec)
+
+
+def test_every_source_of_the_catalogues_fits_the_report() -> None:
+    sources = [pair for c in load_catalogs().values() for pair in c.sources.items()]
+    assert len(sources) > 30
+    for name, source in sources:
+        assert TypeAdapter(v.Id).validate_python(name) == name
+        assert TypeAdapter(v.Ref).validate_python(source.ref) == source.ref
+        assert TypeAdapter(v.Text).validate_python(source.title) == source.title
+
+
+# The words that both sides have today. Parameters, their states, priorities and aspects join
+# this list with the catalogue that has them.
+def test_the_words_shared_with_the_catalogue() -> None:
+    assert words(Meta.model_fields["target"].annotation) <= set(catalog.PLATFORMS)
+    fact, boundary = catalog.DifferenceFact.model_fields, catalog.DifferenceBoundary.model_fields
+    kinds = words(fact["kind"].annotation) | words(boundary["kind"].annotation)
+    assert words(v.DifferenceKind) == kinds
+    assert words(v.SizeClass) == {*SIZES, "no_neutral_class"}
+    assert words(DataClass.model_fields["value"].annotation) == words(SpecDataClass)
+    fields = [m.model_fields["type"] for m in COMPONENT_MODELS if "type" in m.model_fields]
+    types = {word for field in fields for word in get_args(field.annotation)}
+    assert types and words(v.Component) == types | {"service"}
+
+
+def test_the_ratings_are_those_of_the_catalogue() -> None:
+    option: Any = getattr(catalog, "EquivalentOption", None)
+    if option is None:
+        pytest.skip("the catalogue has no equivalents yet")
+    assert words(v.Rating) == words(option.model_fields["value"].annotation)
+
+
+def test_the_report_has_one_state_more_than_the_catalogue() -> None:
+    assert len(v.PARAMETERS) == 7
+    catalogue = Literal["same", "differs", "absent", "not-assessed"]
+    assert words(v.ParameterState) - words(catalogue) == {"not-applicable"}
