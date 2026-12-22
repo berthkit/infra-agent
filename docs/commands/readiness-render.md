@@ -32,7 +32,7 @@ One page without scripts, images, fonts and links to other pages. Its content se
 - **Costs:** a difference is shown only for one resource with both amounts in one currency and period, never between the two sums.
 - **Fixed statements** about the limits of the report are always there. No field of the file removes one.
 
-The fixed texts are in the language of `meta.language`; this version has English (`en`).
+The fixed texts are in the language of `meta.language`: English (`en`) or Polish (`pl`). Texts of the author, identifiers, dates and amounts stay as they are in the file.
 
 ## Result
 
