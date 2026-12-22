@@ -1,0 +1,214 @@
+# The fixed texts of a readiness report in English. Plain text, never HTML. {name} takes a
+# number, a date, an identifier or another text of this file, never a text of the author.
+text:
+  title: "AWS exit readiness report"
+  confidential: "Confidential: data of a customer account."
+  synthetic: "Synthetic data: this report describes no real account."
+  # The first page.
+  verdict: "{verdict}, for {rated} rated rows of the inventory; rows without a rating: {not_rated}; rows outside infra: {outside}; resources listed but not assessed: {unassessed_resources} of {resources}."
+  ratings: "Ratings of the chosen options: full {full}, partial {partial}, none {none}."
+  definition: "Full: the target has the service without a known difference in facts, and each parameter was compared or does not apply. Partial: the service exists and at least one fact differs. None: the target has no such service. Partial does not say how large the difference is."
+  tested: "Tested: rows of the inventory in the scope of a verified test on synthetic data: {items}."
+  not_tested: "The plan was not tested."
+  critical: "{count}; without a row in the test plan: {untested}"
+  not_applicable_count: "rows of the inventory with a protection that the author marked as not applicable: {count}"
+  parameters_count: "rows of the inventory whose parameters were not assessed: {count}"
+  remains_count: "kinds of resources that stay in AWS: {count}"
+  no_compensation: "The authors receive no payment from the provider of the target."
+  compensation: "The authors receive a payment from the provider of the target:"
+  no_solution: "no known solution"
+  none_recorded: "none recorded"
+  not_compared: "not compared"
+  # Where a value comes from.
+  provenance: "({claim}, {origin})"
+  origin: "({origin})"
+  author: "(text of the author)"
+  author_assessment: "(assessment of the author)"
+  read: "(read {date})"
+  no_source: "(no source given)"
+  snippet: "(to be confirmed: only a search result was read)"
+  customer_document: "document of the customer, not public"
+  invisible: "text without visible characters"
+  not_assessed: "not assessed: {reason}"
+  # Scope.
+  redaction: "The author declares that the identifiers of the account were replaced by labels when the data was collected. The reader of infra checked the file only against known forms of identifiers."
+  no_call_list: "no list of calls"
+  nothing_named: "nothing named"
+  # Inventory and mapping.
+  resources: "{count} in {region}"
+  no_component: "no component of infra"
+  not_read: "not read"
+  volume: "{size} GB"
+  objects: "{count} objects"
+  no_objects: "number of objects: does not apply"
+  no_service: "no equivalent service"
+  no_option: "chosen without an option of the catalogue"
+  first_option: "The first option was taken; no priority was declared."
+  by_priority: "chosen for the priority: {priority}"
+  by_default: "The first option was taken:"
+  by_author: "The choice of the author:"
+  module: "{module}, from version {version} of infra"
+  milestone: "milestone {milestone}"
+  support_by_author: "This status was entered by the author and not compared with the released modules."
+  support_axis: "The rating says whether the target has the service. The row infra says whether infra can deploy it."
+  other_target: "{provider}, outside infra"
+  # Data, costs and plan.
+  each_period: "{amount} each {period}"
+  no_parameters: "The parameters were not assessed."
+  until_write: "until {days} days after the last write"
+  no_point: "no step named"
+  step: "step {seq}"
+  unknown: "unknown: {reason}"
+  whole_service: "the whole service {service}, also its resources that were not assessed"
+  no_row: "no amount of its own in the file"
+  cost_note: "The last column compares only the two amounts of one resource in one currency and period. The sums of the two sides cover different resources, so this report gives no difference between them."
+  sum_missing: "unknown amounts: {unknown}; resources without a row: {missing}"
+  material: "This is material for a test. It is not a proof of a test."
+  no_plan: "without a row in the test plan"
+  manifest: "source {source}; target {target}; objects {count}"
+  no_manifests: "no manifests"
+  no_row_checks: "no checks of rows"
+  no_log_entries: "no log entries"
+  no_reviewer: "nobody"
+  no_proof: "no proof"
+  no_version: "not given"
+section:
+  summary: "First page"
+  scope: "Scope"
+  inventory: "Inventory"
+  mapping: "Services of the target"
+  gaps: "Gaps"
+  dataAndState: "Data and state"
+  cost: "Costs"
+  exitPlan: "Exit plan"
+  testPlan: "Material for a test"
+  evidence: "Evidence"
+  limitations: "Limitations"
+  sources: "Sources"
+  attestation: "Statements"
+label:
+  accounts: "Accounts"
+  access: "Access"
+  alternative: "Alternative"
+  amount_aws: "In AWS"
+  amount_target: "At the target"
+  attributes: "Attributes"
+  blockers: "Blockers and decisions to make"
+  call_list: "List of calls"
+  commitments: "Commitments"
+  comparison: "Target minus AWS"
+  confirm: "To be confirmed"
+  covers: "Concerns"
+  critical: "Critical or important functions"
+  customer: "Customer"
+  data_read: "Proof that no data was read"
+  declarations: "Declarations"
+  dependencies: "Dependencies"
+  differences: "Differences"
+  downtime: "Tolerated downtime"
+  duration: "Duration"
+  ends: "Ends"
+  equivalent: "Rating"
+  expected: "Expected evidence"
+  from: "From"
+  id: "Identifier"
+  identity: "Check of the identity"
+  infra: "infra"
+  items: "Resources"
+  kind: "Kind"
+  manifests: "Manifests"
+  method: "Method"
+  mode: "Filled in by"
+  no_return: "Point of no return"
+  not_examined: "Not examined"
+  one_off: "Costs that come once"
+  option: "Choice"
+  other_target: "Other target"
+  parameters: "Parameters"
+  payment: "Payment from the provider"
+  plan: "Row of the test plan"
+  prepared: "Prepared by"
+  priority: "Priority"
+  proof: "Proof of the declaration"
+  provenance: "Origin"
+  read: "Read"
+  ref: "Reference"
+  regions: "Regions"
+  remains: "Stays in AWS"
+  requirement: "Requirement"
+  requirements: "Requirements"
+  requires: "Requires"
+  resource: "Resource"
+  result: "Result"
+  reviewed: "Reviewed by"
+  role: "Responsible role"
+  rollback: "Way back"
+  scenario: "Scenario"
+  service: "Service"
+  severity: "Weight"
+  state_of: "State of"
+  step: "Step"
+  stores: "Moving the data"
+  sum: "Sum"
+  target: "Target"
+  tested: "Test"
+  text: "Description"
+  to: "To"
+  treatment: "Way out"
+  unassessed: "Listed, not assessed"
+  until: "Until"
+  versions: "Versions of infra and its catalogue"
+  volume: "Volume of data"
+  weaker: "Weaker aspects"
+# Labels of the closed lists of the format.
+words:
+  Verdict: {not_assessed: "Feasibility was not assessed", blocked: "Blocked", feasible_with_changes: "Feasible with changes", feasible: "Feasible"}
+  TotalState: {complete: "every amount known", partial: "partial sum", unknown: "unknown"}
+  Mode: {manual: "a person", tool: "infra", mixed: "a person and infra"}
+  Priority: {fewest-changes: "fewest changes", most-managed: "most managed by the provider", undeclared: "not declared"}
+  Origin: {tool: "from infra", catalog: "from the catalogue of infra", customer: "from the customer", manual: "from the author"}
+  Claim: {fact: "fact", assumption: "assumption", assessment: "assessment"}
+  Reason: {not_in_scope: "not in scope", no_access: "no access", no_tool_support: "infra does not support it yet", no_source: "no source", no_equivalent: "no equivalent service", pending_decision: "a decision is pending"}
+  Via: {page: "page", api: "API", search_snippet: "search result only"}
+  Access: {customer_export: "export by the customer", customer_identity: "identity of the customer", cross_account_role: "role from another account", tool_discover: "read-only role of infra"}
+  Component: {network: "network", postgres: "PostgreSQL", bucket: "bucket", service: "service"}
+  AuroraMode: {provisioned: "provisioned", serverless-v2: "Serverless v2"}
+  SizeClass: {small: "small", medium: "medium", large: "large", no_neutral_class: "no common class"}
+  Rating: {full: "full", partial: "partial", none: "none"}
+  DifferenceKind: {fact: "fact", boundary: "boundary of infra"}
+  Parameter: {size: "size", high-availability: "high availability", backups: "backups", encryption: "encryption", private-network: "private network", versions: "versions", limits: "limits"}
+  ParameterState: {same: "same", differs: "differs", absent: "absent", not-assessed: "to be confirmed, not assessed", not-applicable: "not applicable"}
+  Aspect: {availability: "availability", durability: "durability", outside-infra: "outside infra", security: "security"}
+  GapKind: {no_equivalent: "no equivalent", capability_difference: "difference in capability", field_unsupported: "unsupported field", tool_not_supported_yet: "not supported by infra yet", data_residency: "place of the data", operational: "operations", contractual: "contract"}
+  Severity: {blocker: "blocker", redesign: "redesign", accept: "to be accepted"}
+  CopyMethod: {object_copy: "copy of objects", dump_restore: "dump and restore", other: "other"}
+  Verification: {manifest: "manifest", row_counts_checksums: "row counts and checksums"}
+  CostMethod: {billing: "bill", list_price: "list price"}
+  Period: {month: "month", year: "year"}
+  OneOffKind: {transfer_out: "transfer out", parallel_run: "parallel run", labor: "labor", commitment_exit: "end of a commitment", other: "other"}
+  StepKind: {preflight: "checks before the start", build_target: "build the target", snapshot: "snapshot", lower_ttl: "lower the TTL", freeze_writes: "stop writes", copy: "copy", dump_restore: "dump and restore", post_data: "indexes and constraints", verify: "verify", cutover: "switch over", monitor: "watch", decommission: "remove the source"}
+  TestResult: {verified: "verified", not_verified: "not verified"}
+  Support: {module: "a module deploys it", after_parameter_change: "a module deploys it with other parameters", planned: "planned for a later version", outside: "Outside infra: the catalogue has no component and no milestone for this target. This is not a status of support."}
+  DataReadCheck: {policy_simulation: "simulation of the policies", declared: "declared"}
+  Identity: {match: "the identity matched", mismatch: "the identity did not match"}
+  DataClass: {internal: "internal data", personal: "personal data", undeclared: "class of data not declared"}
+  Critical: {"yes": "supports a critical or important function", "no": "supports no critical or important function", undeclared: "critical function not declared"}
+  ManagedBy: {cloudformation: "managed by CloudFormation", terraform: "managed by Terraform", none: "managed by no tool", unknown: "manager unknown"}
+  Attribute: {engine: "engine", engine_version: "version", aurora_mode: "Aurora", size_class: "size", aws_class: "AWS class", storage_gb: "storage in GB", versioning: "versioning", encrypted: "encrypted", high_availability: "high availability"}
+  Flag: {"yes": "yes", "no": "no"}
+# Statements that every report has, whatever its file says.
+fixed:
+  L1: "The report describes the state on the date given on its first page. It does not monitor the account."
+  L2: "The report was made without reading data: no objects, rows, values of secrets, start scripts or environment variables. It only knows that they exist."
+  L3: "Resources that are listed but not assessed have no rating and no price."
+  L4: "The rating says whether the provider has an equivalent of the service. Whether infra can deploy it, and from which version, is stated separately."
+  L5: "Prices come from public price lists read on the given date. They leave out discounts, commitments and individual contracts unless the report lists them under the commitments."
+  L6: "The report does not promise savings and is not an offer of a provider."
+  L7: "The report is not a legal opinion and does not state that any regulation is met."
+  L8: "A plan is called tested only when at least one test has the result verified. In every other case the plan was not tested."
+  L9: "Until infra supports a backend at a provider in the EU, its state, keys and log stay in AWS, so the migration is partial."
+  L10: "According to the provider's documentation, the request logs of Object Storage at the target carry no identity and no access key, and Object Storage is not covered by Audit Trail. From these request logs a request for data cannot be attributed to a key or an identity. The request logs carry the request path, that is the names of objects, and the source address. They are kept for 7 days by default (a setting from 1 to 1825 days), and a shorter retention deletes older logs for good. This is the state of the documentation on the date given with its source, not the result of a test."
+  L12: "The material for a test describes tests to be done. It does not prove a test and does not state that the plan was tested enough."
+  F1: "According to the provider's documentation, a request for data at the target cannot be attributed to a key or an identity from the request logs. These logs carry the names of objects and the source address and are kept for 7 days by default (a setting from 1 to 1825 days)."
+  F2: "When a person runs the copy from a workstation, the data passes through that workstation."
+  F3: "The migration is partial as long as the state, the keys and the log stay in AWS."
