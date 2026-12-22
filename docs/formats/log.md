@@ -2,7 +2,7 @@
 
 The decision log is the source of truth for the status of a stage. Every change of status and every approval is one immutable entry in the backend of the project, and `stage.yaml` changes only after the write of the entry is confirmed. This page describes the bytes of an entry, its keys, the checks of the chain, the S3 backend and the local queue before bootstrap. Object Lock, the anchor with an empty queue and the name of the bucket are in [log-protection.md](log-protection.md).
 
-In this version only [`infra log verify`](../commands/log-verify.md) reads the log, and only the local queue. The commands that write entries or send the queue, the verification of the log in the bucket and the mirror `.infra/log/` come in later versions.
+In this version [`infra log verify`](../commands/log-verify.md) reads the local queue and [`infra log verify-bucket`](../commands/log-verify-bucket.md) the log in the bucket. The commands that write entries or send the queue and the mirror `.infra/log/` come in later versions.
 
 Until the first release the format may change without a new `infra.log/v0`, but every change has a row in the [register of contract changes](README.md#register-of-contract-changes). After it an incompatible change is `infra.log/v1`, and old entries stay readable through the chain header.
 
@@ -124,7 +124,7 @@ The entries of a stage are in the log bucket of the backend account, with versio
 - **Read:** an entry with exactly one version and no delete marker is read by the `VersionId` of the listing, whose bytes never change. One run reads that entry and up to 15 older entries of the stage, and further reads backwards take them from memory. An error in reading any of them ends the write with exit code 1, also when only the first was needed. A key outside the listing (for example after a conflict) is read without a version and not kept. An answer that is cut off, longer than announced or with another checksum is `LOG-AWS-001`, never the content of an entry. An entry over 64 KiB in the bucket is `LOG-AWS-001` with the key in `location.address`; a retry does not help.
 - **Number of runs:** each run starts the subprocess and the `credential_process` helper (if configured), and calls `GetCallerIdentity`, one or two `AssumeRole` and `HeadBucket`. A write to an empty chain takes 2 runs (listing and write), an ordinary write 3, a write based on a status k entries back 2 + k/16 (rounded up). A conflict adds a read and at most one write, and the check of the bucket in the bootstrap one run.
 - **Files:** each run has its own directory inside the directory of the generated configuration (owner only), removed as soon as the results are read. The answer and the result files are untrusted data: only names from the protocol, regular files without links, within the size limit, and as many items as the answer says.
-- **Limits:** an ordinary write does not check Object Lock, the retention or the whole chain in the bucket; the verification in the bucket (a later version) will. Only the sending of the queue checks the Object Lock configuration.
+- **Limits:** an ordinary write does not check Object Lock, the retention or the whole chain in the bucket; the verification in the bucket ([`infra log verify-bucket`](../commands/log-verify-bucket.md)) does. Of the writes, only the sending of the queue checks the Object Lock configuration.
 
 ## The queue before bootstrap
 
