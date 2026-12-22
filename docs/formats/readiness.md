@@ -4,7 +4,7 @@ The data of a readiness report: what an organization runs on AWS, what stands in
 
 **The file is confidential:** it describes the account of a customer. Do not commit it to a shared repository. An example with made-up data only is [synthetic.yaml](../../tests/fixtures/readiness/synthetic.yaml).
 
-In this version no command reads the file. The reader checks its shape, the grammar of each value and secrets; the rules between sections and the report come later.
+In this version no command reads the file. The reader checks its shape, the grammar of each value, secrets, identifiers of the account and the [rules between the sections](#rules-between-the-sections). A file with any finding gives no report. The report comes later.
 
 ## Rules of the file
 
@@ -12,14 +12,45 @@ In this version no command reads the file. The reader checks its shape, the gram
 - **Every key is written.** Only `via` of a source, `targetRegion` of a mapping and single attributes of a resource may be left out. A value that nobody assessed is `{status: "not_assessed", reason: …}`, never a missing key.
 - A list that can be unassessed is `{status: "assessed", rows: […]}`; empty `rows` mean that there is nothing.
 - Lists may be in any order: the reader sorts them.
-- **Labels, not identifiers.** `redaction: "collected"` states that the author replaced the identifiers of the account with labels: `account-1`, `bucket-3`, and `service-1..3` for a `count` of 3. The reader does not check that statement in this version.
+- **Labels, not identifiers.** `redaction: "collected"` states that the author replaced the identifiers of the account with labels: `account-1`, `bucket-3`, and `service-1..3` for a `count` of 3. A label has no run of 8 digits. The reader looks for [known forms of identifiers](#identifiers-that-the-reader-finds), but it cannot prove that statement.
 - **Secrets** have no field here. A key named like a credential is `READINESS-SECRET-001`, a value or a comment that looks like one is `READINESS-SECRET-002` ([codes](../codes.md#readiness-codes)).
+
+## Rules between the sections
+
+What to do about each code is in [codes](../codes.md#readiness-codes). The field of a finding shows `<key>` in place of a key of `differences` or `sources`.
+
+| Code | Rule |
+| --- | --- |
+| `READINESS-REDACTION-001` | no value, key or comment holds an identifier of the account, see [below](#identifiers-that-the-reader-finds) |
+| `READINESS-REF-001` | an id, a `seq`, and a resource or service in a list with one row for each, stands once; what an id points at exists; every resource has one row in `mapping` |
+| `READINESS-SOURCE-001` | a source is named by every `fact`, amount, `dataVolume` and rating, and by every parameter in the state `same`, `differs` or `absent`; `method: "billing"` has `origin: "customer"`; `mode: "manual"` excludes `origin: "tool"`; the origins `tool` and `catalog` need `toolVersion` and `catalogVersion` |
+| `READINESS-EQUIVALENT-001` | the proof of a rating, of the chosen option and of each alternative. `full`: a `targetService`, no difference of the kind `fact`, no `weaker` aspect, assessed parameters, all of them `same`; only `size`, `versions` and `limits` may be `not-applicable`. `partial`: a `targetService` and at least one difference of the kind `fact` |
+| `READINESS-GAP-001` | a gap for the same resource exists: of the kind `no_equivalent` for the rating `none`; with the parameter in `covers` when `encryption`, `private-network`, `backups` or `high-availability` is `absent`; with the aspect in `covers` for each entry of `weaker` |
+| `READINESS-OPTION-001` | `priority` as the reason needs a declared `meta.priority`; `author` always needs a text, `default` when a priority is declared; without an `option`, `weaker` and `alternatives` are empty |
+| `READINESS-COST-001` | a row of `cost.source` has either `item` or `awsService`; a service and its own resources never both have a row; all amounts of `cost.source`, and all of `cost.target`, have one currency |
+| `READINESS-PLAN-001` | at most one point of no return; in a plan with a `cutover` it is the `cutover`; a step requires earlier steps only; `stores` names no other step as that point |
+| `READINESS-EVIDENCE-001` | `tested` is `true` exactly when a test has the result `verified` |
+
+The reader checks that a rating fits its proof, not that the proof is true.
+
+### Identifiers that the reader finds
+
+An ARN; 12 digits as the number of an account, also as `1234-5678-9012` or with spaces; a UUID; an e-mail address; the identifier of an AWS resource (`vpc-`, `subnet-`, `sg-`, `i-`, `vol-`, `eni-` and similar, with 8 or 17 hex digits); a host of `amazonaws.com`; an IPv4 address.
+
+**It does not find** the names of companies, people, users, buckets, databases and domains, an IPv6 address, a phone number or an identifier written in another form. Read the file before you hand it over.
+
+## The first page
+
+`infra` computes the first page and never reads it from the file.
+
+- **Verdict**, the first that fits: `not_assessed` when no resource has a rating; `blocked` with a gap `blocker`; `feasible_with_changes` with a rating `partial` or `none`, or a gap `redesign`; `feasible` when **every** resource has `full`; `not_assessed` in every other case. It always comes with the number of resources without a rating, the number that is `outside`, and the share of `inventory.unassessed`.
+- **Sums** of each side, for each currency and period on its own, without conversion. A sum is `complete` only when every resource has a known amount in one period; else it is `partial`, or `unknown` when no amount is known. `inventory.unassessed` is in no sum but that of a whole service. There is no difference between the sides.
 
 ## Values
 
 | Value | Form |
 | --- | --- |
-| text | one line in any language, 1 to 1000 characters; spaces other than the plain one, control, invisible and direction characters and more than 4 combining marks in a row are refused |
+| text | one line in any language, 1 to 1000 characters; spaces other than the plain one, control, invisible and direction characters and more than 4 combining marks in a row are refused; a character newer than the Unicode version of the Python that runs `infra` is refused too |
 | id | 1 to 63 lowercase letters, digits and `-`, not starting with `-`; also the keys of `differences` and `sources` |
 | date | a day without quotes and without a time: `2026-11-02` |
 | amount | text of digits with at most 4 after the point: `"100.00"` |
