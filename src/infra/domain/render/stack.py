@@ -10,10 +10,10 @@ have the same ``.tf`` files. ``variables.tf``, ``main.tf`` and the file of input
 the same fields of each ``ModuleCall``; ``main.tf`` gets pairs of a name and an expression,
 so an input that is an expression (Z1.5.4a) needs no change of the templates (D9).
 
-The source of a module comes from the lock of modules of this release of infra, by the
-exact module of the catalogue (``ModuleCall`` checks only its form). The lock is empty until
-Z1.5.1, so every render blocks with ``RENDER-SUPPORT-001`` until then. Errors never repeat a
-value (invariant 8).
+The source of a module comes from the lock of modules of this release of infra
+(``src/infra/modules.lock.yaml``, plan Z1.5.1a), by the exact module of the catalogue
+(``ModuleCall`` checks only its form). A module without an entry blocks the render with
+``RENDER-SUPPORT-001``. Errors never repeat a value (invariant 8).
 """
 
 import re
@@ -55,6 +55,8 @@ from infra.domain.tenancy.ids import aws_partition
 __all__ = [
     "AWS_PROVIDER_VERSION",
     "INPUTS_FILE",
+    "MODULE_REGISTRIES",
+    "MODULE_TAG",
     "TOOL_VARIABLES",
     "AwsProvider",
     "ModulePackage",
@@ -68,27 +70,44 @@ __all__ = [
 TOOL_VARIABLES: Final = ("allowed_account_ids", "default_tags", "region")
 INPUTS_FILE: Final = "inputs.auto.tfvars.json"
 
+# The git tag of a release of a module in infra-modules, <platform>/<module>/v<semver>; the
+# generator of the lock holds the same pattern (tests/tools/lockgen/test_modules.py).
+MODULE_TAG: Final = (
+    r"(aws|scaleway)/[a-z0-9][a-z0-9-]{1,62}/v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)"
+)
+# The hosts a package of a module may come from (Security D3 of plan Z1.5.3a).
+MODULE_REGISTRIES: Final = frozenset({"ghcr.io"})
+
 _REPOSITORY: Final = re.compile(OCI_REPOSITORY)
 _DIGEST: Final = re.compile(r"sha256:[0-9a-f]{64}")
+_TAG: Final = re.compile(MODULE_TAG)
+_COMMIT: Final = re.compile(r"[0-9a-f]{40}")
 _ACCOUNT: Final = re.compile(r"[0-9]{12}")
 
 
 @dataclass(frozen=True)
 class ModulePackage:
     """A module in an OCI registry, ``oci://<repository>//<module>?digest=<digest>``: an
-    entry of the lock of modules of infra (ADR-005; its file comes with Z1.5.1)."""
+    entry of the lock of modules of infra (ADR-005), with the release it was published from."""
 
     repository: str  # <registry>/<repository>, e.g. ghcr.io/<organisation>/infra-modules
     digest: str  # sha256:<64 hex>
+    tag: str  # the git tag of the release, MODULE_TAG
+    commit: str  # the commit of the tag, 40 hex
 
     def __post_init__(self) -> None:
         if not (
-            type(self.repository) is str
-            and type(self.digest) is str
+            all(type(v) is str for v in (self.repository, self.digest, self.tag, self.commit))
             and _REPOSITORY.fullmatch(self.repository)
+            and self.repository.split("/", 1)[0] in MODULE_REGISTRIES
             and _DIGEST.fullmatch(self.digest)
+            and _TAG.fullmatch(self.tag)
+            and _COMMIT.fullmatch(self.commit)
         ):
-            msg = "a package of a module needs a repository of a registry and a digest sha256"
+            msg = (
+                "a package of a module needs a repository of an allowed registry, a digest "
+                "sha256, the tag of a release and its commit"
+            )
             raise ValueError(msg)
 
 
