@@ -15,13 +15,15 @@ infra [--version] [--json] [--help] COMMAND [ARGS]...
 | [infra init](init.md) | lays out a client repository (`.gitignore`, `.gitattributes`, README) without overwriting |
 | [infra context](context.md) | shows the client, project, environment, stage and profiles of the call; one client per call |
 | [infra validate](validate.md) | checks every `spec.yaml` of the project against the rules of the environment and the catalogues, offline |
+| [infra render](render.md) | renders the OpenTofu code of one stage into its `generated/`, offline; ends with exit code 2 until this version of `infra` has published modules |
 | `infra blueprint` | group: blueprints, ready sets of `spec.yaml` files for new stages. A blueprint is data of the `infra` package, not a file of the client repository; the expanded files belong to you and pass the same validation as files written by hand. Blueprints of this version: `bucket` ([README](../../src/infra/blueprints/bucket/README.md)), `bucket-scratch` ([README](../../src/infra/blueprints/bucket-scratch/README.md)) and `data` ([README](../../src/infra/blueprints/data/README.md)) |
 | [infra blueprint expand](blueprint-expand.md) | writes the `spec.yaml` files of new stages of an environment from a blueprint, offline, all or nothing |
 | `infra spec` | group: the specification ([spec.yaml](../formats/spec.md)) |
 | [infra spec show](spec-show.md) | shows the specification of the bootstrap stages with its `spec_hash`, offline |
 | [infra spec schema](spec-schema.md) | prints the JSON schema of `spec.yaml` for an editor, offline |
 | `infra log` | group: the decision log ([format](../formats/log.md)) |
-| [infra log verify](log-verify.md) | checks the integrity of the project's local decision log queue, with an anchor `(seq, hash)`, offline and without writing. It does not check the log in the bucket of the backend account; that comes with a later version |
+| [infra log verify](log-verify.md) | checks the integrity of the project's local decision log queue, with an anchor `(seq, hash)`, offline and without writing. It does not check the log in the bucket of the backend account; that is `infra log verify-bucket` |
+| [infra log verify-bucket](log-verify-bucket.md) | checks the decision log of the current stage in the log bucket and the bucket's Object Lock protection; a cloud command, read-only |
 | `infra readiness` | group: reports on leaving AWS ([format](../formats/readiness.md)) |
 | [infra readiness render](readiness-render.md) | checks `readiness.yaml` and writes its report as one HTML page beside it, offline |
 | `infra tools` | group: the external tools pinned in `tools.lock.yaml` |
@@ -31,7 +33,7 @@ infra [--version] [--json] [--help] COMMAND [ARGS]...
 
 `infra` or a group without a subcommand ends with exit code 1 (`CLI-USAGE-001`, "Missing command.") and its help on stderr; `infra <group> --help` ends with 0. `infra --help` does not list a group without subcommands.
 
-All commands of this version are local: none uses a cloud account of the client. A cloud command will pass the [account guard](../codes.md#guard-codes) before it does anything.
+One command of this version is a cloud command: `infra log verify-bucket`. It passes the [account guard](../codes.md#guard-codes) before it does anything; the other commands are local and use no cloud account of the client.
 
 ## Global options
 

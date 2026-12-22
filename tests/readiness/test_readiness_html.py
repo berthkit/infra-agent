@@ -17,7 +17,7 @@ from typing import Any
 import pytest
 from jinja2 import nodes
 from pydantic import BaseModel
-from test_readiness_check import TEXT, data, written
+from test_readiness_check import TEXT, _reversed, data, written
 
 from infra.adapters.report import load_report
 from infra.domain.readiness import models as m
@@ -54,17 +54,27 @@ class Page(HTMLParser):
         self.comments: list[str] = []
         self.text = ""
         self.cells: list[str] = []
+        self.isolated: list[str] = []  # the content of each bdi
+        self.in_bdi = False
         self.feed(html)
         self.close()
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         self.tags.append(tag)
         self.attributes += [(tag, name, value) for name, value in attrs]
+        if tag == "bdi":
+            self.isolated.append("")
+            self.in_bdi = True
         if tag in {"td", "th"}:
             self.cells.append("")
 
+    def handle_endtag(self, tag: str) -> None:
+        self.in_bdi = self.in_bdi and tag != "bdi"
+
     def handle_data(self, data: str) -> None:
         self.text += data
+        if self.in_bdi:
+            self.isolated[-1] += data
         if self.cells:
             self.cells[-1] += data
 
@@ -173,7 +183,7 @@ def test_a_payload_in_every_text_is_shown_and_does_not_run(payload: str, languag
     dumped = spoiled.model_dump(mode="json", by_alias=True, exclude_unset=True)
     assert check_readiness(written(dumped), "r.yaml")[0] == spoiled  # the reader takes them
     page = assert_inert(render(spoiled))
-    assert [path for path, mark in marks.items() if mark not in page.text] == []
+    assert [path for path, mark in marks.items() if mark not in page.isolated] == []
 
 
 @pytest.mark.parametrize("language", LANGUAGES)
@@ -268,6 +278,7 @@ def test_the_style_sheet_hides_nothing_and_loads_nothing() -> None:
 
 def test_the_page_is_the_same_bytes() -> None:
     assert render(report()).encode() == GOLDEN.read_bytes()
+    assert render(report(_reversed(data()))).encode() == GOLDEN.read_bytes()
 
 
 def test_a_file_near_the_limit_is_rendered_in_time() -> None:

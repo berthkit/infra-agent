@@ -3,8 +3,9 @@
 End to end through ``main([...], app=...)`` on a copy of tests/fixtures/tenancy/valid/s3,
 with stand-ins for the guard's ports (no files written, no subprocess). Cases (a) and (b)
 are the unit tests of the two eval scenarios in Z1.12.3; (b) and (c) are the two tests of
-audit 2026-11-24, D6. In (b) and (c) a stand-in replaces ``guard_aws`` through monkeypatch:
-the production code has no parameter to swap the guard (plan Z1.2.6, Z5).
+audit 2026-11-24, D6. In (b) and (c) a stand-in replaces ``guard_aws`` through monkeypatch.
+The ports of the real commands come from ``build_app(cloud=...)`` since plan Z1.11.7i (D2,
+P8 A, replacing Z5 of plan Z1.2.6), and tests/cloud_fuse.py stops a test that forgets them.
 """
 
 import json
@@ -405,6 +406,37 @@ def test_a_call_outside_typer_gets_the_defaults(repo: Path) -> None:
     )
     result = guarded()
     assert (result.findings, result.data, len(body.sessions)) == ([], {"stage": "dev"}, 1)
+
+
+def test_the_repository_read_reaches_a_body_that_asks_hidden_from_typer(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Plan Z1.11.7i, D3, A7, S8: the guard's read of the repository, never an option.
+    seen: list[object] = []
+
+    def plan(
+        session: GuardedSession,
+        repo_context: discovery.LocalRepoContext,
+        repo: RepoOption = None,
+        client: ClientOption = None,
+        project: ProjectOption = None,
+        env: EnvOption = None,
+        aws_profile: AwsProfileOption = None,
+        scw_profile: ScwProfileOption = None,
+    ) -> CommandResult:
+        seen.append(repo_context)
+        return CommandResult()
+
+    app = _new_typer("Test commands.")
+    app.callback()(lambda: None)
+    ports = AwsGuardPorts(Files(), Store(), Source(facts()))
+    app.command("plan")(cloud_command(lambda: aws_guards(ports))(plan))
+    assert main(ARGS[1:], app=app) == 0
+    assert [type(found) for found in seen] == [discovery.LocalRepoContext]
+    assert main(["plan", "--help"], app=app) == 0
+    assert "repo-context" not in capsys.readouterr().out.replace("_", "-")
+    assert main([*ARGS[1:], "--repo-context", "x"], app=app) == 1
+    assert "No such option: --repo-context" in capsys.readouterr().err
 
 
 def test_the_ports_are_built_per_call_and_only_after_the_options_parse(

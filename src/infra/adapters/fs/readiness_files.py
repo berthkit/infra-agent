@@ -9,8 +9,8 @@ link and no hard link.
 temporary file with a random name, readable by its owner only, then ``os.replace``. That call
 changes the name and never the old file, so a link or a second name that somebody put there
 leads nowhere. What stands at the name is checked before the write and again before the
-replacement; between that check and the replacement a file of someone else could still
-appear and be lost, because no system has a call that compares and replaces.
+replacement. A file of someone else that appears between that check and the replacement is
+lost: no call replaces a file only when it is still the one that was checked.
 """
 
 import os
@@ -57,10 +57,10 @@ class ReadinessFiles:
     def write(self, data: bytes) -> None:
         """Create the report, or replace an older one; every failure leaves the old state."""
         target = self._root.path / self.result.name
-        self._check_replaceable(target)
         rel = PurePosixPath(f".{self.result.name}{TEMP_SUFFIX}{secrets.token_hex(8)}")
         temp = self._root.path / rel.name
         try:
+            self._check_replaceable(target)
             descriptor = os.open(temp, _NEW, 0o600)
             try:
                 with os.fdopen(descriptor, "wb") as handle:

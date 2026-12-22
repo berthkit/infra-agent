@@ -119,6 +119,17 @@ def test_a_failed_write_leaves_the_old_state(
     assert "PermissionError" in refused(files, tmp_path)
 
 
+def test_an_old_report_that_cannot_be_read_is_kept(
+    files: ReadinessFiles, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def locked(_: Path) -> None:
+        raise PermissionError(str(tmp_path))
+
+    (tmp_path / "work" / "r.html").write_bytes(OLD)
+    monkeypatch.setattr("infra.adapters.fs.readiness_files.open_regular", locked)
+    assert "PermissionError" in refused(files, tmp_path)
+
+
 def test_a_file_that_appears_during_the_write_is_kept(
     files: ReadinessFiles, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

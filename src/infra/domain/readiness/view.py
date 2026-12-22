@@ -238,12 +238,17 @@ class _View:
         return [_block(lines=lines), self.decisions(), self.facts(facts)]
 
     def decisions(self) -> Block:
-        """Blockers first, also when the verdict is not_assessed (condition 30)."""
+        """Blockers first, also when the verdict is not_assessed (condition 30). The gaps to be
+        accepted stand here too, so the page never says that nothing is missing (41)."""
         gaps = sorted(self.summary.decisions, key=lambda gap: gap.severity != "blocker")
-        if not gaps:
-            return _block(self.label("blockers"), [self.nothing(self.all_compared)])
+        accepted = [gap.id for gap in self.report.gaps if gap.severity == "accept"]
+        lines = [self.say("accepted", count=len(accepted))]
+        lines[0] += [_span("plain", one, f"gap-{one}") for one in accepted]
+        if not self.report.gaps:
+            lines = [self.nothing(self.all_compared)]
         rows = [self.gap("", _plain(gap.id, f"gap-{gap.id}"), gap) for gap in gaps]
-        return self.table("blockers", "id items covers text treatment", rows)
+        head = map(self.label, ("id", "items", "covers", "text", "treatment"))
+        return _block(self.label("blockers"), lines, head, rows)
 
     def gap(self, anchor: str, name: Line, gap: m.Gap) -> Row:
         kinds = [("Parameter" if one in v.PARAMETERS else "Aspect", one) for one in gap.covers]
@@ -263,15 +268,19 @@ class _View:
         if total.reason is not None:
             return [self.say("not_assessed", reason=self.word("Reason", total.reason))]
         cell = [_plain(self.money(one.amount, one.currency, one.period)) for one in total.sums]
-        cell.append(_plain(self.word("TotalState", total.state)))
+        if len(total.sums) > 1:
+            cell.append(self.say("sum_mixed"))
         if total.unknown or total.missing:
             cell.append(self.say("sum_missing", unknown=total.unknown, missing=total.missing))
+        elif len(total.sums) < 2:
+            cell.append(self.say("sum_whole" if total.sums else "no_costs"))
         return cell
 
     def tested(self) -> Line:
         if not self.summary.tested:
             return self.say("not_tested")
-        return self.say("tested", items=self.summary.tested_items)
+        items = self.summary.tested_items
+        return self.say("tested", items=items) if items else self.say("tested_nothing")
 
     def duration(self) -> Cell:
         return self.either(self.summary.duration, lambda found: self.claimed(found.text, found))
@@ -415,7 +424,7 @@ class _View:
                 ]
                 facts.append(("alternative", cell))
             for target in row.other_targets:
-                name = self.say("other_target", provider=target.provider)
+                name = [*self.say("other_target", provider=target.provider), self.note("author")]
                 service = self.text_or(target.target_service, "no_service")
                 cell = [name, service, *self.rating(target.equivalent)]
                 facts.append(("other_target", cell))

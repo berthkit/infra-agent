@@ -35,16 +35,18 @@ The reader checks that a rating fits its proof, not that the proof is true.
 
 ### Identifiers that the reader finds
 
-An ARN; 12 digits as the number of an account, also as `1234-5678-9012` or with spaces; a UUID; an e-mail address; the identifier of an AWS resource (`vpc-`, `subnet-`, `sg-`, `i-`, `vol-`, `eni-` and similar, with 8 or 17 hex digits); a host of `amazonaws.com`; an IPv4 address.
+An ARN; 12 digits as the number of an account, also as `1234-5678-9012` or with spaces; a UUID; an e-mail address; the identifier of an AWS resource (any prefix with 17 hex digits; with 8 only a known one, such as `vpc-`, `subnet-`, `sg-`, `i-`, `vol-`, `eni-` or `fs-`); a host of `amazonaws.com`; an IPv4 address.
 
-**It does not find** the names of companies, people, users, buckets, databases and domains, an IPv6 address, a phone number or an identifier written in another form. Read the file before you hand it over.
+**It does not find** the names of companies, people, users, buckets, databases and domains, a host outside `amazonaws.com`, an IPv6 address, a phone number or an identifier written in another form, e.g. the number of an account after a word with a digit (`s3logs123456789012`) or in groups of three digits. Read the file before you hand it over.
+
+Three groups of four digits with spaces or `-` between them are always read as the number of an account: write `8080, 8443, 9090`, not `8080 8443 9090`.
 
 ## The first page
 
 `infra` computes the first page and never reads it from the file.
 
 - **Verdict**, the first that fits: `not_assessed` when no resource has a rating; `blocked` with a gap `blocker`; `feasible_with_changes` with a rating `partial` or `none`, or a gap `redesign`; `feasible` when **every** resource has `full`; `not_assessed` in every other case. It always comes with the number of resources without a rating, the number that is `outside`, and the share of `inventory.unassessed`.
-- **Sums** of each side, for each currency and period on its own, without conversion. A sum is `complete` only when every resource has a known amount in one period; else it is `partial`, or `unknown` when no amount is known. `inventory.unassessed` is in no sum but that of a whole service. There is no difference between the sides.
+- **Sums** of each side, for each currency and period on its own, without conversion. A sum is `complete` only when every resource has a known amount in one period, and one-off costs have one currency; else it is `partial`, or `unknown` when no amount is known. `inventory.unassessed` is in no sum but that of a whole service. There is no difference between the sides.
 
 ## Values
 
@@ -187,7 +189,7 @@ Each field is a list of rows or not assessed. An amount is `{status: "known", am
 | Field | Value |
 | --- | --- |
 | `status` | `assessed` |
-| `steps` | `{seq, kind, items, executor: "human", pointOfNoReturn, rollback, requires}` with *StepKind*; `requires` holds `step-<seq>` and ids of gaps |
+| `steps` | `{seq, kind, items, executor: "human", pointOfNoReturn, rollback, requires}` with *StepKind*; `requires` holds `step-<seq>` and ids of gaps, so no gap has an id of the form `step-<n>` |
 | `duration` | text with `claim: "assessment"`, `{status: "assessed", text, origin, claim, sources}`, or not assessed |
 
 ### `testPlan`

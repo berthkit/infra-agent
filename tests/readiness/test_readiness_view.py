@@ -3,6 +3,8 @@
 import inspect
 import re
 from collections.abc import Callable
+from dataclasses import replace
+from decimal import Decimal
 from functools import partial
 from typing import Any, get_args
 
@@ -14,7 +16,7 @@ from test_readiness_html import ASSETS, Page, full, places, render, replaced, re
 from infra.domain.readiness import models as m
 from infra.domain.readiness import summary, view
 from infra.domain.readiness import values as v
-from infra.domain.readiness.html import LANGUAGES
+from infra.domain.readiness.html import LANGUAGES, render_html
 from infra.domain.readiness.view import FIXED, FIXED_DATA
 from test_public_docs import private
 
@@ -79,7 +81,8 @@ def test_the_first_page() -> None:
         "inv-003 (database-1) backups",
         "marked as not applicable: 0 rows of the inventory whose parameters were not assessed: 3",
         "Critical or important functions 2; without a row in the test plan: 0",
-        "In AWS 100.00 EUR each month partial sum unknown amounts: 1; resources without a row: 4",
+        "In AWS 100.00 EUR each month Not every amount is in this sum. unknown amounts: 1; "
+        "resources without a row: 4",
         "in the scope of a verified test on synthetic data: 1.",
         "Made-up: about two weeks (assessment, from the author)",
         "The authors receive no payment from the provider of the target.",
@@ -180,6 +183,14 @@ def test_nothing_compared_is_not_nothing_found() -> None:
         if count == 0:
             rated["option"] = None
 
+    def accepted(file: Any) -> None:
+        gap = {**file["gaps"][2], "items": ["inv-001"], "severity": "accept"}
+        no_gaps(file, 1)
+        file["gaps"] = [gap]
+
+    first = shown(accepted)["summary"]
+    assert "Feasible, for 1 rated rows" in first and "none recorded" not in first
+    assert "Gaps with the weight to be accepted: 1. gap-003" in first
     for count, text in ((1, "none recorded"), (0, "not compared")):
         found = shown(partial(no_gaps, count=count))
         assert found["gaps"].endswith(text)
@@ -222,15 +233,18 @@ def test_every_missing_value_has_a_text() -> None:
 
 
 def test_a_difference_only_for_two_amounts_of_one_resource() -> None:
-    def both(file: Any, period: str) -> None:
+    def both(file: Any, period: str, currency: str = "EUR") -> None:
         known = file["cost"]["source"]["rows"].pop(0)
         file["cost"]["source"]["rows"].append({**known, "item": "inv-003", "awsService": None})
-        known["monthly"]["period"] = period
+        known["monthly"].update(period=period, currency=currency)
 
     costs = {period: shown(partial(both, period=period))["cost"] for period in ("month", "year")}
     end = "(read 2026-11-02) {} inv-006"
     assert end.format("100.00 EUR each month") in costs["month"]
     assert end.format("not compared") in costs["year"]
+    assert (
+        end.format("not compared") in shown(partial(both, period="month", currency="USD"))["cost"]
+    )
     whole = shown()["cost"]
     assert "the whole service rds-postgresql" in whole and end.format("not compared") in whole
     assert "gives no difference between them" in whole
@@ -265,6 +279,32 @@ def test_a_plan_without_a_verified_test_was_not_tested() -> None:
         assert "Tested:" not in found[section]
 
 
+def test_a_verified_test_of_nothing_is_not_called_tested() -> None:
+    first = shown(lambda file: file["evidence"]["tests"][0].update(scope=[]))["summary"]
+    assert "A test was verified, but no row of the inventory was in its scope." in first
+    assert "Tested:" not in first
+
+
+def test_what_a_sum_says_about_itself() -> None:
+    """From its numbers: a partial state has three causes (condition 40)."""
+    many = "Amounts in different currencies or periods are not added together."
+
+    def shown_total(unknown: int, missing: int, *sums: summary.Sum) -> str:
+        total = summary.Total("partial", sums, unknown, missing, None)
+        made = replace(summary.summarize(report()), target=total)
+        first = sections(render_html(report(), made, ASSETS))["summary"]
+        return first.split(" At the target ")[1].split(" Costs that come once")[0]
+
+    euro = summary.Sum(Decimal(5), "EUR", "month")
+    year = summary.Sum(Decimal(6), "EUR", "year")
+    gaps = "Not every amount is in this sum. unknown amounts: 1; resources without a row: 2"
+    assert shown_total(0, 0) == "no costs named"
+    assert shown_total(0, 0, euro) == "5 EUR each month every amount known"
+    assert shown_total(1, 2, euro) == f"5 EUR each month {gaps}"
+    assert shown_total(1, 2) == gaps
+    assert shown_total(0, 0, euro, year) == f"5 EUR each month 6 EUR each year {many}"
+
+
 def test_who_entered_the_status_of_infra() -> None:
     assert shown()["mapping"].count(MANUAL) == 6
     assert "declares that the identifiers" in shown()["scope"]
@@ -279,7 +319,6 @@ def test_who_entered_the_status_of_infra() -> None:
 
 GROUPS: dict[str, Any] = {
     "Verdict": summary.Verdict,
-    "TotalState": summary.TotalState,
     "Support": m.ModuleSupport | m.PlannedSupport | m.OutsideSupport,
     "DataReadCheck": m.DataReadCheck,
     "Identity": m.IdentityCheck,
@@ -297,7 +336,7 @@ def test_every_word_of_the_format_has_a_label() -> None:
             expected = set(m.Attributes.model_fields)
         elif group == "Flag":
             expected = {"yes", "no"}
-        elif group in ("Verdict", "TotalState") or source is None:
+        elif group == "Verdict" or source is None:
             expected = set(get_args(source or getattr(v, group)))
         else:
             models = get_args(source) or (source,)

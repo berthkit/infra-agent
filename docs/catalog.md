@@ -41,8 +41,19 @@ modules:                              # lists of allowed types; can be {}
     sources: [<id>, …]
     note: "…" | null
 differences:                          # differences of the platform; can be {}
-  <id>: {kind: "fact", scope: "platform" | <type>, text: "…", sources: [<id>, …]}
+  <id>: {kind: "fact", scope: "platform" | <type> | <AWS service>, text: "…", sources: [<id>, …]}
   <id>: {kind: "boundary", scope: "platform" | <type>, text: "… (ADR-NNN)."}
+equivalents:                          # what stands in the place of an AWS service; can be {}
+  <AWS service>:
+    options:                          # in the order of their fit
+      - id: "managed-postgres"        # fixed identifier of the option
+        target: "Managed Database for PostgreSQL"
+        value: "full" | "partial" | "none"
+        component: <type> | null      # the type of spec.yaml that deploys it
+        milestone: "MD.6" | null      # the version it comes with
+        differences: [<id>, …]        # entries of the section differences
+        sources: [<id>, …]
+        note: "…" | null
 ```
 
 Every type of component (`network`, `postgres`, `bucket`) has an entry in the catalogue of every platform. An entry `status: "planned"` has only a milestone, a label of a later version, and means "not supported" to validation. An entry `status: "module"` assesses **every** leaf field of the model of the type, except `type` and `name`.
@@ -243,29 +254,80 @@ The section `differences` says what a platform does differently from the others,
 | Field of an entry | Meaning |
 | --- | --- |
 | `kind` | `fact`: a fact of the platform with dated sources; `boundary`: a limit of the tool in this version, without sources |
-| `scope` | `platform` or a type of component (`network`, `postgres`, `bucket`); any other scope is an error when the catalogue loads |
+| `scope` | `platform`, a type of component (`network`, `postgres`, `bucket`), or the key of an AWS service when an option of that service without a component names the entry ([Equivalents](#equivalents)); any other scope is an error when the catalogue loads |
 | `text` | printable ASCII, at most 300 characters; a `boundary` ends with the number of the internal decision it rests on and gives no numbers or behaviour of the API (that would be a `fact` with a source) |
 | `sources` | only in a `fact`: at least one source from `sources` of the catalogue |
 
 A test compares the identifiers, kinds and scopes of the catalogue with the table below, so a new entry changes the file, the test and this page in one pull request.
 
-**The EU provider** (13 entries):
+**The EU provider** (35 entries):
 
 | Identifier | Kind | Scope | Text | Sources |
 | --- | --- | --- | --- | --- |
 | `bucket-always-private` | boundary | `bucket` | a bucket is always private on every platform (`spec.yaml` has no field `public`); the bucket policy of the tool never names the principal `*` | – |
+| `bucket-no-event-notifications` | fact | `bucket` | no notifications of events: the documentation lists the two S3 calls for them as in development | `scw-s3-notifications` |
+| `bucket-request-logs-without-identity` | fact | `bucket` | according to the documentation, Cockpit logs each request with the operation, the path (the names of objects), the status and the source address, and without an identity or access key; kept for 7 days by default (a setting from 1 to 1825) | `scw-bucket-logs`, `scw-log-retention` |
 | `bucket-tags-map` | fact | `bucket` | the tags of a bucket are a map; the documentation gives no limits of their count, length or characters, and they are not tested yet | `scw-bucket-ops`, `tf-scw-bucket` |
 | `dedicated-organization` | boundary | `platform` | the organization is dedicated to the tool: no other IAM applications or API keys, not even of the owner, the client's CI or tools outside `infra` | – |
 | `default-project-unchecked` | boundary | `platform` | the guard does not check the contents of the organization's default project; stages never use it, and validation of the client's files rejects it (`TENANCY-ORGANIZATION-002`) | – |
+| `network-acl-between-networks` | fact | `network` | the network ACL has stateless rules and filters only between Private Networks; security groups are for Instances | `scw-network-acl` |
+| `network-gateway-zonal` | fact | `network` | a Public Gateway belongs to one zone and fails with it; several can share a Private Network | `aws-regional-nat`, `scw-gateway-faq` |
+| `network-no-flow-logs` | fact | `network` | the documentation does not describe flow logs; the VPC sends metrics to Cockpit, not logs | `aws-flow-logs`, `scw-cockpit-products` |
 | `no-access-for-other-identities` | boundary | `bucket` | access to a bucket for other identities, such as the client's applications, is not supported in this version | – |
 | `no-monitoring-routes` | boundary | `platform` | an environment with only a `scaleway` section has no notification topic and no routes of its own in this version (`environments.<env>.monitoring` in `project.yaml`, `TENANCY-ROUTES-001`); the project's routes still feed the topic of the backend's region in AWS | – |
-| `no-policy-change-alarm` | fact | `bucket` | no alarm on a change of the bucket policy (Object Storage is not in Audit Trail); the next `infra guard` is to find the change, and `verify` to read the confirmation from the log (both in a later version) | `scw-audit-trail` |
+| `no-policy-change-alarm` | fact | `bucket` | the tool has no alarm on a change of the bucket policy: Object Storage is not in Audit Trail, so an alert of Audit Trail does not cover it, and there is no other | `scw-audit-trail` |
 | `no-secret-ref` | boundary | `platform` | `secretRef` in a stage of the EU provider is not supported in this version | – |
 | `no-sse-kms` | boundary | `bucket` | encryption with the client's key (SSE-KMS) is not supported in this version; a bucket of the tool has SSE-ONE | – |
-| `no-stolen-key-read-detection` | fact | `bucket` | a read of data with a stolen key cannot be detected: Object Storage is not in Audit Trail and has no access logs | `scw-audit-trail`, `scw-s3-api` |
+| `no-stolen-key-read-detection` | fact | `bucket` | the tool does not detect a read of data with a stolen key: according to the documentation, the request logs (kept for 7 days by default) hold no identity and no access key, and Object Storage is not in Audit Trail | `scw-audit-trail`, `scw-bucket-logs`, `scw-log-retention` |
 | `object-acl-checked-by-policy` | boundary | `bucket` | a public ACL on an object in a private bucket is caught only by the Rego policy on the plan and by the bucket policy | – |
+| `postgres-aws-extensions` | fact | `postgres` | no `aws_commons`, `aws_lambda`, `aws_s3` (RDS and Aurora), `apg_plan_mgmt` or `aws_ml` (Aurora) | `aws-aurora-extensions`, `aws-rds-extensions`, `scw-rdb-extensions` |
+| `postgres-daily-backups` | fact | `postgres` | an automatic backup once a day, kept for 7 days by default (both are settings); the documentation does not describe a restore to any point in time | `aws-aurora-restore`, `aws-rds-restore`, `scw-rdb-backups` |
+| `postgres-fixed-compute` | fact | `postgres` | the node type is changed by hand; the documentation does not describe automatic scaling or pausing | `aws-aurora-pause`, `aws-aurora-serverless`, `scw-rdb-nodes` |
+| `postgres-ha-one-data-centre` | fact | `postgres` | both nodes of a high-availability cluster are in one data centre | `aws-aurora-storage`, `aws-rds-standby`, `scw-rdb-faq` |
+| `postgres-migration` | fact | `postgres` | dump and restore, or logical replication into PostgreSQL 16 or higher, which reaches the source through a public interface | `scw-rdb-migration`, `scw-rdb-replication` |
+| `postgres-no-private-filter` | fact | `postgres` | no limit of access by address on a Private Network; the allowed IPs of the public endpoint start with any address | `scw-rdb-concepts`, `scw-rdb-faq` |
+| `postgres-platform-key` | fact | `postgres` | encryption at rest is an option, activated for an instance and never disabled again, with a key Scaleway manages; the documentation does not describe your own key; no encryption of logical backups | `scw-rdb-concepts` |
+| `postgres-storage-limit` | fact | `postgres` | a volume of at most 15 TB that cannot be made smaller | `aws-aurora-limits`, `aws-rds-storage`, `scw-rdb-volumes` |
+| `postgres-versions` | fact | `postgres` | updates are described for PostgreSQL 16 and 17, without a full list of versions | `aws-aurora-extensions`, `aws-rds-extensions`, `scw-rdb-versions` |
 | `public-access-by-policy` | fact | `bucket` | the platform has no API to block public access; the bucket stays private by a bucket policy without `*`, which a person applies from the package | `scw-s3-api` |
+| `serverless-sql-backups` | fact | `aurora-postgresql-serverless-v2` | a backup once a day kept for 7 days; the documentation does not describe a longer retention or a restore to any point in time | `aws-aurora-restore`, `scw-sql-backups` |
+| `serverless-sql-extensions` | fact | `aurora-postgresql-serverless-v2` | no extensions of AWS, `dblink` or `postgres_fdw`; `pg_cron` needs a minimum of 1 vCPU | `aws-aurora-extensions`, `scw-sql-extensions` |
+| `serverless-sql-idle` | fact | `aurora-postgresql-serverless-v2` | idle after 5 minutes without a query, then a delay of a few seconds; a minimum of 1 vCPU avoids it | `aws-aurora-pause`, `scw-sql-faq`, `scw-sql-overview` |
+| `serverless-sql-migration` | fact | `aurora-postgresql-serverless-v2` | `pg_dump` and `pg_restore`, best below about 100 GB; no logical replication into the database | `scw-sql-differences`, `scw-sql-import` |
+| `serverless-sql-one-region` | fact | `aurora-postgresql-serverless-v2` | the SDK of the platform lists only the region `fr-par` | `scw-sql-regions` |
+| `serverless-sql-public-access` | fact | `aurora-postgresql-serverless-v2` | the condition that limits access by address supports only public addresses | `scw-sql-ip` |
+| `serverless-sql-scaling` | fact | `aurora-postgresql-serverless-v2` | from 0 to 15 vCPU, 4 GB of memory each, up to 1 TB of data and 1,000 connections | `aws-aurora-serverless`, `scw-sql-overview` |
+| `serverless-sql-session-features` | fact | `aurora-postgresql-serverless-v2` | no temporary tables, subscriptions or `PREPARE TRANSACTION`; `LISTEN`, `NOTIFY`, advisory locks and `SET` without a guarantee | `scw-sql-differences` |
 | `totp-only` | boundary | `platform` | a second factor of login is recognised only as TOTP; any other gives a block | – |
+
+## Equivalents
+
+The section `equivalents` says what a platform offers in the place of an AWS service, whether or not `infra` deploys it. It is a list of its own, apart from `components`, and **no rule of validation reads it**: a stage is valid or not only by `supported`. A later version reports it. The key is required; AWS has `equivalents: {}`, because it is the platform the others are compared with.
+
+**The keys** are a closed list, made from the service, the engine and the mode of Aurora: `s3`, `vpc`, `ecs`, `rds-postgresql` (RDS with the engine PostgreSQL), `aurora-postgresql` (a fixed instance class) and `aurora-postgresql-serverless-v2` (the serverless mode). A service without an entry, such as RDS with another engine and today `ecs`, is not assessed, which is not the value `none`.
+
+**The value** follows from the differences of the option, by one rule that the model checks:
+
+| `value` | Rule |
+| --- | --- |
+| `full` | the option names no difference of the kind `fact`, and its component has no `unsupported` field |
+| `partial` | it names at least one difference of the kind `fact`; the value does not say how large the difference is |
+| `none` | the platform has no managed service of this kind; the only option, with `id`, `target`, `component` and `milestone` equal to `null` |
+
+A `boundary` is a limit of the tool, so it is shown but lowers no value. A lack of differences in the file is no proof: until an option also has a proof for each parameter of the service, a test keeps `full` out of the packaged files.
+
+**The options** stand in the order of their fit to the AWS service, and the first one stands when nobody chose another. An option names differences of one scope: its `component`, or the key of its AWS service when `component` is `null`. With a component it names every difference of that scope. The one exception: `postgres-fixed-compute` is left out for `rds-postgresql` and `aurora-postgresql`, which have a fixed class too. Differences of the scope `platform` hold for every option and are not repeated. `component` and `milestone` both `null` mean that the tool does not plan to deploy the option.
+
+**The EU provider** (each fact in the last column decides the value; texts in [Platform differences](#platform-differences)):
+
+| AWS service | Option | Target | Value | Component | Milestone | Facts |
+| --- | --- | --- | --- | --- | --- | --- |
+| `s3` | `object-storage` | Object Storage | partial | `bucket` | `MD.3` | `bucket-no-event-notifications`, `bucket-request-logs-without-identity`, `bucket-tags-map`, `no-policy-change-alarm`, `no-stolen-key-read-detection`, `public-access-by-policy` |
+| `rds-postgresql` | `managed-postgres` | Managed Database for PostgreSQL | partial | `postgres` | `MD.6` | `postgres-aws-extensions`, `postgres-daily-backups`, `postgres-ha-one-data-centre`, `postgres-migration`, `postgres-no-private-filter`, `postgres-platform-key`, `postgres-storage-limit`, `postgres-versions` |
+| `aurora-postgresql` | `managed-postgres` | Managed Database for PostgreSQL | partial | `postgres` | `MD.6` | `postgres-aws-extensions`, `postgres-daily-backups`, `postgres-ha-one-data-centre`, `postgres-migration`, `postgres-no-private-filter`, `postgres-platform-key`, `postgres-storage-limit`, `postgres-versions` |
+| `aurora-postgresql-serverless-v2` | `managed-postgres` | Managed Database for PostgreSQL | partial | `postgres` | `MD.6` | `postgres-aws-extensions`, `postgres-daily-backups`, `postgres-fixed-compute`, `postgres-ha-one-data-centre`, `postgres-migration`, `postgres-no-private-filter`, `postgres-platform-key`, `postgres-storage-limit`, `postgres-versions` |
+| `aurora-postgresql-serverless-v2` | `serverless-sql` | Serverless SQL Database | partial | – | – | `serverless-sql-backups`, `serverless-sql-extensions`, `serverless-sql-idle`, `serverless-sql-migration`, `serverless-sql-one-region`, `serverless-sql-public-access`, `serverless-sql-scaling`, `serverless-sql-session-features` |
+| `vpc` | `vpc` | VPC, Private Networks and Public Gateway | partial | `network` | `MD.6` | `network-acl-between-networks`, `network-gateway-zonal`, `network-no-flow-logs` |
 
 ## Refreshing the data
 
