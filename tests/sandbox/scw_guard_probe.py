@@ -1,17 +1,18 @@
 """A manual probe of the Scaleway guard's reads on a sandbox key (plan Z1.2.5b, W-B12; plan
-Z1.2.5n, W-N17; plan Z1.2.5q).
+Z1.2.5n, W-N17; plan Z1.2.5q; plan Z1.2.5p, D18, W-S8).
 
 Run by a human with a plan key of at most one hour, never in CI (pytest does not collect it).
 It takes the path of ``ScalewayAccountGuard`` without its AWS part: the rules on the
 environment, the profile, ``online_key_identity``, ``online_org_projects``,
-``online_iam_policies`` and ``online_audit_alerts``, and ends before the organization is read
-when anything was found. It calls nothing in AWS, changes nothing at Scaleway (GET only) and
-does not count ``GUARD-INCOMPLETE-001``.
+``online_iam_keys_users``, ``online_iam_policies`` and ``online_audit_alerts``, and ends before
+the organization is read when anything was found. It calls nothing in AWS, changes nothing at
+Scaleway (GET only) and does not count ``GUARD-INCOMPLETE-001``.
 
 It prints the findings and numbers: projects, pages, the bytes of the largest page, whether
-both anchors are on the list, and the groups, policies, policies with their rules read, rules
-and custom alerts, to compare with the owner's console. Never a name or an identifier of an
-answer, the key or the path of the configuration file. The exit code is that of the findings.
+both anchors are on the list, the keys (all, active, without a date), the people by their type
+(member, owner, other), the applications, groups, policies, policies with their rules read,
+rules and custom alerts, to compare with the owner's console. Never a name or an identifier of
+an answer, the key or the path of the configuration file. The exit code is that of the findings.
 
     uv run python tests/sandbox/scw_guard_probe.py --repo <client repository> \\
         --project <id> --env <id> --scw-profile <profile>
@@ -20,6 +21,7 @@ answer, the key or the path of the configuration file. The exit code is that of 
 import argparse
 import os
 import sys
+from collections import Counter
 from pathlib import Path
 
 from infra.adapters.fs.paths import RepoRoot
@@ -29,6 +31,7 @@ from infra.adapters.scaleway.http import ScwHttpApi
 from infra.app.scw_guard import online_key_identity
 from infra.app.scw_organization import (
     online_audit_alerts,
+    online_iam_keys_users,
     online_iam_policies,
     online_org_projects,
 )
@@ -37,6 +40,7 @@ from infra.domain.context import ScwProfile
 from infra.domain.guard.scw_alerts import AlertRulesPage
 from infra.domain.guard.scw_env import config_paths, scw_env_findings
 from infra.domain.guard.scw_identity import ScwRequest, ScwResponse
+from infra.domain.guard.scw_keys import ApplicationsPage, KeysCheck, KeysPage, UserAnswer
 from infra.domain.guard.scw_lists import ReadCounter, ends_reads
 from infra.domain.guard.scw_organization import ProjectsPage
 from infra.domain.guard.scw_policies import GroupsPage, PoliciesPage, RulesPage
@@ -89,8 +93,26 @@ def _print_numbers(pages: list[bytes], profile: IsolatedScwProfile) -> None:
     print(f"  environment project:  {profile.project_id in seen}")
 
 
+def _print_keys(pages: dict[str, list[bytes]], checked: KeysCheck) -> None:
+    read = pages.get("ListAPIKeys", [])
+    try:
+        keys = [key for page in read for key in KeysPage.model_validate_json(page).api_keys]
+        users = [UserAnswer.model_validate_json(body).type for body in pages.get("GetUser", [])]
+    except ValueError:  # of pydantic, with the value: only the fact is printed
+        print("  a page of keys or a user is outside the model")
+        return
+    active = "unknown" if checked.active is None else len(checked.active)
+    undated = sum(not (key.created_at and key.expires_at) for key in keys)
+    print(f"  keys: {len(keys)} in {len(read)} request(s), active {active}, undated {undated}")
+    types = Counter(one if one in ("member", "owner") else "other" for one in users)
+    print(f"  people: {', '.join(f'{one} {n}' for one, n in sorted(types.items())) or 'none'}")
+
+
 def _print_lists(pages: dict[str, list[bytes]]) -> None:
-    models: dict[str, type[GroupsPage | PoliciesPage | RulesPage | AlertRulesPage]] = {
+    models: dict[
+        str, type[ApplicationsPage | GroupsPage | PoliciesPage | RulesPage | AlertRulesPage]
+    ] = {
+        "ListApplications": ApplicationsPage,
         "ListGroups": GroupsPage,
         "ListPolicies": PoliciesPage,
         "ListRules": RulesPage,
@@ -127,14 +149,18 @@ def main(argv: list[str]) -> int:
             found = list(projects)
             print("organization (ListProjects):")
             _print_numbers(api.pages.get("ListProjects", []), profile)
-            if identity.application_id is not None and not ends_reads(projects):
-                policies = online_iam_policies(
-                    api, profile, tenancy, counter, identity.application_id
-                )
-                found += policies
-                if not ends_reads(policies):
-                    found += online_audit_alerts(api, profile, tenancy, counter)
-                print("policies (one request of ListRules for each policy read) and alerts:")
+            application = identity.application_id
+            if application is not None and not ends_reads(projects):
+                keys = online_iam_keys_users(api, profile, tenancy, counter, application)
+                found += keys.findings
+                print("keys and people:")
+                _print_keys(api.pages, keys)
+                if not ends_reads(keys.findings):
+                    policies = online_iam_policies(api, profile, tenancy, counter, application)
+                    found += policies
+                    if not ends_reads(policies):
+                        found += online_audit_alerts(api, profile, tenancy, counter)
+                print("applications, policies (one request of ListRules for each) and alerts:")
                 _print_lists(api.pages)
             print(f"requests for the organization: {counter.used}")
     print("findings:")

@@ -409,6 +409,7 @@ def test_only_the_applications_of_project_yaml_may_exist() -> None:
     assert applications(OURS, other, tenancy=two_applications()) == []
     assert applications(other, OURS) == [("ORG-002", APPLICATIONS)]
     strange = application(STRANGE_APPLICATION)
+    assert applications(OURS, application(OPERATORS[0])) == [("ORG-002", APPLICATIONS)]
     assert applications(OURS, strange, other) == [("ORG-002", APPLICATIONS)]
 
 
