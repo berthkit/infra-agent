@@ -525,9 +525,9 @@ EQUIVALENT_FACTS = {
     "ecs": {
         "container-amd64-only",
         "container-http-only",
+        "container-network-filtering",
         "container-no-disk-encryption",
         "container-no-rollback",
-        "container-no-security-group",
         "container-size-limit",
         "container-stateless",
     },
@@ -563,8 +563,8 @@ CONCERNS = {
     "bucket-multi-az-by-region": ("high-availability",),
     "bucket-no-replication": ("backups",),
     "bucket-private-access-by-vpc": ("private-network",),
+    "container-network-filtering": ("private-network",),
     "container-no-disk-encryption": ("encryption",),
-    "container-no-security-group": ("private-network",),
     "container-size-limit": ("limits", "size"),
     "network-acl-between-networks": ("private-network",),
     "network-gateway-zonal": ("high-availability",),
@@ -628,6 +628,12 @@ def test_each_source_of_scaleway_names_what_it_says() -> None:
         "scw-bucket-ops": ("PutBucketTagging", "without limits"),
         "scw-lifecycle": ("Expiration", "NoncurrentVersionExpiration"),
         "tf-scw-bucket": ("2.92.1", "never return", "noncurrent_days", "map"),
+        "scw-s3-notifications": ("none with Replication",),
+        "scw-storage-classes": ("3 Availability Zones", "varies by region"),
+        "scw-container-limits": ("6000 mvCPU", "12228 MB", "60 minutes"),
+        "aws-fargate-tasks": ("32 vCPU", "244 GB"),
+        "aws-fargate-storage": ("1.4.0 or later",),
+        "aws-fargate-network": ("up to 5 security groups",),
     }.items():
         for word in words:
             assert word in titles[key], (key, word)
@@ -732,8 +738,8 @@ def _both_sides(refs: Iterable[str]) -> bool:
 
 
 def test_the_proof_and_the_reason_of_a_state() -> None:
-    """Conditions S30 and Bb3: same has a source of each side; a reason is for the reader of a
-    report, without the names of tasks and milestones."""
+    """Conditions S30 and Bb3: same has a source of each side; a reason is shown to a
+    reader later, without the names of tasks and milestones."""
     sources = CATALOGS["scaleway"].sources
     aws, eu = (sources[key].ref for key in ("aws-s3-encryption", "scw-sse-one"))
     assert (_both_sides([aws, eu]), _both_sides([aws]), _both_sides([eu])) == (True, False, False)
@@ -842,11 +848,21 @@ PINNED_TEXTS = {
         "Fargate encrypts the ephemeral storage of Linux tasks on the platform version 1.4.0 or "
         "later, launched since 28 May 2020."
     ),
+    "container-size-limit": (
+        "A container has at most 6 vCPU and 12,228 MB of memory, and a request lasts at most 60 "
+        "minutes. A Linux task on Fargate has at most 32 vCPU and 244 GB of memory."
+    ),
 }
 
 
 def test_the_texts_on_protection_say_what_the_source_says() -> None:
     differences = CATALOGS["scaleway"].differences
+    for key, words in {
+        "bucket-multi-az-by-region": ("in three Availability Zones", "at least three"),
+        "container-network-filtering": ("one Private Network", "up to 5 security groups"),
+        "container-no-rollback": ("up to 24 hours",),
+    }.items():
+        assert [word for word in words if word not in differences[key].text] == [], key
     assert {key: differences[key].text for key in PINNED_TEXTS} == PINNED_TEXTS
     for key in ("bucket-request-logs-without-identity", "no-stolen-key-read-detection"):
         entry = differences[key]
@@ -871,6 +887,21 @@ def test_the_prose_of_the_docs() -> None:
         "documentation does not describe your own key; no encryption of logical backups | "
         "`scw-rdb-concepts` |"
     ) in docs
+    # Condition Bb2 and the reasons of the parameters that do not apply.
+    for sentence in (
+        "It does not say what `infra` sets,",
+        "for `s3` the size of an object, the number of buckets and the rate of requests; for the "
+        "databases the storage and the connections; for `vpc` the numbers of networks, routes and "
+        "rules of a network ACL; for `ecs` the vCPU and memory of a task and the duration of a "
+        "request.",
+        "| `s3`: a bucket has no size to choose; `vpc`: a network has no class |",
+        "| `vpc`: holds no data; `ecs`: the data of a service lie in other services |",
+        "| encryption at rest and its key | `vpc`: holds no data |",
+        "| `s3`, `vpc`, `ecs`: no engine with versions to choose |",
+        "| `ecs` | no encryption at rest of the filesystem of a container |",
+        "`milestone` and `parameters` equal to `null` |",
+    ):
+        assert sentence in docs, sentence
     assert CATALOGS["scaleway"].sources["scw-rdb-concepts"].title == (
         "Scaleway Managed Databases concepts: allowed IPs only for public endpoints, open to any "
         "address by default; encryption at rest an option activated per instance, never disabled "

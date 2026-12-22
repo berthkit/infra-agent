@@ -396,6 +396,12 @@ differences:
     concerns: []
     text: "A container must handle requests over HTTP, HTTP/2, WebSockets or gRPC. It is not meant for long tasks in the background, for which the documentation names Serverless Jobs."
     sources: ["scw-container-faq"]
+  container-network-filtering:
+    kind: "fact"
+    scope: "ecs"
+    concerns: ["private-network"]
+    text: "A container joins one Private Network, can have a private endpoint and can disable its public one. Security groups are for Instances; other resources have features of their own. A Fargate task can take up to 5 security groups."
+    sources: ["aws-fargate-network", "scw-container-network", "scw-network-acl"]
   container-no-disk-encryption:
     kind: "fact"
     scope: "ecs"
@@ -408,12 +414,6 @@ differences:
     concerns: []
     text: "Versions and automatic rollback are not supported. After a failed deployment the previous container serves requests for up to 24 hours. Amazon ECS has an option that rolls a failed deployment back automatically."
     sources: ["aws-ecs-rollback", "scw-container-limits"]
-  container-no-security-group:
-    kind: "fact"
-    scope: "ecs"
-    concerns: ["private-network"]
-    text: "A container joins one Private Network, can have a private endpoint and can disable its public one. Security groups are for Instances; other resources have features of their own. A Fargate task can take up to 5 security groups."
-    sources: ["aws-fargate-network", "scw-container-network", "scw-network-acl"]
   container-size-limit:
     kind: "fact"
     scope: "ecs"
@@ -709,7 +709,7 @@ equivalents:
         value: "partial"
         component: null
         milestone: "M5.9"
-        differences: ["container-amd64-only", "container-http-only", "container-no-disk-encryption", "container-no-rollback", "container-no-security-group", "container-size-limit", "container-stateless"]
+        differences: ["container-amd64-only", "container-http-only", "container-network-filtering", "container-no-disk-encryption", "container-no-rollback", "container-size-limit", "container-stateless"]
         sources: ["scw-container-faq"]
         note: null
         parameters:

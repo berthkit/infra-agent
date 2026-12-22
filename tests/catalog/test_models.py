@@ -633,6 +633,14 @@ PARAMETERS_REJECTED: dict[str, tuple[Any, str]] = {
     "an unknown parameter": (_states(price=SAME), "Input should be 'size'"),
     "an unknown state": (_states(limits={**SAME, "state": "better"}), "Input should be 'same'"),
     "a state without a key": (_states(limits={"state": "same", "sources": []}), "Field required"),
+    "a state without sources": (
+        _states(limits={"state": "not-assessed", "reason": "Why."}),
+        "Field required",
+    ),
+    "same with a repeated source": (
+        _states(limits={**SAME, "sources": ["vpc-cidr", "vpc-cidr"]}),
+        "must not repeat an item",
+    ),
     "same without a source": (_states(limits={**SAME, "sources": []}), SOURCE_RULE),
     "same with a reason": (_states(limits={**SAME, "reason": "Why."}), REASON_RULE),
     "same with a ghost": (_states(limits={**SAME, "sources": ["ghost"]}), "must be in sources"),
@@ -648,6 +656,7 @@ PARAMETERS_REJECTED: dict[str, tuple[Any, str]] = {
     "absent without a fact": (_states(limits=ABSENT), FACT_RULE),
 }
 OPTIONS_REJECTED |= {
+    "none without the key parameters": ({k: v for k, v in NONE.items() if k != "parameters"},),
     "same despite a fact": (KEYS,),
     "not-assessed despite a fact": ({**KEYS, "parameters": _states(encryption=UNKNOWN)},),
     "a fact about a parameter of another service": ({**OPTION, "differences": ["x-size"]},),
@@ -655,6 +664,7 @@ OPTIONS_REJECTED |= {
     "full after partial": (OPTION, {**FULL, "id": "x-full", "target": "X"}),
 }
 OPTION_RULES |= {
+    "none without the key parameters": "Field required",
     "same despite a fact": FACT_RULE,
     "not-assessed despite a fact": FACT_RULE,
     "a fact about a parameter of another service": "a fact concerns a parameter the service does",

@@ -277,9 +277,9 @@ A test compares the identifiers, kinds and scopes of the catalogue with the tabl
 | `bucket-tags-map` | fact | `bucket` | the tags of a bucket are a map; the documentation gives no limits of their count, length or characters, and they are not tested yet | `scw-bucket-ops`, `tf-scw-bucket` |
 | `container-amd64-only` | fact | `ecs` | images for `linux/amd64` only | `aws-fargate-tasks`, `scw-container-limits` |
 | `container-http-only` | fact | `ecs` | only requests over HTTP, HTTP/2, WebSockets or gRPC; no long tasks in the background | `scw-container-faq` |
+| `container-network-filtering` | fact | `ecs` | one Private Network, an optional private endpoint and a public one that can be disabled; security groups are for Instances | `aws-fargate-network`, `scw-container-network`, `scw-network-acl` |
 | `container-no-disk-encryption` | fact | `ecs` | no encryption at rest of the filesystem of a container | `aws-fargate-storage`, `scw-container-faq` |
 | `container-no-rollback` | fact | `ecs` | no versions and no automatic rollback; the previous container serves for up to 24 hours after a failed deployment | `aws-ecs-rollback`, `scw-container-limits` |
-| `container-no-security-group` | fact | `ecs` | one Private Network, an optional private endpoint and a public one that can be disabled; security groups are for Instances | `aws-fargate-network`, `scw-container-network`, `scw-network-acl` |
 | `container-size-limit` | fact | `ecs` | at most 6 vCPU, 12,228 MB of memory and 60 minutes for a request | `aws-fargate-tasks`, `scw-container-limits` |
 | `container-stateless` | fact | `ecs` | no persistent local storage and no Block Storage | `aws-ecs-volumes`, `scw-container-faq` |
 | `dedicated-organization` | boundary | `platform` | the organization is dedicated to the tool: no other IAM applications or API keys, not even of the owner, the client's CI or tools outside `infra` | – |
@@ -326,11 +326,11 @@ The section `equivalents` says what a platform offers in the place of an AWS ser
 | --- | --- |
 | `full` | the option names no difference of the kind `fact`, and there is none of the scope `platform`; every [parameter](#parameters) is `same`; its component has no `unsupported` field |
 | `partial` | it names at least one difference of the kind `fact`; the value does not say how large the difference is |
-| `none` | the platform has no managed service of this kind; the only option, with `id`, `target`, `component` and `milestone` equal to `null` |
+| `none` | the platform has no managed service of this kind; the only option, with `id`, `target`, `component`, `milestone` and `parameters` equal to `null` |
 
 A `boundary` is a limit of the tool, so it is shown but lowers no value. A lack of differences is no proof, so `full` also needs a source for each parameter.
 
-**The options** stand in the order of their fit to the AWS service, and the first one stands when nobody chose another; an option `full` stands before the others. An option names differences of one scope: its `component`, or the key of its AWS service when `component` is `null`. With a component it names every difference of that scope. The one exception: `postgres-fixed-compute` is left out for `rds-postgresql` and `aurora-postgresql`, which have a fixed class too. Differences of the scope `platform` hold for every option and are not repeated. `component` and `milestone` both `null` mean that the tool does not plan to deploy the option.
+**The options** stand in the order of their fit to the AWS service, and the first one stands when nobody chose another; an option `full` stands before the others. An option names differences of one scope: its `component`, or the key of its AWS service when `component` is `null`. With a component it names every difference of that scope. The one exception: `postgres-fixed-compute` is left out for `rds-postgresql` and `aurora-postgresql`, which have a fixed class too. Differences of the scope `platform` hold for every option and are not repeated. `component` and `milestone` both `null` mean that the tool does not plan to deploy the option; a `milestone` without a `component` means that it does, but `spec.yaml` has no type for it yet.
 
 **The EU provider** (each fact in the last column decides the value; texts in [Platform differences](#platform-differences)):
 
@@ -342,7 +342,7 @@ A `boundary` is a limit of the tool, so it is shown but lowers no value. A lack 
 | `aurora-postgresql-serverless-v2` | `managed-postgres` | Managed Database for PostgreSQL | partial | `postgres` | `MD.6` | `postgres-aws-extensions`, `postgres-daily-backups`, `postgres-fixed-compute`, `postgres-ha-one-data-centre`, `postgres-migration`, `postgres-no-private-filter`, `postgres-platform-key`, `postgres-storage-limit`, `postgres-versions` |
 | `aurora-postgresql-serverless-v2` | `serverless-sql` | Serverless SQL Database | partial | – | – | `serverless-sql-backups`, `serverless-sql-extensions`, `serverless-sql-idle`, `serverless-sql-migration`, `serverless-sql-one-region`, `serverless-sql-public-access`, `serverless-sql-scaling`, `serverless-sql-session-features` |
 | `vpc` | `vpc` | VPC, Private Networks and Public Gateway | partial | `network` | `MD.6` | `network-acl-between-networks`, `network-gateway-zonal`, `network-no-flow-logs` |
-| `ecs` | `serverless-containers` | Serverless Containers | partial | – | `M5.9` | `container-amd64-only`, `container-http-only`, `container-no-disk-encryption`, `container-no-rollback`, `container-no-security-group`, `container-size-limit`, `container-stateless` |
+| `ecs` | `serverless-containers` | Serverless Containers | partial | – | `M5.9` | `container-amd64-only`, `container-http-only`, `container-network-filtering`, `container-no-disk-encryption`, `container-no-rollback`, `container-size-limit`, `container-stateless` |
 
 ### Parameters
 
