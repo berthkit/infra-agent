@@ -1,0 +1,96 @@
+# The job test of ci.yml on macOS arm64 with Python 3.14, every Monday and by hand. It is
+# outside ci.yml and ci-ok, because GitHub did not always assign a macOS runner and that
+# blocked merges (ADR-025). A red run is fixed before the next merge (CONTRIBUTING.md).
+# test-macos copies test: the same name, env and steps; tests/ci/test_workflow.py fails when
+# the two drift apart. A cancelled run (no runner) proves nothing: run it again by hand.
+# Actions are pinned by commit SHA; no secrets, no cloud access.
+name: macos-weekly
+
+on:
+  schedule:
+    - cron: "43 5 * * 1" # Mondays 05:43 UTC, apart from weekly.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-weekly-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # The same CPython builds (python-build-standalone) on every runner, not e.g. Homebrew.
+  UV_PYTHON_PREFERENCE: only-managed
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  test-macos:
+    name: test (${{ matrix.os }}, ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # macos-26 is arm64, the macOS platform of tools.lock.yaml (ADR-025).
+        os: [macos-26]
+        python: ["3.14"]
+        include:
+          # The uv archive setup-uv downloads on this runner and its sha256 from the
+          # release's sha256.sum (uv 0.13.7, read 2026-11-12; plan Z1.1.13, P8). Same values
+          # in README.md and weekly.yml (tests/ci/test_workflow.py).
+          - os: macos-26
+            uv_archive: uv-aarch64-apple-darwin.tar.gz
+            uv_sha256: "81b811b57e4624df7ed3aac148e0359100d9962f3d9dce00aec533dc2e086731"
+    env:
+      INFRA_UV_ARCHIVE: ${{ matrix.uv_archive }}
+      INFRA_UV_SHA256: ${{ matrix.uv_sha256 }}
+      UV_NO_GROUP: ${{ matrix.no_group }}
+      # Every open() without an encoding fails the tests on Windows (filterwarnings = error).
+      PYTHONWARNDEFAULTENCODING: ${{ startsWith(matrix.os, 'windows') && '1' || '' }}
+      # The lockgen GPG tests prove "rejects a bad signature" (plan Z1.1.6b, proof 3):
+      # on Ubuntu a missing gpgv fails them instead of skipping them.
+      INFRA_REQUIRE_GPGV: ${{ startsWith(matrix.os, 'ubuntu') && '1' || '' }}
+      # The path guard tests and the git proof of infra init fail instead of skipping
+      # when links, junctions or git are missing (plan Z1.2.2, D11).
+      INFRA_REQUIRE_FS_LINKS: "1"
+    steps:
+      - name: core.autocrlf=true (ADR-020; .gitattributes keeps the checkout LF)
+        if: runner.os == 'Windows'
+        run: |
+          git config --global core.autocrlf true
+          git config --global --get core.autocrlf
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: "0.13.7"
+          checksum: ${{ env.INFRA_UV_SHA256 }}
+          python-version: ${{ matrix.python }}
+      - run: uv sync --locked
+      - run: uv run --locked ruff check
+      - run: uv run --locked ruff format --check
+      - run: uv run --locked mypy
+      - run: uv run --locked pytest -q -rs
+      # A clean host: install the tools from the lock, then doctor and the real-tool
+      # tests (plan Z1.1.10b, P11). After the full pytest, so unit tests never see them.
+      - name: the tools directory on PATH
+        if: matrix.python == '3.14'
+        run: >-
+          uv run --locked python -c
+          "from pathlib import Path; print(Path.home() / '.local' / 'bin')"
+          >> "$GITHUB_PATH"
+      - name: infra tools install
+        if: matrix.python == '3.14'
+        run: uv run --locked infra --json tools install
+      - name: infra doctor after the install
+        if: matrix.python == '3.14'
+        run: uv run --locked infra doctor
+      - name: tests with the installed tools
+        if: matrix.python == '3.14'
+        env:
+          INFRA_REAL_TOOLS: "1"
+        run: uv run --locked pytest -q -rs tests/tools/test_real_tools.py

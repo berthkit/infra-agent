@@ -162,8 +162,10 @@ def test_a_verdict_never_comes_without_its_counts() -> None:
         ),
         (
             {"mapping[2].parameters.rows[1].state": "not-applicable",
-             "mapping[2].parameters.rows[1].reason": "x"},
-            {"protection_not_applicable": 1},
+             "mapping[2].parameters.rows[1].reason": "x",
+             "mapping[2].parameters.rows[2].state": "not-applicable",
+             "mapping[2].parameters.rows[2].reason": "x"},
+            {"protection_not_applicable": 1},  # two protections of one resource
         ),
         (
             {"mapping[2].parameters.rows[1].state": "not-assessed",

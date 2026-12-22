@@ -26,6 +26,12 @@ class LockedEntry:
 class LockedLog(DecisionLogReader, Protocol):
     """The bucket's log for a check of its protection; it has no way to write."""
 
+    @property
+    def runs(self) -> int:
+        """The runs of the subprocess so far by the backend that opened this log, its
+        ``bucket_lock`` included (plan Z1.11.7i, D6)."""
+        ...
+
     def read_locked(self, chain: ChainRef, seq: int) -> LockedEntry | None:
         """``read`` with the entry's retention from the same answer of S3, so both together
         cost no more runs than one of them."""

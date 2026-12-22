@@ -70,8 +70,9 @@ _IDENTIFIERS: Final = tuple(
         # 17 digits stand after any prefix. 8 digits can be a date, so only after a known one.
         (
             "the identifier of an AWS resource",
-            rf"{_START}(?:[a-z]+-[0-9a-f]{{17}}|(?:acl|ami|eipalloc|eni|i|igw|nat|r|rtb|sg|snap"
-            rf"|subnet|vol|vpc|vpce)-[0-9a-f]{{8}}){_END}",
+            rf"{_START}(?:[a-z]+-[0-9a-f]{{17}}|(?:acl|aclassoc|ami|cgw|dopt|eipalloc|eipassoc|eni"
+            rf"|fs|i|igw|nat|pcx|r|rtb|rtbassoc|sg|snap|subnet|vgw|vol|vpc|vpce|vpn)"
+            rf"-[0-9a-f]{{8}}){_END}",
         ),
         ("the name of an AWS host", rf"{_START}amazonaws\.com{_END}"),
         ("an IPv4 address", r"(?<!\d)(?<!\d\.)\d{1,3}(?:\.\d{1,3}){3}(?!\d|\.\d)"),
