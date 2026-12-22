@@ -9,6 +9,7 @@ for the validation (a directory with spec.yaml whose name does not start with
 
 from dataclasses import dataclass
 
+from infra.domain.repo_paths import segment_problem
 from infra.domain.results import Finding
 from infra.domain.tenancy.ids import RESERVED_PREFIX
 
@@ -46,6 +47,18 @@ class StageListing:
             entry.name
             for entry in self.entries
             if entry.directory and entry.has_spec and entry.name.startswith(RESERVED_PREFIX)
+        )
+
+    def lock_dirs(self) -> tuple[str, ...]:
+        """The directories whose ``generated/names.lock.yaml`` takes part in the comparison
+        of names, with spec.yaml or without; never ``bootstrap*`` (Z1.3.6e) nor a name
+        outside the rules of the repository (plan Z1.3.9c, D7)."""
+        return tuple(
+            entry.name
+            for entry in self.entries
+            if entry.directory
+            and not entry.name.startswith(RESERVED_PREFIX)
+            and segment_problem(entry.name) is None
         )
 
     def in_the_way(self, stage: str) -> StageEntry | None:

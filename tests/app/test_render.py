@@ -128,6 +128,7 @@ def test_an_error_anywhere_in_the_project_renders_nothing(
             discover(repo, None),
             discover(repo, None).environments,
             discover(repo, None).environment_reader,
+            discover(repo, None),
             load_catalogs(),
             today=TODAY,
         )
@@ -232,3 +233,27 @@ def test_a_template_outside_the_checks_ends_the_render(repo: Path) -> None:
     found = raised(Failed, repo, templates=templates)
     assert {f.code for f in found} == {"RENDER-CODE-001"}
     assert all(f.message.startswith("outputs.tf:") and "calc" not in f.message for f in found)
+
+
+def test_a_swapped_lock_is_blocked_by_the_render_alone(repo: Path) -> None:
+    # T16, D8, condition 2: NAMES-LOCK-001 as before; infra validate gives no SPEC-NAME-001.
+    swap = {"assets": "logs-archive", "logs-archive": "assets"}
+    names = [(env, swap[comp], name) for env, comp, name in stage(*TWO).mapping().names]
+    put(repo, NAMES, names_lock_bytes(merged_lock(None, "acme", "shop", names)))
+    assert {f.code for f in raised(Blocked, repo)} == {"NAMES-LOCK-001"}
+    found = discover(repo, None)
+    request = ValidateRequest(ContextRequest(project="shop"))
+    reader, catalogs = found.environment_reader, load_catalogs()
+    run_validate(request, found, found.environments, reader, found, catalogs, today=TODAY)
+
+
+def test_the_render_compares_the_locks_of_the_other_stages(repo: Path) -> None:
+    # ADR-021 in the render without step 3 (impl-rv r1: DevOps 1, Security Fable 2).
+    held = names_lock_bytes(merged_lock(None, "acme", "shop", stage(*TWO).mapping().names))
+    other = "projects/shop/envs/dev/stages/old/generated/names.lock.yaml"
+    put(repo, other, held)
+    found = {(f.code, f.location.path if f.location else None) for f in raised(Failed, repo)}
+    assert ("SPEC-NAME-001", other) in found
+    (repo / other).unlink()
+    put(repo, other.replace("/dev/", "/prod/"), held.replace(b"\n", b"\r\n"))
+    assert {f.code for f in raised(Blocked, repo)} == {"NAMES-LOCK-002"}
