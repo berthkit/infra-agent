@@ -18,6 +18,7 @@ from infra.domain.results import Failed, Finding
 from infra.domain.spec import environment, rules
 from infra.domain.spec.check import check_stack_text
 from infra.domain.spec.environment import StageFile, environment_rules, stacks_in
+from infra.domain.spec.layout import StageEntry, StageListing
 from spec.spec_repo import DATA_SHOWN, DATA_TEXT, SHOWN, TEXT, TODAY, catalogs, edit, tenancy
 
 PREFIX = "projects/shop/envs/dev/stages"
@@ -544,3 +545,11 @@ def test_eval_scenario_networks() -> None:
         )
     assert {f.code for f in caught.value.findings} == {rules.NETWORK}
     assert exit_code_for(caught.value.findings) == 1
+
+
+def test_the_lock_dirs_are_the_directories_outside_bootstrap() -> None:
+    # T12 (plan Z1.3.9c, D7): also without spec.yaml; never a file, a link or a bad name.
+    listed = [("app", True, True), ("old", True, False), ("bootstrap", True, False)]
+    listed += [("bootstrap-eu", True, True), ("file", False, False), ("nul", True, False)]
+    listing = StageListing(tuple(StageEntry(*entry) for entry in listed))
+    assert listing.lock_dirs() == ("app", "old")

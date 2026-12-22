@@ -30,7 +30,7 @@ and the catalogue's data only (invariants 8 and 9).
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from typing import Final
 
-from infra.domain.catalog.models import Catalog, Catalogs, PlannedSupport
+from infra.domain.catalog.models import NAME_KINDS, Catalog, Catalogs, PlannedSupport
 from infra.domain.human_file import Locate
 from infra.domain.naming import (
     LogicalName,
@@ -40,10 +40,11 @@ from infra.domain.naming import (
     collisions,
     component_names,
 )
-from infra.domain.results import Finding
+from infra.domain.results import Finding, Location
 from infra.domain.spec.models import Stack
 from infra.domain.spec.rules import SOURCE, StageDirs
 from infra.domain.tenancy.check import Tenancy
+from infra.domain.tenancy.ids import id_problem
 from infra.domain.tenancy.models import Environment
 from infra.domain.yaml_input import DataPath
 
@@ -60,6 +61,16 @@ COLLISION_MESSAGE: Final = (
     "new component; never change the identifier of an existing one, because its resources "
     "would be replaced (ADR-021)."
 )
+# At an entry of generated/names.lock.yaml (plan Z1.3.9c, D4): fixed text, no name or key.
+LOCK_COLLISION_MESSAGE: Final = (
+    "The resource of this name exists already: generated/names.lock.yaml froze it. Another "
+    "component, computed or frozen, in this or another stage or environment of the project, "
+    "has the same name on the same platform and in the same account or project, and two "
+    "stages cannot manage one resource. Give a new component another identifier. When both "
+    "names are frozen, or a component moved between stages, restore the file from the "
+    "history of the repository, or treat the move as a migration (ADR-038). See "
+    "docs/formats/names-lock.md."
+)
 _NO_BRANCH: Final = "a platform without the account of its section in the environment"
 
 type Members = tuple[str, str, str]  # client, project, environment
@@ -71,7 +82,7 @@ type Named = tuple[list[tuple[int, ResourceName]], list[tuple[DataPath, NameProb
 _WHERE: Final[Mapping[str, DataPath]] = {"cloud": ("spec", "cloud"), "region": ("spec", "region")}
 
 
-def _account(environment: Environment, platform: str) -> str | None:
+def platform_account(environment: Environment, platform: str) -> str | None:
     """The account of the stage's platform in its environment, or None without that section
     (``SPEC-CONTEXT-003``, plan Z1.2.8b, D13): the AWS account, or the EU provider's project,
     which owns its resources (plan Z1.2.8c, D3). It sets the scope of collisions only and is
@@ -105,7 +116,7 @@ def name_place(
         return None
     members = (client, tenancy.project.metadata.id, dirs.environment)
     platform = stack.spec.cloud
-    account = _account(environment, platform)
+    account = platform_account(environment, platform)
     if account is None:
         return None
     return members, Placement(platform, account, stack.spec.region)
@@ -177,6 +188,24 @@ def collision_finding(locate: Locate, index: int) -> Finding:
     )
 
 
+def lock_collision_finding(path: str, environment: str, component: str, kind: str) -> Finding:
+    """``SPEC-NAME-001`` at an entry of the lock at ``path`` (plan Z1.3.9c, D4). The
+    environment is the directory of the stage, never the key of the file. The component is
+    the key of the file, shown on purpose instead of the reader's ``<key>``: it passed the
+    pattern of an identifier (``id_problem``), the alphabet of the directories in the paths of
+    findings (S3). ``ValueError`` for anything else."""
+    if id_problem(environment) or id_problem(component) or kind not in NAME_KINDS:
+        msg = "an entry of the lock is identifiers and a kind of name"
+        raise ValueError(msg)
+    return Finding(
+        source=SOURCE,
+        severity="error",
+        code=NAME_COLLISION,
+        message=LOCK_COLLISION_MESSAGE,
+        location=Location(path=path, field=f"names.{environment}.{component}.{kind}"),
+    )
+
+
 def name_rule(
     stack: Stack, tenancy: Tenancy, catalogs: Catalogs, dirs: StageDirs | None, locate: Locate
 ) -> list[Finding]:
@@ -202,13 +231,16 @@ def name_rule(
 
 __all__ = [
     "COLLISION_MESSAGE",
+    "LOCK_COLLISION_MESSAGE",
     "NAME_COLLISION",
     "NAME_PROBLEM",
     "Owner",
     "collision_finding",
     "collision_owners",
+    "lock_collision_finding",
     "name_place",
     "name_rule",
+    "platform_account",
     "stack_names",
     "stage_entries",
     "stage_names",

@@ -1,6 +1,6 @@
 # infra validate
 
-Checks every `spec.yaml` of the project: the model of the file, its place in the repository, the rules against `client.yaml` and `project.yaml`, the platform catalogue of the stage, the rules between stages of one environment (`dependsOn`, `stage.…` references, overlapping networks), and the resource names of all environments together (`SPEC-NAME-001`). It works locally, without a cloud and without network, and writes nothing. The `--json` result is also meant as feedback for a model: every finding has a code and a place, and messages contain no values from the files.
+Checks every `spec.yaml` of the project: the model of the file, its place in the repository, the rules against `client.yaml` and `project.yaml`, the platform catalogue of the stage, the rules between stages of one environment (`dependsOn`, `stage.…` references, overlapping networks), and the resource names of all environments together with the names frozen in `generated/names.lock.yaml` of the stages (`SPEC-NAME-001`). It works locally, without a cloud and without network, and writes nothing. The `--json` result is also meant as feedback for a model: every finding has a code and a place, and messages contain no values from the files.
 
 ```text
 infra validate [--repo PATH] [--client ID] [--project ID] [--env ID] [--aws-profile NAME] [--scw-profile NAME] [--json]
@@ -9,8 +9,8 @@ infra validate [--repo PATH] [--client ID] [--project ID] [--env ID] [--aws-prof
 | Exit code | Meaning |
 | --- | --- |
 | 0 | all stages of the project pass; warnings (for example `SPEC-VERSION-002`, `SPEC-LIFECYCLE-001`, `CONTEXT-PROFILE-001`) do not change the code |
-| 1 | error: context (also no project: `CONTEXT-PROJECT-001`), `client.yaml` or `project.yaml` (also of another project), the listing of directories (`INPUT-PATH-001`, `INPUT-READ-001`, `CONTEXT-PATH-001`), or any error `SPEC-*` or `INPUT-*` in any file |
-| 2 | blocked: `--client` differs from the client of the repository (`CONTEXT-CLIENT-001`) |
+| 1 | error: context (also no project: `CONTEXT-PROJECT-001`), `client.yaml` or `project.yaml` (also of another project), the listing of directories (`INPUT-PATH-001`, `INPUT-READ-001`, `CONTEXT-PATH-001`), or any error `SPEC-*` or `INPUT-*` in any file, also in a lock of names; an error covers a block |
+| 2 | blocked: `--client` differs from the client of the repository (`CONTEXT-CLIENT-001`), or, without an error, a lock of names that `infra` did not write so (`NAMES-LOCK-001`, `NAMES-LOCK-002`, `NAMES-LOCK-003`) |
 
 ## Scope
 
@@ -25,11 +25,21 @@ The command needs a project, from the current directory or from `--project`, and
 - A broken `project.yaml` of another project also gives exit code 1: the rules for accounts and organizations read all projects of the repository (fail-closed).
 - The findings of all environments come together, without repetitions, in a fixed order; warnings of the context come first.
 
+Frozen names: the file `generated/names.lock.yaml` of every directory of `stages/` except `bootstrap*`, also of a directory without `spec.yaml`, is read as untrusted data ([names-lock.md](../formats/names-lock.md#reading)), also when a `spec.yaml` has an error. Its names take part in the comparison of names:
+
+- A frozen name equal to a computed or frozen name of another component on the same platform and in the same account or project gives `SPEC-NAME-001` at the entry of the lock (`names.<environment>.<component>.<kind>`); a component of a `spec.yaml` in the group gets its own finding.
+- An entry of a component in `spec.yaml` of its stage, of a kind computed for that component and with a namespace that fits the platform of the stage, has the platform, account and region of the stage. Any other entry, for example of a component gone from `spec.yaml` or in a lock without `spec.yaml`, is compared on every platform of its environment in `project.yaml`, in the whole account or project, whatever the region, so it can also collide with a name in another region of the same account.
+- A lock that cannot be read gives its `INPUT-*` error (exit code 1), `NAMES-LOCK-002` or `NAMES-LOCK-003` (exit code 2). A lock of another client or project, an entry under another environment than the directory of the lock, a lock in an environment outside `project.yaml` and an entry of a kind that no platform of its environment names give `NAMES-LOCK-001`. Exit code 1 shows no block: fix the errors, and the block shows up.
+- Every lock of the project, up to 1 MiB each, is read on every run and before every render, so many stage directories with locks make the command slower.
+
 What the command does not check:
 
 - that resource names are unique against the names of the bootstrap, for example the state bucket;
 - that names are unique in the whole client repository. The rules for accounts and organizations (`TENANCY-ACCOUNT-001`, `TENANCY-ORGANIZATION-003`) and the account or project identifier in a bucket name exclude collisions between projects; the rest of the risk stays;
-- the frozen names in `names.lock.yaml`: the command compares only the names that follow from the identifiers.
+- a lock that was deleted or moved to `stages/bootstrap*`: its names no longer take part, because the locks of `stages/bootstrap*` are not read;
+- a change of the account or project in `project.yaml` after a render: a lock holds no account, so its entries take the one of `project.yaml` as it is now;
+- an entry of a component in use after a change of `spec.region` of its stage, when the kind has no namespace and its name is unique per region (today `database`): a lock holds no region, so the entry takes the new one, and a collision in the former region is not found;
+- two components of one stage with swapped names in the lock; the render blocks it (`NAMES-LOCK-001`).
 
 The command does not use `--aws-profile` and `--scw-profile` and does not start the account guard. A profile name from `--aws-profile`, `AWS_PROFILE`, `--scw-profile` or `SCW_PROFILE` that cannot be a profile name still gives `CONTEXT-PROFILE-002`.
 
@@ -37,7 +47,7 @@ The command does not use `--aws-profile` and `--scw-profile` and does not start 
 
 Text (not a contract): on stdout one line `valid <path> <spec_hash>` per stage, the findings on stderr.
 
-The `--json` data ([README.md](README.md#--json)): `project` and the list `stages`, sorted by environment, then stage, with `environment`, `stage`, `path` and `spec_hash` (the SHA-256 of the canonical form, [spec.md](../formats/spec.md#canonical-form-and-spec_hash)). A project without stages gives `"stages": []` and exit code 0. On an error `data` is `null`, and all findings are in `findings`. Example for a repository with two stages in the environment `dev`:
+The `--json` data ([README.md](README.md#--json)): `project` and the list `stages`, sorted by environment, then stage, with `environment`, `stage`, `path` and `spec_hash` (the SHA-256 of the canonical form, [spec.md](../formats/spec.md#canonical-form-and-spec_hash)). A project without stages gives `"stages": []` and exit code 0. On an error or a block `data` is `null`, and all findings are in `findings`. Example for a repository with two stages in the environment `dev`:
 
 ```json
 {
@@ -93,4 +103,4 @@ The same repository with `storageGb: 15` in the stage `data`:
 
 `location.field` in `client.yaml`, `project.yaml` and `spec.yaml` has a fixed syntax ([README.md](README.md#--json)).
 
-Codes: [SPEC](../codes.md#spec-codes), [INPUT](../codes.md#input-codes), [CONTEXT](../codes.md#context-codes), [TENANCY](../codes.md#tenancy-codes).
+Codes: [SPEC](../codes.md#spec-codes), [INPUT](../codes.md#input-codes), [CONTEXT](../codes.md#context-codes), [TENANCY](../codes.md#tenancy-codes), [NAMES](../codes.md#names-codes).

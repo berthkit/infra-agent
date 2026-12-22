@@ -1,0 +1,12 @@
+{
+  "version": 4,
+  "terraform_version": "1.13.12",
+  "serial": 3,
+  "lineage": "0b6c3f6e-8f4a-4d2b-9a51-3c1e7d2f9a10",
+  "outputs": {"connection_string": {"value": "SENTINEL-STATE-VALUE-0001", "type": "string", "sensitive": true}},
+  "resources": [
+    {"module": "module.bucket", "mode": "managed", "type": "aws_s3_bucket", "name": "this", "instances": [{"status": "tainted", "schema_version": 0, "attributes": {"bucket": "SENTINEL-STATE-VALUE-0001"}, "private": "SENTINEL-STATE-VALUE-0001"}]},
+    {"mode": "data", "type": "terraform_remote_state", "name": "bootstrap", "instances": [{"attributes": {"outputs": {"value": "SENTINEL-STATE-VALUE-0001"}}}]}
+  ],
+  "check_results": null
+}

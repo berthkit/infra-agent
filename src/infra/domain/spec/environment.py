@@ -31,11 +31,13 @@ from infra.domain.human_file import FileCheck, Locate, Validated, raise_findings
 from infra.domain.naming import ResourceName
 from infra.domain.results import Finding
 from infra.domain.spec.check import SPEC, stack_findings
+from infra.domain.spec.frozen import StageLock, StageNames, frozen_pairs
 from infra.domain.spec.models import Stack
 from infra.domain.spec.names import (
     Owner,
     collision_finding,
     collision_owners,
+    lock_collision_finding,
     stack_names,
     stage_entries,
 )
@@ -265,10 +267,12 @@ def environment_rules(files: Sequence[StageFile]) -> list[Finding]:
 
 @dataclass(frozen=True)
 class ProjectNames:
-    """The result of ``project_names``: ``SPEC-NAME-001`` at every component of a collision,
-    and the paths of the files with a component without a name, which took no part."""
+    """The result of ``project_names``: ``SPEC-NAME-001`` at every component and entry of a
+    lock of a collision, the blocks of the locks (``NAMES-LOCK-001``, plan Z1.3.9c, D3) and
+    the paths of the files with a component without a name, which took no part."""
 
     findings: tuple[Finding, ...]
+    blocked: tuple[Finding, ...]
     unnamed: tuple[str, ...]
 
 
@@ -277,19 +281,23 @@ def project_names(
     tenancy: Tenancy,
     catalogs: Catalogs,
     *,
+    locks: Sequence[StageLock] = (),
     within: Collection[str] | None = None,
 ) -> ProjectNames:
     """The names of the stages of any environments of one project compared together, in the
     scope of each name (plan Z1.3.9b): the owner of a name is its file, so one stage and
-    component in two environments are two owners. ``within``: only collisions with one of
-    these files. A file without a model or without a place of names takes no part
-    (``names.name_place``). ``ValueError`` for a bug of the caller, as in ``_stages``, for a
-    tenancy of another project, as in ``stack_findings``, and for a place in ``within`` that
-    is no file given, which would pass as "no collision"."""
+    component in two environments are two owners. With ``locks``, the frozen names of each
+    stage too, also without its spec.yaml (plan Z1.3.9c, ``frozen``): an owner of a lock
+    gets ``SPEC-NAME-001`` at its entry. ``within``: only collisions with one of these files
+    or locks. A file without a model or without a place of names takes no part
+    (``names.name_place``). ``ValueError`` for a bug of the caller, as in ``_stages`` and
+    ``frozen_pairs``, for a tenancy of another project, as in ``stack_findings``, and for a
+    place in ``within`` that is no file given, which would pass as "no collision"."""
     entries: list[tuple[Owner, ResourceName]] = []
     locates: dict[str, Locate] = {}
     given: set[str] = set()
     unnamed: list[str] = []
+    described: dict[tuple[str, str], StageNames] = {}
     for file in files:
         dirs, stage = _stage(file)
         if dirs.project_dir != tenancy.project_dir:
@@ -305,16 +313,29 @@ def project_names(
         locates[file.shown] = stage.locate
         named, _ = stack_names(stage.stack, tenancy, catalogs, dirs)
         entries.extend(stage_entries(file.shown, stage.stack, named))
+        components = stage.stack.spec.components
+        described[dirs.environment, dirs.stage] = {
+            (components[index].name, name.kind): name for index, name in named
+        }
         if len({index for index, _ in named}) < len(stage.stack.spec.components):
             unnamed.append(file.shown)
+    frozen = frozen_pairs(locks, tenancy, catalogs, described)
+    entries.extend(frozen.entries)
+    given.update(found.path for found in locks)
     if not given.issuperset(within or ()):
         msg = "within names a file that is not given"
         raise ValueError(msg)
     found = {
         collision_finding(locates[shown], index)
+        if (shown, index) not in frozen.fields
+        else lock_collision_finding(shown, *frozen.fields[shown, index])
         for shown, index, _ in collision_owners(entries, within)
     }
-    return ProjectNames(tuple(sorted(found, key=Finding.sort_key)), tuple(sorted(unnamed)))
+    return ProjectNames(
+        tuple(sorted(found, key=Finding.sort_key)),
+        tuple(sorted(set(frozen.blocked), key=Finding.sort_key)),
+        tuple(sorted(unnamed)),
+    )
 
 
 def name_findings(
