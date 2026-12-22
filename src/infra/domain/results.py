@@ -259,9 +259,11 @@ class Failed(Exception):
 
 
 class LeftBehind(Exception):
-    """An unexpected error or an interruption (``cause``) after which a clean-up failed too.
+    """An unexpected error or an interruption (``cause``) after which a clean-up failed too,
+    or after which an interrupted write may have left files changed (``infra render``).
 
-    ``findings`` are the clean-up's warnings: without this they would be lost with the cause,
+    ``findings`` are the clean-up's warnings and what the write left: without this they would
+    be lost with the cause,
     and a file with a secret could stay unnoticed. ``Blocked`` and ``Failed`` carry findings
     themselves, so they are never a cause.
     """
