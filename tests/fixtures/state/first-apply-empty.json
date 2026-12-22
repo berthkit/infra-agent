@@ -1,0 +1,11 @@
+{
+  "version": 4,
+  "terraform_version": "1.13.12",
+  "serial": 1,
+  "lineage": "9e8d7c6b-5a49-4382-a716-152433425160",
+  "outputs": {},
+  "resources": [
+    {"mode": "data", "type": "terraform_remote_state", "name": "bootstrap", "instances": [{"attributes": {"outputs": {"value": "SENTINEL-STATE-VALUE-0001"}}}]}
+  ],
+  "check_results": null
+}

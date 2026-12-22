@@ -1,0 +1,12 @@
+{
+  "version": 4,
+  "terraform_version": "1.13.12",
+  "serial": 2,
+  "lineage": "0b6c3f6e-8f4a-4d2b-9a51-3c1e7d2f9a10",
+  "outputs": {},
+  "resources": [
+    {"module": "module.bucket", "mode": "managed", "type": "aws_s3_bucket", "name": "this", "instances": [{"schema_version": 0, "attributes": {}}]},
+    {"module": "module.bucket", "mode": "managed", "type": "aws_s3_bucket_versioning", "name": "this", "each": "map", "instances": [{"index_key": "Prod Key", "schema_version": 0, "attributes": {}}]}
+  ],
+  "check_results": null
+}
