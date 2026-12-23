@@ -41,7 +41,7 @@ modules:                              # lists of allowed types; can be {}
     sources: [<id>, …]
     note: "…" | null
 differences:                          # differences of the platform; can be {}
-  <id>: {kind: "fact", scope: "platform" | <type> | <AWS service>, text: "…", sources: [<id>, …]}
+  <id>: {kind: "fact", scope: "platform" | <type> | <AWS service>, concerns: [<parameter>, …], text: "…", sources: [<id>, …]}
   <id>: {kind: "boundary", scope: "platform" | <type>, text: "… (ADR-NNN)."}
 equivalents:                          # what stands in the place of an AWS service; can be {}
   <AWS service>:
@@ -54,6 +54,8 @@ equivalents:                          # what stands in the place of an AWS servi
         differences: [<id>, …]        # entries of the section differences
         sources: [<id>, …]
         note: "…" | null
+        parameters:                   # each parameter of the service; null for "none"
+          <parameter>: {state: "same" | "differs" | "absent" | "not-assessed", sources: [<id>, …], reason: "…" | null}
 ```
 
 Every type of component (`network`, `postgres`, `bucket`) has an entry in the catalogue of every platform. An entry `status: "planned"` has only a milestone, a label of a later version, and means "not supported" to validation. An entry `status: "module"` assesses **every** leaf field of the model of the type, except `type` and `name`.
@@ -256,20 +258,38 @@ The section `differences` says what a platform does differently from the others,
 | `kind` | `fact`: a fact of the platform with dated sources; `boundary`: a limit of the tool in this version, without sources |
 | `scope` | `platform`, a type of component (`network`, `postgres`, `bucket`), or the key of an AWS service when an option of that service without a component names the entry ([Equivalents](#equivalents)); any other scope is an error when the catalogue loads |
 | `text` | printable ASCII, at most 300 characters; a `boundary` ends with the number of the internal decision it rests on and gives no numbers or behaviour of the API (that would be a `fact` with a source) |
+| `concerns` | only in a `fact`: the [parameters](#parameters) it is about, sorted; `[]` for a fact outside all of them, such as logs or migration |
 | `sources` | only in a `fact`: at least one source from `sources` of the catalogue |
 
 A test compares the identifiers, kinds and scopes of the catalogue with the table below, so a new entry changes the file, the test and this page in one pull request.
 
-**The EU provider** (35 entries):
+**The EU provider** (52 entries):
 
 | Identifier | Kind | Scope | Text | Sources |
 | --- | --- | --- | --- | --- |
 | `bucket-always-private` | boundary | `bucket` | a bucket is always private on every platform (`spec.yaml` has no field `public`); the bucket policy of the tool never names the principal `*` | – |
+| `bucket-encryption-opt-in` | fact | `bucket` | encryption at rest (SSE-ONE) is enabled for a bucket; objects uploaded before that remain unencrypted | `aws-s3-encryption`, `scw-sse-one` |
+| `bucket-multi-az-by-region` | fact | `bucket` | the class Standard Multi-AZ keeps data in three zones; the availability of storage classes varies by region | `aws-s3-durability`, `scw-storage-classes` |
 | `bucket-no-event-notifications` | fact | `bucket` | no notifications of events: the documentation lists the two S3 calls for them as in development | `scw-s3-notifications` |
+| `bucket-no-replication` | fact | `bucket` | versioning and object lock, but no request for the replication of a bucket | `aws-s3-replication`, `scw-object-lock`, `scw-s3-notifications` |
+| `bucket-private-access-by-vpc` | fact | `bucket` | private access is enabled on a VPC; a bucket policy can name a VPC, not one Private Network | `aws-s3-vpc-policy`, `scw-bucket-private-access` |
 | `bucket-request-logs-without-identity` | fact | `bucket` | according to the documentation, Cockpit logs each request with the operation, the path (the names of objects), the status and the source address, and without an identity or access key; kept for 7 days by default (a setting from 1 to 1825) | `scw-bucket-logs`, `scw-log-retention` |
 | `bucket-tags-map` | fact | `bucket` | the tags of a bucket are a map; the documentation gives no limits of their count, length or characters, and they are not tested yet | `scw-bucket-ops`, `tf-scw-bucket` |
+| `container-amd64-only` | fact | `ecs` | images for `linux/amd64` only | `aws-fargate-tasks`, `scw-container-limits` |
+| `container-http-only` | fact | `ecs` | only requests over HTTP, HTTP/2, WebSockets or gRPC; no long tasks in the background | `scw-container-faq` |
+| `container-network-filtering` | fact | `ecs` | one Private Network, an optional private endpoint and a public one that can be disabled; security groups are for Instances | `aws-fargate-network`, `scw-container-network`, `scw-network-acl` |
+| `container-no-disk-encryption` | fact | `ecs` | no encryption at rest of the filesystem of a container | `aws-fargate-storage`, `scw-container-faq` |
+| `container-no-rollback` | fact | `ecs` | no versions and no automatic rollback; the previous container serves for up to 24 hours after a failed deployment | `aws-ecs-rollback`, `scw-container-limits` |
+| `container-size-limit` | fact | `ecs` | at most 6 vCPU, 12,228 MB of memory and 60 minutes for a request | `aws-fargate-tasks`, `scw-container-limits` |
+| `container-stateless` | fact | `ecs` | no persistent local storage and no Block Storage | `aws-ecs-volumes`, `scw-container-faq` |
 | `dedicated-organization` | boundary | `platform` | the organization is dedicated to the tool: no other IAM applications or API keys, not even of the owner, the client's CI or tools outside `infra` | – |
 | `default-project-unchecked` | boundary | `platform` | the guard does not check the contents of the organization's default project; stages never use it, and validation of the client's files rejects it (`TENANCY-ORGANIZATION-002`) | – |
+| `kapsule-control-plane-one-zone` | fact | `ecs` | the control plane is reached through the primary zone of the region, also for a cluster in several zones | `scw-k8s-multi-az` |
+| `kapsule-kubernetes-api` | fact | `ecs` | an application is deployed with the interfaces of Kubernetes, not with a task definition | `aws-ecs-task-definition`, `scw-k8s-service` |
+| `kapsule-node-pools` | fact | `ecs` | the user chooses the type and number of the nodes, or the limits of their autoscaling | `aws-fargate`, `scw-k8s-faq` |
+| `kapsule-public-addresses` | fact | `ecs` | nodes have public IP addresses by default, for outgoing traffic; the control plane always has one | `scw-k8s-network` |
+| `kapsule-user-updates` | fact | `ecs` | the user applies patches and security updates to the cluster and replaces its nodes | `aws-fargate-maintenance`, `scw-k8s-service` |
+| `kapsule-volumes-one-zone` | fact | `ecs` | a persistent volume is limited to one zone; the application replicates the data between zones | `aws-efs-zones`, `scw-k8s-multi-az` |
 | `network-acl-between-networks` | fact | `network` | the network ACL has stateless rules and filters only between Private Networks; security groups are for Instances | `scw-network-acl` |
 | `network-gateway-zonal` | fact | `network` | a Public Gateway belongs to one zone and fails with it; several can share a Private Network | `aws-regional-nat`, `scw-gateway-faq` |
 | `network-no-flow-logs` | fact | `network` | the documentation does not describe flow logs; the VPC sends metrics to Cockpit, not logs | `aws-flow-logs`, `scw-cockpit-products` |
@@ -304,30 +324,89 @@ A test compares the identifiers, kinds and scopes of the catalogue with the tabl
 
 The section `equivalents` says what a platform offers in the place of an AWS service, whether or not `infra` deploys it. It is a list of its own, apart from `components`, and **no rule of validation reads it**: a stage is valid or not only by `supported`. A later version reports it. The key is required; AWS has `equivalents: {}`, because it is the platform the others are compared with.
 
-**The keys** are a closed list, made from the service, the engine and the mode of Aurora: `s3`, `vpc`, `ecs`, `rds-postgresql` (RDS with the engine PostgreSQL), `aurora-postgresql` (a fixed instance class) and `aurora-postgresql-serverless-v2` (the serverless mode). A service without an entry, such as RDS with another engine and today `ecs`, is not assessed, which is not the value `none`.
+**The keys** are a closed list, made from the service, the engine and the mode of Aurora: `s3`, `vpc`, `ecs`, `rds-postgresql` (RDS with the engine PostgreSQL), `aurora-postgresql` (a fixed instance class) and `aurora-postgresql-serverless-v2` (the serverless mode). A service without an entry, such as RDS with another engine, is not assessed, which is not the value `none`.
 
 **The value** follows from the differences of the option, by one rule that the model checks:
 
 | `value` | Rule |
 | --- | --- |
-| `full` | the option names no difference of the kind `fact`, and its component has no `unsupported` field |
+| `full` | the option names no difference of the kind `fact`, and there is none of the scope `platform`; every [parameter](#parameters) is `same`; its component has no `unsupported` field |
 | `partial` | it names at least one difference of the kind `fact`; the value does not say how large the difference is |
-| `none` | the platform has no managed service of this kind; the only option, with `id`, `target`, `component` and `milestone` equal to `null` |
+| `none` | the platform has no managed service of this kind; the only option, with `id`, `target`, `component`, `milestone` and `parameters` equal to `null` |
 
-A `boundary` is a limit of the tool, so it is shown but lowers no value. A lack of differences in the file is no proof: until an option also has a proof for each parameter of the service, a test keeps `full` out of the packaged files.
+A `boundary` is a limit of the tool, so it is shown but lowers no value. A lack of differences is no proof, so `full` also needs a source for each parameter.
 
-**The options** stand in the order of their fit to the AWS service, and the first one stands when nobody chose another. An option names differences of one scope: its `component`, or the key of its AWS service when `component` is `null`. With a component it names every difference of that scope. The one exception: `postgres-fixed-compute` is left out for `rds-postgresql` and `aurora-postgresql`, which have a fixed class too. Differences of the scope `platform` hold for every option and are not repeated. `component` and `milestone` both `null` mean that the tool does not plan to deploy the option.
+**The options** stand in the order of their fit to the AWS service, and the first one stands when nobody chose another; an option `full` stands before the others. An option names differences of one scope: its `component`, or the key of its AWS service when `component` is `null`. With a component it names every difference of that scope; the two options of `ecs` share its scope, and each names its own. The one exception: `postgres-fixed-compute` is left out for `rds-postgresql` and `aurora-postgresql`, which have a fixed class too. Differences of the scope `platform` hold for every option and are not repeated. `component` and `milestone` both `null` mean that the tool does not plan to deploy the option; a `milestone` without a `component` means that it does, but `spec.yaml` has no type for it yet.
 
 **The EU provider** (each fact in the last column decides the value; texts in [Platform differences](#platform-differences)):
 
 | AWS service | Option | Target | Value | Component | Milestone | Facts |
 | --- | --- | --- | --- | --- | --- | --- |
-| `s3` | `object-storage` | Object Storage | partial | `bucket` | `MD.3` | `bucket-no-event-notifications`, `bucket-request-logs-without-identity`, `bucket-tags-map`, `no-policy-change-alarm`, `no-stolen-key-read-detection`, `public-access-by-policy` |
+| `s3` | `object-storage` | Object Storage | partial | `bucket` | `MD.3` | `bucket-encryption-opt-in`, `bucket-multi-az-by-region`, `bucket-no-event-notifications`, `bucket-no-replication`, `bucket-private-access-by-vpc`, `bucket-request-logs-without-identity`, `bucket-tags-map`, `no-policy-change-alarm`, `no-stolen-key-read-detection`, `public-access-by-policy` |
 | `rds-postgresql` | `managed-postgres` | Managed Database for PostgreSQL | partial | `postgres` | `MD.6` | `postgres-aws-extensions`, `postgres-daily-backups`, `postgres-ha-one-data-centre`, `postgres-migration`, `postgres-no-private-filter`, `postgres-platform-key`, `postgres-storage-limit`, `postgres-versions` |
 | `aurora-postgresql` | `managed-postgres` | Managed Database for PostgreSQL | partial | `postgres` | `MD.6` | `postgres-aws-extensions`, `postgres-daily-backups`, `postgres-ha-one-data-centre`, `postgres-migration`, `postgres-no-private-filter`, `postgres-platform-key`, `postgres-storage-limit`, `postgres-versions` |
 | `aurora-postgresql-serverless-v2` | `managed-postgres` | Managed Database for PostgreSQL | partial | `postgres` | `MD.6` | `postgres-aws-extensions`, `postgres-daily-backups`, `postgres-fixed-compute`, `postgres-ha-one-data-centre`, `postgres-migration`, `postgres-no-private-filter`, `postgres-platform-key`, `postgres-storage-limit`, `postgres-versions` |
 | `aurora-postgresql-serverless-v2` | `serverless-sql` | Serverless SQL Database | partial | – | – | `serverless-sql-backups`, `serverless-sql-extensions`, `serverless-sql-idle`, `serverless-sql-migration`, `serverless-sql-one-region`, `serverless-sql-public-access`, `serverless-sql-scaling`, `serverless-sql-session-features` |
 | `vpc` | `vpc` | VPC, Private Networks and Public Gateway | partial | `network` | `MD.6` | `network-acl-between-networks`, `network-gateway-zonal`, `network-no-flow-logs` |
+| `ecs` | `serverless-containers` | Serverless Containers | partial | – | `M5.9` | `container-amd64-only`, `container-http-only`, `container-network-filtering`, `container-no-disk-encryption`, `container-no-rollback`, `container-size-limit`, `container-stateless` |
+| `ecs` | `kapsule` | Kubernetes Kapsule | partial | – | – | `kapsule-control-plane-one-zone`, `kapsule-kubernetes-api`, `kapsule-node-pools`, `kapsule-public-addresses`, `kapsule-user-updates`, `kapsule-volumes-one-zone` |
+
+### Parameters
+
+A state says what the platform can give in the place of what AWS gives. It does not say what `infra` sets, and it holds no value such as a class or a number of days.
+
+| `state` | Meaning | Proof |
+| --- | --- | --- |
+| `same` | the platform gives the whole parameter, without a condition on the region, class, mode or plan | `sources` of its own: a page of the platform and a page of AWS |
+| `differs` | it gives a part of it, or gives it in another way or only in some regions or modes | the facts of the option (or of the platform) that `concern` the parameter |
+| `absent` | a source says that the platform does not have it | as above |
+| `not-assessed` | no source, or not compared; never read as `same` | a `reason` |
+
+| Parameter | Meaning | Services without it |
+| --- | --- | --- |
+| `size` | the size or class and its scaling | `s3`: a bucket has no size to choose; `vpc`: a network has no class |
+| `high-availability` | work through the failure of a zone | – |
+| `backups` | backups, versions, copies and their retention | `vpc`: holds no data; `ecs`: the data of a service lie in other services |
+| `encryption` | encryption at rest and its key | `vpc`: holds no data |
+| `private-network` | access over a private network and its limits by network | – |
+| `versions` | versions of the engine and its extensions | `s3`, `vpc`, `ecs`: no engine with versions to choose |
+| `limits` | the quantities listed below | – |
+
+`limits` compares only these quantities: for `s3` the size of an object, the number of buckets and the rate of requests; for the databases the storage and the connections; for `vpc` the numbers of networks, routes and rules of a network ACL; for `ecs` the vCPU and memory of a task and the duration of a request.
+
+**The EU provider** (`–`: the parameter does not apply):
+
+| AWS service | Option | `size` | `high-availability` | `backups` | `encryption` | `private-network` | `versions` | `limits` |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `s3` | `object-storage` | – | differs | differs | differs | differs | – | not-assessed |
+| `rds-postgresql` | `managed-postgres` | not-assessed | differs | differs | differs | differs | differs | differs |
+| `aurora-postgresql` | `managed-postgres` | not-assessed | differs | differs | differs | differs | differs | differs |
+| `aurora-postgresql-serverless-v2` | `managed-postgres` | differs | differs | differs | differs | differs | differs | differs |
+| `aurora-postgresql-serverless-v2` | `serverless-sql` | differs | not-assessed | differs | not-assessed | differs | differs | differs |
+| `vpc` | `vpc` | – | differs | – | – | differs | – | not-assessed |
+| `ecs` | `serverless-containers` | differs | not-assessed | – | absent | differs | – | differs |
+| `ecs` | `kapsule` | differs | differs | – | not-assessed | differs | – | not-assessed |
+
+### Recommendation
+
+A service with several options gives each of them a `profile` and names in `recommended` one option for each selection priority, or an explicit `null`. An only option is recommended for both, with `profile: null` and without a reason, since there is no choice. **The profile and the recommendation are an assessment of the authors of the catalogue**: they weigh only the aspects below, and they are not an assessment of compliance with any regulation. The catalogue has no prices, so it knows no priority of the lowest cost.
+
+`fewest-changes` means the fewest changes in the code, the queries and the definition of the deployment. Its reasons are `compatibility` (the standard features and protocols the code relies on; features of AWS alone stay in the differences) and `migration` (moving the data, the image and the definition of the deployment with standard tools and without a rewrite). `most-managed` means the most work of operation on the side of the provider. Its reasons are `operations` (running and updating the service) and `scaling` (who follows the load, not how far it goes).
+
+The effect of these aspects is `gain`, `neutral` or `loss` against the AWS service, each with a text and sources. The recommended option has no worse effect than another one on any aspect it names, and of options with equal effects only the first one is recommended. An option `full` is recommended for both priorities. `conditions` are facts a service must fit before the recommendation holds; when it does not, look at the other options. An option with a `loss` of `compatibility` cannot be recommended for `fewest-changes` without them.
+
+The protective aspects are never a `gain` and never a reason. `security` covers the parameters `encryption` and `private-network`, and also logs, public access and security updates; `durability` covers `backups` and the durability of data, such as local storage and volumes; `availability` covers `high-availability` and the regions. `loss` names every fact of the option about these parameters, `neutral` needs every parameter `same` and sources, and anything else is `unknown`. When the first option has `loss` or `unknown` and another one has `neutral`, the catalogue does not load.
+
+`weaker` is computed and checked when the catalogue loads: the protective aspects with a loss or an unknown that the **first** option does not have. It says that a loss is another one, not that it is larger, and an empty list does not mean that nothing is lost: the differences of the option show that. `outside-infra` joins it when the tool does not plan to deploy the option but plans another one, which is a limit of the tool and not a fault of the option.
+
+**The EU provider**, for the services with several options (the effects of each option are in the file):
+
+| AWS service | Priority | Option | Aspects | Conditions | Weaker |
+| --- | --- | --- | --- | --- | --- |
+| `aurora-postgresql-serverless-v2` | `fewest-changes` | `managed-postgres` | `compatibility`, `migration` | – | – |
+| `aurora-postgresql-serverless-v2` | `most-managed` | `serverless-sql` | `operations`, `scaling` | – | `availability`, `durability`, `outside-infra`, `security` |
+| `ecs` | `fewest-changes` | `serverless-containers` | `migration` | `container-amd64-only`, `container-http-only`, `container-stateless` | – |
+| `ecs` | `most-managed` | `serverless-containers` | `operations`, `scaling` | `container-amd64-only`, `container-http-only`, `container-stateless` | – |
 
 ## Refreshing the data
 
