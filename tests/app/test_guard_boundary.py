@@ -538,13 +538,32 @@ def banned_tls(tree: ast.AST) -> set[str]:
     return found
 
 
+# The guard's client and the one of the public price list (plan Z2.6.1, S4).
+CLIENTS = frozenset({"ScwHttpApi", "ScwPublicApi"})
+
+
 def client_seams(tree: ast.AST) -> set[str]:
-    """``ScwHttpApi(...)`` with any argument, and every use of ``certifi.where``."""
+    """A client of Scaleway with any argument or under any other name, and every use of
+    ``certifi.where``. A client may only be imported by its name and called at once without an
+    argument: an alias, an assignment or ``partial(ScwHttpApi)`` could get one later, unseen.
+    It does not follow ``importlib``, ``getattr`` with a text, or ``type(client)``."""
     found: set[str] = set()
+    called = {
+        id(node.func)
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call) and not node.args and not node.keywords
+    }
     for node in ast.walk(tree):
-        if isinstance(node, ast.Call) and _tail(node.func) == "ScwHttpApi":
-            if node.args or node.keywords:
-                found.add("ScwHttpApi(...)")
+        if isinstance(node, ast.Import | ast.ImportFrom):
+            found |= {
+                f"{name} as"
+                for alias in node.names
+                if (name := alias.name.rsplit(".", 1)[-1]) in CLIENTS
+                and alias.asname not in (None, name)
+            }
+        if isinstance(node, ast.Name | ast.Attribute) and _tail(node) in CLIENTS:
+            if id(node) not in called:
+                found.add(f"{_tail(node)}(...)")
         elif isinstance(node, ast.ImportFrom) and (node.module or "").startswith("certifi"):
             found |= {f"certifi.{a.name}" for a in node.names if a.name in ("where", "contents")}
         elif (
@@ -574,6 +593,56 @@ def test_the_client_is_built_without_arguments_and_certifi_read_once() -> None:
     assert found == {"adapters/scaleway/http.py: certifi.where"}
 
 
+def scaleway_references(path: str, tree: ast.AST) -> set[str]:
+    """What the module at ``path`` (below ``src/infra``) takes from the Scaleway adapters; a
+    relative import counts from the package of that file, whatever its depth."""
+    package = ".".join(("infra", *path.split("/")[:-1]))
+    return {name for name in cloud_references(tree, package) if "scaleway" in name}
+
+
+def test_the_price_list_has_one_door_without_a_secret() -> None:
+    # Plan Z2.6.1, D2: the scan of cli/ above sees no module of adapters/, so the one that
+    # composes the public client is held here: what it takes, and who takes it.
+    door = SRC / "adapters" / "price_list.py"
+    assert scaleway_references("adapters/price_list.py", _parse(door)) == {
+        "infra.adapters.scaleway.http.ScwPublicApi",
+        "infra.adapters.scaleway.price_list.ScwPriceList",
+    }
+    wanted = frozenset({"public_price_list", "price_list", "ScwPublicApi", "ScwPriceList"})
+    users = {
+        path.relative_to(SRC).as_posix(): references(_parse(path), wanted)
+        for path in _sources()
+        if path != door and references(_parse(path), wanted)
+    }
+    assert users == {"cli/readiness_price.py": {"public_price_list"}}
+    outside = {
+        name
+        for path in _sources("adapters")
+        if not path.is_relative_to(SRC / "adapters" / "scaleway")
+        and scaleway_references(name := path.relative_to(SRC).as_posix(), _parse(path))
+    }
+    assert outside == {"adapters/price_list.py"}  # no second door
+
+
+def test_the_scan_of_the_doors_hits_and_misses() -> None:
+    client = "infra.adapters.scaleway.http.ScwHttpApi"
+    hits = {
+        ("adapters/fs/door.py", "from ..scaleway.http import ScwHttpApi"): client,
+        ("adapters/fs/door.py", "from ..scaleway.http import ScwHttpApi as S"): client,
+        ("adapters/fs/__init__.py", "from ..scaleway.http import ScwHttpApi"): client,
+        ("adapters/a/b/door.py", "from ...scaleway.http import ScwHttpApi"): client,
+        ("adapters/a/b/door.py", "from ... import scaleway"): "infra.adapters.scaleway",
+        ("adapters/door.py", "from .scaleway.http import ScwHttpApi"): client,
+        ("adapters/door.py", "from . import scaleway as s"): "infra.adapters.scaleway",
+        ("adapters/fs/door.py", "from infra.adapters.scaleway.http import ScwHttpApi"): client,
+        ("adapters/fs/door.py", "import infra.adapters.scaleway.http as h"): client[:-11],
+    }
+    for (path, source), expected in hits.items():
+        assert scaleway_references(path, ast.parse(source)) == {expected}, (path, source)
+    for source in ["from ..tools import scaleway_x", "from .paths import RepoRoot"]:
+        assert scaleway_references("adapters/fs/door.py", ast.parse(source)) == set(), source
+
+
 def test_the_tls_scans_hit_and_miss() -> None:
     hits = {
         "import urllib.request": {"urllib.request"},
@@ -595,13 +664,29 @@ def test_the_tls_scans_hit_and_miss() -> None:
         "ScwHttpApi('h')": {"ScwHttpApi(...)"},
         "http.ScwHttpApi(cafile='x')": {"ScwHttpApi(...)"},
         "ScwHttpApi(*a)": {"ScwHttpApi(...)"},
+        "ScwPublicApi('h')": {"ScwPublicApi(...)"},
+        "http.ScwPublicApi(connect=x)": {"ScwPublicApi(...)"},
+        "from infra.adapters.scaleway.http import ScwPublicApi as S\nS('h', 443, 'ca.pem')": {
+            "ScwPublicApi as"
+        },
+        "from .http import ScwHttpApi as _A\n_A()": {"ScwHttpApi as"},
+        "S = ScwPublicApi\nS('h')": {"ScwPublicApi(...)"},
+        "S = http.ScwHttpApi": {"ScwHttpApi(...)"},
+        "partial(ScwHttpApi, 'h')()": {"ScwHttpApi(...)"},
+        "class S(ScwPublicApi): pass": {"ScwPublicApi(...)"},
         "certifi.where()": {"certifi.where"},
         "from certifi import where": {"certifi.where"},
         "from certifi.core import contents": {"certifi.contents"},
     }
     for source, expected in seams.items():
         assert client_seams(ast.parse(source)) == expected, source
-    for source in ["ScwHttpApi()", "x.where()", "certifi.__version__"]:
+    for source in [
+        "ScwHttpApi()",
+        "http.ScwPublicApi()",
+        "from .http import ScwHttpApi",
+        "x.where()",
+        "certifi.__version__",
+    ]:
         assert client_seams(ast.parse(source)) == set(), source
 
 

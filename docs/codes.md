@@ -149,6 +149,15 @@ The content of a readiness report ([readiness.md](formats/readiness.md)) and the
 | `READINESS-EVIDENCE-001` | `tested` does not fit the results of `tests` | write `true` only with a test that is `verified` |
 | `READINESS-WRITE-001` | at the name of the report stands something else than a report of `infra` (another file, a link, a directory), or the write failed; what was there is unchanged | move it away or rename the readiness file; for a failed write check the permissions and the free space |
 
+## PRICING codes
+
+The public price list of the target ([infra readiness price](commands/readiness-price.md)). Severity `error`, exit code 1, `source` `pricing`. No row is printed. The message never holds a part of the answer.
+
+| Code | When | What to do |
+| --- | --- | --- |
+| `PRICING-FETCH-001` | no answer within 30 s for one page or 60 s for the list, or a status other than 200, also a redirect | check the network and run again; the command uses no proxy. The costs may be written by hand |
+| `PRICING-DATA-001` | the list is not strict JSON, is cut short, larger than 256 KiB for one page or 20 pages, repeats a product, or does not have as many products as it says | run again; if it repeats, update `infra`. The costs may be written by hand |
+
 ## BLUEPRINT codes
 
 Parameters, availability and writing of blueprints in [infra blueprint expand](commands/blueprint-expand.md). Severity `error`, exit code 1, `source` `blueprint`; a row with `info` does not change the exit code. All parameter errors come at once, and a parameter error stops the check of availability. Messages and locations contain no parameter values (`--set`) and no names outside the blueprint; the name of an entry on disk appears only in `path`.

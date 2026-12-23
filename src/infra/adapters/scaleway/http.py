@@ -56,6 +56,7 @@ from infra.domain.guard.scw_identity import (
     response_finding,
     transport_finding,
 )
+from infra.domain.pricing.scaleway import data_finding, fetch_finding
 from infra.domain.results import Finding
 
 HOST: Final = "api.scaleway.com"
@@ -213,6 +214,112 @@ class ScwHttpApi:
             given_up.set()  # before reading the socket: a later connect sends no request
             shut_down(connection)
             return transport_finding(operation)
+        if isinstance(outcome[0], BaseException):
+            raise outcome[0]
+        return outcome[0]
+
+
+# --- the public price list (plan Z2.6.1, D4) ----------------------------------------------------
+#
+# Another client, not another operation of the guard: no secret, no closed list, findings and
+# limits of its own. It stands here because only this module may import certifi. The lines above
+# did not change for it, and it binds new names only (S17), so the guard's client is what it was.
+# From above it takes the TLS context, the connection and helpers that see no secret.
+
+PUBLIC_PATH: Final = (
+    "/product-catalog/v2alpha1/public-catalog/products"
+    "?product_types=object_storage&product_types=managed_relational_database&page_size=100&page="
+)
+PUBLIC_HEADERS: Final = {"Accept": "application/json", "User-Agent": "infra-agent price-list"}
+PUBLIC_BODY_LIMIT: Final = 256 * 1024
+PUBLIC_REQUEST_TIMEOUT_S: Final = 30.0
+
+
+def _public_exchange(
+    connection: Connection, path: str, deadline: float, given_up: threading.Event
+) -> bytes | Finding:
+    try:
+        connection.connect()
+        if given_up.is_set():
+            raise TimeoutError
+        connection.request("GET", path, headers=dict(PUBLIC_HEADERS))
+        _set_timeout(connection, deadline)
+        response = connection.getresponse()
+        if response.status != 200:  # also a redirect, which is never followed
+            return fetch_finding()
+        declared = _declared_length(response)
+        encodings = response.msg.get_all("Content-Encoding") or ()
+        if any(str(value).strip().lower() != "identity" for value in encodings):
+            return data_finding()
+        if declared is not None and declared > PUBLIC_BODY_LIMIT:
+            return data_finding()
+        body = b""
+        while len(body) <= PUBLIC_BODY_LIMIT:
+            _set_timeout(connection, deadline)
+            chunk = response.read(min(_CHUNK, PUBLIC_BODY_LIMIT + 1 - len(body)))
+            if not chunk:
+                break
+            body += chunk
+        if len(body) > PUBLIC_BODY_LIMIT or (declared is not None and len(body) < declared):
+            return data_finding()
+        return body
+    except http.client.IncompleteRead:
+        return data_finding()
+    except OSError, ValueError, http.client.HTTPException:
+        return fetch_finding()
+
+
+class ScwPublicApi:
+    """GET of one page of the public product catalogue, without an account and a secret.
+
+    The path is a constant and the number of the page; the headers are a constant, and there is
+    no way to give another one (S2). The prices are as trustworthy as TLS and the workstation:
+    the guard's rule for the variables ``OPENSSL_*`` (``GUARD-ENV-006``) does not run here. The
+    constructor's arguments are the test seam, as in ``ScwHttpApi``."""
+
+    def __init__(
+        self,
+        host: str = HOST,
+        port: int = PORT,
+        cafile: str | None = None,
+        connect: Connect | None = None,
+    ) -> None:
+        self._host = host
+        self._port = port
+        self._cafile = cafile
+        self._connect: Connect = _https if connect is None else connect
+
+    def page(self, number: int, deadline: float) -> bytes | Finding:
+        """The bytes of page ``number``, or a finding, before ``deadline`` (``monotonic``)."""
+        until = min(deadline, monotonic() + PUBLIC_REQUEST_TIMEOUT_S)
+        wait = until - monotonic()
+        if wait <= 0:
+            return fetch_finding()
+        try:
+            context = tls_context(certifi.where() if self._cafile is None else self._cafile)
+            connection = self._connect(self._host, self._port, context, CONNECT_TIMEOUT_S)
+        except OSError, ValueError, http.client.HTTPException:
+            return fetch_finding()
+        given_up = threading.Event()
+        outcome: list[bytes | Finding | BaseException] = []
+
+        def work() -> None:
+            answer: bytes | Finding | BaseException
+            try:
+                answer = _public_exchange(connection, f"{PUBLIC_PATH}{number:d}", until, given_up)
+            except BaseException as error:  # handed to the caller's thread below
+                answer = error
+            with suppress(OSError):
+                connection.close()
+            outcome.append(answer)
+
+        worker = threading.Thread(target=work, name="scw-prices", daemon=True)
+        worker.start()
+        worker.join(wait)
+        if not outcome:
+            given_up.set()
+            shut_down(connection)
+            return fetch_finding()
         if isinstance(outcome[0], BaseException):
             raise outcome[0]
         return outcome[0]

@@ -14,7 +14,14 @@ from test_readiness_check import data
 from infra.adapters.catalog import load_catalogs
 from infra.domain.pricing import scaleway as p
 from infra.domain.readiness import models as m
-from infra.domain.readiness.pricing import PRICED, SOURCE_ID, PricedTargets, price_targets
+from infra.domain.readiness.pricing import (
+    PRICED,
+    SOURCE_ID,
+    PricedTargets,
+    _known,
+    _Unknown,
+    price_targets,
+)
 
 RAW = (Path(__file__).parents[1] / "fixtures" / "pricing" / "made-up.json").read_bytes()
 DAY = dt.date(2026, 12, 22)
@@ -201,6 +208,13 @@ def test_an_amount_is_never_rounded_down(hourly: str, gb: int, amount: str) -> N
     changed["inventory"]["items"][0]["dataVolume"]["sizeGb"] = gb
     prices = {sku: Decimal(hourly) for sku in offers()}
     assert cost(price(changed, prices), BUCKET) == amount
+
+
+def test_the_last_check_refuses_a_cost_of_zero() -> None:
+    # Today the checks of the price and the quantity come first; a new component may miss them.
+    with pytest.raises(_Unknown) as unknown:
+        _known(Decimal(0), "Made-up")
+    assert unknown.value.reason == "no_source"
 
 
 def test_a_cost_too_large_for_the_format_is_unknown() -> None:

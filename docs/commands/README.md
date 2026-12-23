@@ -26,6 +26,7 @@ infra [--version] [--json] [--help] COMMAND [ARGS]...
 | [infra log verify-bucket](log-verify-bucket.md) | checks the decision log of the current stage in the log bucket and the bucket's Object Lock protection; a cloud command, read-only |
 | `infra readiness` | group: reports on leaving AWS ([format](../formats/readiness.md)) |
 | [infra readiness render](readiness-render.md) | checks `readiness.yaml` and writes its report as one HTML page beside it, offline |
+| [infra readiness price](readiness-price.md) | prints the costs of the target for `readiness.yaml` from the public price list of Scaleway; uses the network, without an account |
 | `infra tools` | group: the external tools pinned in `tools.lock.yaml` |
 | [infra tools install](tools-install.md) | installs the tools of the lock on this host, checked, all or nothing |
 | `infra stage` | group without subcommands in this version: stages and their statuses |

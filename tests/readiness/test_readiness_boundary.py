@@ -26,9 +26,18 @@ def words(annotation: Any) -> set[str]:
     return set(get_args(annotation))
 
 
+PRICES = (
+    "domain.pricing.scaleway",
+    "ports.price_list",
+    "adapters.scaleway.price_list",
+    "adapters.price_list",
+    "app.readiness_price",
+)
+
+
 def test_the_report_never_reaches_the_catalogue() -> None:
     graph = grimp.build_graph("infra", cache_dir=None)
-    ours = ("domain.readiness", "app.readiness_render", "adapters.report")
+    ours = ("domain.readiness", "app.readiness_render", "adapters.report", *PRICES)
     for name in (*ours, "adapters.fs.readiness_files"):
         assert graph.find_modules_directly_imported_by(f"infra.{name}") or name == ours[0]
         for other in ("domain.catalog", "adapters.catalog", "domain.spec.platform"):

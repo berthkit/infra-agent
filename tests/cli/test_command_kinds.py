@@ -48,6 +48,7 @@ LOCAL_COMMANDS: frozenset[Path] = frozenset(
         ("doctor",),
         ("init",),
         ("log", "verify"),
+        ("readiness", "price"),
         ("readiness", "render"),
         ("render",),
         ("spec", "schema"),

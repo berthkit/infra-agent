@@ -17,6 +17,8 @@ from itertools import chain
 from types import MappingProxyType
 from typing import Any, Final, Literal, NoReturn
 
+from infra.domain.results import Finding
+
 CURRENCY: Final = "EUR"
 AVAILABLE: Final = "general_availability"
 # The provider's own month: its pages multiply a price of one hour by this number.
@@ -172,3 +174,19 @@ def monthly_price(
     if price is None:  # no such region, a product that does not fit, or zones that differ
         return "missing"
     return price * component.hours if price > 0 else "zero"
+
+
+def fetch_finding() -> Finding:
+    message = (
+        "The public price list of Scaleway gave no answer. Check the network and run the command "
+        "again, or write the costs by hand."
+    )
+    return Finding(source="pricing", severity="error", code="PRICING-FETCH-001", message=message)
+
+
+def data_finding() -> Finding:
+    message = (
+        "The public price list of Scaleway is not complete or not in the form that infra reads. "
+        "Run the command again; if it repeats, update infra, or write the costs by hand."
+    )
+    return Finding(source="pricing", severity="error", code="PRICING-DATA-001", message=message)

@@ -27,6 +27,7 @@ NON_TRANSITION_COMMANDS: frozenset[str] = frozenset(
         "init",
         "log-verify",
         "log-verify-bucket",
+        "readiness-price",
         "readiness-render",
         "render",
         "spec-schema",
