@@ -1,15 +1,19 @@
 """The boundary of ``tofu`` in ``src/infra/``: one way to run it, one place that makes its
 working directory, and the environment of an account only from the adapters of the guards.
+Only the runner and the worker of AWS start processes, so ``tofu`` has no second way.
 
 The scans follow names, aliases of an import or a plain assignment and copies with
-``replace``; they do not follow ``getattr`` with a text or ``importlib``.
+``replace``; they do not follow ``getattr`` with a text, ``importlib`` or the private class of
+the runner that starts its process.
 """
 
 import ast
 import dataclasses
+import re
 from pathlib import Path
 
 import infra
+from infra.adapters.tools.doctor import PROBES
 from infra.adapters.tools.tofu import TofuWork
 from infra.domain.tofu import CLI_CONFIG, ENFORCE_SIGNATURES
 from infra.ports.aws_identity import ToolEnv
@@ -25,7 +29,24 @@ RUNNERS = {
     "adapters/tools/_lockgen/verify.py": "the checks of signatures by the maintainer",
     "adapters/tools/tofu.py": "tofu, behind the list of commands",
 }
-FINDERS = ("require_tool", "resolve_executable", "check_tools")
+# Who may find a tool: a new module here is a new way to a binary, also with a name in a
+# constant, which the scan for the text ``tofu`` does not see.
+FINDERS = {
+    "require_tool": {"adapters/tools/tofu.py"},
+    "resolve_executable": {
+        "adapters/tools/doctor.py",
+        "adapters/tools/install.py",
+        "adapters/tools/_lockgen/verify.py",
+    },
+    "check_tools": {"adapters/tools/doctor.py", "adapters/tools/install.py", "cli/main.py"},
+}
+# Who may start a process itself: the runner, and the worker of AWS for a credential_process.
+STARTERS = {RUNNER, "adapters/tools/_windows.py", "adapters/aws/worker/logic.py"}
+PROCESS_MODULES = {"subprocess", "_posixsubprocess", "_winapi", "multiprocessing", "pty"}
+PROCESS_CALLS = re.compile(
+    r"system|popen|startfile|(exec|spawn)[lv]p?e?|posix_spawnp?|fork(pty)?"
+    r"|(create_)?subprocess_(exec|shell)|(Create|Shell)(Process|Execute)\w*|start_in_job"
+)
 
 
 def _tail(node: ast.AST) -> str | None:
@@ -89,6 +110,24 @@ def finds_tofu(tree: ast.AST) -> bool:
     )
 
 
+def starts_processes(tree: ast.AST) -> bool:
+    """Whether a module that starts processes, or a function that does, is imported or read
+    as an attribute (``runner.subprocess`` too)."""
+    for node in ast.walk(tree):
+        names: set[str] = set()
+        if isinstance(node, ast.Import):
+            names = {alias.name.partition(".")[0] for alias in node.names}
+        elif isinstance(node, ast.ImportFrom):
+            names = {(node.module or "").partition(".")[0], *(a.name for a in node.names)}
+            if node.module in {"os", "asyncio"} and "*" in names:
+                return True
+        elif isinstance(node, ast.Attribute):
+            names = {node.attr}
+        if names & PROCESS_MODULES or any(PROCESS_CALLS.fullmatch(name) for name in names):
+            return True
+    return False
+
+
 def _trees() -> dict[str, ast.AST]:
     return {
         path.relative_to(SRC).as_posix(): ast.parse(path.read_text(encoding="utf-8"))
@@ -109,6 +148,14 @@ def test_tofu_runs_in_one_module() -> None:
     trees = _trees()
     assert {p for p, tree in trees.items() if uses(tree, "run_tool")} - {RUNNER} == set(RUNNERS)
     assert {p for p, tree in trees.items() if finds_tofu(tree)} == {"adapters/tools/tofu.py"}
+    for finder, known in FINDERS.items():
+        assert {p for p, tree in trees.items() if uses(tree, finder)} - {RUNNER} == known, finder
+    # Its binary is checked by its sum; a probe would run it, also with a wrong sum.
+    assert "tofu" not in PROBES
+
+
+def test_only_the_runner_and_the_worker_start_processes() -> None:
+    assert {path for path, tree in _trees().items() if starts_processes(tree)} == STARTERS
 
 
 def test_the_working_directory_and_the_environment_have_known_makers() -> None:
@@ -117,6 +164,8 @@ def test_the_working_directory_and_the_environment_have_known_makers() -> None:
         "adapters/aws/env.py: aws_tool_env",
         "adapters/scaleway/env.py: scw_tool_env",
     }
+    # The one way to change a frozen object after it is made.
+    assert not [path for path, tree in _trees().items() if uses(tree, "__setattr__")]
 
 
 def test_every_caller_of_the_working_directory_is_known() -> None:
@@ -129,6 +178,33 @@ def test_every_caller_of_the_working_directory_is_known() -> None:
 def test_the_configuration_leaves_only_the_registry_with_signatures() -> None:
     assert CLI_CONFIG == "provider_installation {\n  direct {}\n}\n"
     assert dict(ENFORCE_SIGNATURES) == {"OPENTOFU_ENFORCE_GPG_VALIDATION": "true"}
+
+
+def test_the_scan_of_processes_hits_and_misses() -> None:
+    for source in (
+        "import subprocess\nsubprocess.run(['/usr/bin/tofu', 'apply'])",
+        "from subprocess import run as go",
+        "from infra.adapters.tools.runner import subprocess",
+        "runner.subprocess.run(['tofu'])",
+        "import os as o\no.system('tofu apply')",
+        "start = os.execv",
+        "from os import posix_spawn",
+        "from os import *",
+        "os.spawnvpe(os.P_WAIT, 'tofu', [], {})",
+        "os.popen('tofu')",
+        "asyncio.create_subprocess_exec('tofu')",
+        "import _winapi",
+        "ctypes.windll.kernel32.CreateProcessW(None)",
+        "_windows.start_in_job(['tofu'])",
+    ):
+        assert starts_processes(ast.parse(source)), source
+    for source in (
+        "import os\nos.environ, os.open('a', os.O_RDONLY)",
+        "from infra.adapters.tools.runner import run_tool\nrun_tool(p, [])",
+        "popen = logic.Popen\n'subprocess'",
+        "re.compile('a').search('b')\ncursor.execute('c')",
+    ):
+        assert not starts_processes(ast.parse(source)), source
 
 
 def test_the_scans_hit_and_miss() -> None:

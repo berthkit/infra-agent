@@ -314,6 +314,19 @@ def test_only_names_of_a_render_are_written(fake: Tofu, name: str) -> None:
     assert left() == []
 
 
+@pytest.mark.parametrize("kind", ["file", "symlink"])
+def test_a_file_of_the_working_copy_is_never_written_over(tmp_path: Path, kind: str) -> None:
+    kept, path = tmp_path / "kept", tmp_path / "main.tf"
+    kept.write_bytes(b"kept")
+    if kind == "symlink":
+        symlink(path, kept)
+    else:
+        path = kept
+    with pytest.raises(FileExistsError):
+        tofu._write_new(path, b"new")
+    assert kept.read_bytes() == b"kept"
+
+
 @pytest.mark.parametrize("kind", ["symlink", "junction"])
 def test_the_clean_up_does_not_follow_a_link(fake: Tofu, tmp_path: Path, kind: str) -> None:
     target = tmp_path / "target"

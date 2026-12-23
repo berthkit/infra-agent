@@ -91,14 +91,15 @@ def test_a_diagnostic_without_a_place_points_at_the_directory() -> None:
     assert known.location == Location(path=f"{DIRECTORY}/main.tf")
 
 
-def test_a_summary_with_a_value_of_the_stage_is_not_shown() -> None:
+@pytest.mark.parametrize("shown_value", ["acme-logs", "Acme-Logs", "ACME-LOGS"])
+def test_a_summary_with_a_value_of_the_stage_is_not_shown(shown_value: str) -> None:
     # The form of the validators of a provider, also when they change the case.
     files = {
         "inputs.auto.tfvars.json": b'{"component_a": {"tags": ["Acme-Logs", "ab"], "n": 12345}}'
     }
     values = stage_values(files)
     assert values == {"Acme-Logs"}  # no key, no number, nothing shorter than three characters
-    summary = "expected length of name to be in the range (3 - 63), got acme-logs"
+    summary = f"expected length of name to be in the range (3 - 63), got {shown_value}"
     (found,) = read(result(diagnostic(summary=summary)), values=values)
     assert found.code == "TOFU-VALIDATE-001" and found.location is not None
     assert "acme" not in found.message.lower() and "not shown" in found.message
