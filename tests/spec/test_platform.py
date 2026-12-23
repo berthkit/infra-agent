@@ -18,7 +18,15 @@ import pytest
 import infra
 from catalog.catalog_data import catalog, data, postgres_fields
 from infra.domain import human_file
-from infra.domain.catalog.models import AWS_SERVICES, Catalogs, FieldVersions, ModuleSupport
+from infra.domain.catalog.models import (
+    AWS_SERVICES,
+    PRIORITY_ASPECTS,
+    SERVICE_PARAMETERS,
+    AwsService,
+    Catalogs,
+    FieldVersions,
+    ModuleSupport,
+)
 from infra.domain.results import Failed, Finding
 from infra.domain.spec import check as check_module
 from infra.domain.spec import environment as environment_module
@@ -457,29 +465,59 @@ def test_the_rule_reads_only_the_axis_supported() -> None:
 def _equivalents(platform: str, variant: str) -> Any:
     """The data of ``platform`` with another axis equivalent (plan Z2.7b.1, condition 9):
     empty, every service none, or the opposite of the packaged one, with every planned type
-    full."""
+    full. Of Z2.7b.1c: the other options recommended with the effects turned, or no profile."""
     value = data(platform)
+    used = set(named_sources(value["equivalents"]))
     source = value["cost"]["sources"][0]
     option = {
-        **dict.fromkeys(("id", "target", "component", "milestone", "note")),
+        **dict.fromkeys(("id", "target", "component", "milestone", "note", "parameters")),
+        "profile": None,
         "value": "none",
         "differences": [],
         "sources": [source],
     }
     full = {**option, "id": "other", "target": "Other", "value": "full"}
-    types = {"vpc": "network"} | {s: "postgres" for s in AWS_SERVICES if "postgres" in s}
-    chosen = {s: {**full, "component": kind} for s, kind in types.items()}
-    used = {s for e in value["equivalents"].values() for o in e["options"] for s in o["sources"]}
-    value["equivalents"] = {
-        service: {"options": [chosen.get(service, option) if variant == "opposite" else option]}
-        for service in (AWS_SERVICES if variant != "empty" else ())
+    types: dict[AwsService, str] = {s: "postgres" for s in AWS_SERVICES if "postgres" in s}
+    types["vpc"] = "network"
+    same = {"state": "same", "sources": [source], "reason": None}
+    chosen = {
+        s: {**full, "component": kind, "parameters": dict.fromkeys(SERVICE_PARAMETERS[s], same)}
+        for s, kind in types.items()
     }
+    if variant == "no profile":
+        chosen = {s: {**e["options"][0], "profile": None} for s, e in value["equivalents"].items()}
+    if variant == "turned":
+        _turn(value["equivalents"])
+    else:
+        value["equivalents"] = {
+            service: _only(option if variant == "none" else chosen.get(service, option))
+            for service in (AWS_SERVICES if variant != "empty" else ())
+        }
     for unused in used - set(named_sources({k: v for k, v in value.items() if k != "sources"})):
         del value["sources"][unused]
     return value
 
 
-@pytest.mark.parametrize("variant", ["empty", "none", "opposite"])
+def _only(option: dict[str, Any]) -> dict[str, Any]:
+    chosen = {"option": option["id"], "aspects": [], "conditions": [], "weaker": []}
+    recommended = dict.fromkeys(PRIORITY_ASPECTS, chosen if option["id"] else None)
+    return {"recommended": recommended, "options": [option]}
+
+
+def _turn(equivalents: Any) -> None:
+    """Every loss a gain, no protective aspect known, and the other option recommended."""
+    for service in (e for e in equivalents.values() if len(e["options"]) > 1):
+        for entry in (entry for o in service["options"] for entry in o["profile"].values()):
+            if "text" not in entry:
+                entry.update(effect="unknown", differences=[], sources=[])
+            elif entry["effect"] == "loss":
+                entry["effect"] = "gain"
+        for chosen in service["recommended"].values():
+            (other,) = {option["id"] for option in service["options"]} - {chosen["option"]}
+            chosen.update(option=other, conditions=[], weaker=["outside-infra"])
+
+
+@pytest.mark.parametrize("variant", ["empty", "none", "opposite", "turned", "no profile"])
 @pytest.mark.parametrize("case", ["a bucket", "a planned type", "a network", "a field"])
 def test_the_axis_equivalent_does_not_change_the_findings(case: str, variant: str) -> None:
     """The criterion of Z2.7b.1: validation reads only the axis supported. The whole findings
@@ -501,14 +539,25 @@ def test_the_axis_equivalent_does_not_change_the_findings(case: str, variant: st
 # Who reads the axis equivalent in src/infra (plan Z2.7b.1, condition 10): the model and the
 # check of the file. A new reader joins this list on purpose; no rule of validation may.
 EQUIVALENT_READERS = {
-    "domain/catalog/models.py": {"Catalog"},
-    "domain/spec/platform.py": {"_equivalent_problems"},
+    "domain/catalog/models.py": {"Catalog", "DifferenceFact", "Equivalent", "_parameters_problem"},
+    "domain/spec/platform.py": {
+        "_equivalent_problems",
+        "_protection_problem",
+        "_recommendation_problems",
+        "_weaker",
+    },
 }
 
 
 def _names_equivalents(node: ast.AST) -> bool:
+    if isinstance(node, ast.ImportFrom) and node.module == "infra.domain.catalog.models":
+        return "ParameterState" in [alias.name for alias in node.names]
+    # A function that takes an option reads its profile, or what is weaker (Z2.7b.1c).
+    if isinstance(node, ast.arg) and "EquivalentOption" in ast.dump(node):
+        return True
     named = (getattr(node, key, None) for key in ("attr", "id", "arg", "value"))
-    return "equivalents" in [name for name in named if isinstance(name, str)]
+    axis = {"equivalents", "concerns", "recommended"}
+    return bool(axis & {name for name in named if isinstance(name, str)})
 
 
 def test_only_the_check_of_the_file_reads_the_axis_equivalent() -> None:

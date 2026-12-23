@@ -41,6 +41,14 @@ platform offers in its place, as one or more options in the order of their fit. 
 an option follows from its differences and never from what infra deploys: ``full`` names no
 fact, ``partial`` at least one, and ``none`` means no managed service of this kind.
 Validation does not read the section.
+
+From Z2.7b.1b each option gives the state of every parameter that applies to its service
+(``SERVICE_PARAMETERS``), and each ``fact`` the parameters it ``concerns``. So ``full`` rests
+on a proof for each parameter, not on a lack of differences.
+
+From Z2.7b.1c a service with several options gives each a ``profile`` and recommends one of
+them for each selection priority, an assessment of the authors of the catalogue.
+``catalog_problems`` ties the protective aspects and ``weaker`` to the differences and states.
 """
 
 import datetime as dt
@@ -494,11 +502,20 @@ DIFFERENCE_PLATFORM = "platform"
 Scope = Annotated[str, Field(pattern=r"^[a-z][a-z0-9-]{0,39}$")]
 
 
+# What a service of AWS is compared by (plan Z2.7b.1b, docs/catalog.md): a closed list.
+Parameter = Literal[
+    "size", "high-availability", "backups", "encryption", "private-network", "versions", "limits"
+]
+PARAMETERS: tuple[Parameter, ...] = get_args(Parameter)
+
+
 class DifferenceFact(_CatalogModel):
-    """A fact of the platform, with public sources (invariant 4)."""
+    """A fact of the platform, with public sources (invariant 4) and the parameters it
+    ``concerns``, or an explicit ``[]``."""
 
     kind: Literal["fact"]
     scope: Scope
+    concerns: Annotated[tuple[Parameter, ...], Strict(False), AfterValidator(_sorted_unique)]
     text: Note
     sources: SourceIds
 
@@ -527,6 +544,18 @@ AwsService = Literal[
     "ecs",
 ]
 AWS_SERVICES: tuple[AwsService, ...] = get_args(AwsService)
+_ALL = frozenset(PARAMETERS)
+# The parameters that apply to each service; docs/catalog.md gives the reason for the others.
+SERVICE_PARAMETERS: Mapping[AwsService, frozenset[Parameter]] = MappingProxyType(
+    {
+        "s3": _ALL - {"size", "versions"},
+        "rds-postgresql": _ALL,
+        "aurora-postgresql": _ALL,
+        "aurora-postgresql-serverless-v2": _ALL,
+        "vpc": frozenset({"high-availability", "limits", "private-network"}),
+        "ecs": _ALL - {"backups", "versions"},
+    }
+)
 OptionId = Annotated[str, Field(pattern=SOURCE_ID_PATTERN)]
 # Narrower than Note: a name of a product, which other formats show later.
 Target = Annotated[str, Field(pattern=r"^[A-Za-z0-9 ,.()/+-]{1,80}$")]
@@ -536,9 +565,114 @@ OptionNote = Annotated[
 ]
 
 
+class ParameterState(_CatalogModel):
+    """Whether the platform can give what a parameter means on AWS, not what infra sets.
+    ``same`` rests on sources of its own; ``differs`` and ``absent`` on the facts that concern
+    the parameter; ``not-assessed`` says why, since a page that is silent proves nothing."""
+
+    state: Literal["same", "differs", "absent", "not-assessed"]
+    sources: Annotated[tuple[SourceId, ...], Strict(False), AfterValidator(_distinct)]
+    reason: OptionNote | None
+
+    @model_validator(mode="after")
+    def _proof(self) -> Self:
+        if (self.state == "same") != bool(self.sources):
+            msg = "same needs sources and any other state takes none"
+            raise ValueError(msg)
+        if (self.state == "not-assessed") != (self.reason is not None):
+            msg = "not-assessed needs a reason and any other state takes null"
+            raise ValueError(msg)
+        return self
+
+
+# --- the profile of an option and the recommendation (plan Z2.7b.1c) ----------------------
+
+# The aspects that can justify an option for each selection priority; the lowest cost is none.
+Priority = Literal["fewest-changes", "most-managed"]
+Aspect = Literal["compatibility", "migration", "operations", "scaling"]
+PRIORITY_ASPECTS: Mapping[Priority, tuple[Aspect, ...]] = MappingProxyType(
+    {"fewest-changes": ("compatibility", "migration"), "most-managed": ("operations", "scaling")}
+)
+# The protective aspects, each with the parameters that decide it. A fact outside every
+# parameter (logs, regions, the durability of data) joins an aspect by name.
+Protection = Literal["availability", "durability", "security"]
+PROTECTION_PARAMETERS: Mapping[Protection, frozenset[Parameter]] = MappingProxyType(
+    {
+        "availability": frozenset({"high-availability"}),
+        "durability": frozenset({"backups"}),
+        "security": frozenset({"encryption", "private-network"}),
+    }
+)
+# A protective aspect, or an option without a component where another one has it.
+Weaker = Literal["availability", "durability", "outside-infra", "security"]
+_EFFECTS = ("loss", "neutral", "gain")  # from the worst
+
+
+class AspectEffect(_CatalogModel):
+    """An aspect compared with the AWS service, with the reason and its sources."""
+
+    effect: Literal["gain", "neutral", "loss"]
+    text: OptionNote
+    sources: SourceIds
+
+
+class ProtectionEffect(_CatalogModel):
+    """A protective aspect compared with the AWS service: never a gain. The differences carry
+    a ``loss``, sources of its own a ``neutral``, and ``unknown`` has neither."""
+
+    effect: Literal["loss", "neutral", "unknown"]
+    differences: Annotated[tuple[DifferenceId, ...], Strict(False), AfterValidator(_sorted_unique)]
+    sources: Annotated[tuple[SourceId, ...], Strict(False), AfterValidator(_distinct)]
+
+    @model_validator(mode="after")
+    def _carried(self) -> Self:
+        carried = (self.effect == "loss", self.effect == "neutral")
+        if carried != (bool(self.differences), bool(self.sources)):
+            msg = "loss needs differences and no sources, neutral the reverse, unknown neither"
+            raise ValueError(msg)
+        return self
+
+
+class Profile(_CatalogModel):
+    """What an option gives up or keeps; every aspect is required."""
+
+    compatibility: AspectEffect
+    migration: AspectEffect
+    operations: AspectEffect
+    scaling: AspectEffect
+    security: ProtectionEffect
+    durability: ProtectionEffect
+    availability: ProtectionEffect
+
+    def protection(self, aspect: Protection) -> ProtectionEffect:
+        entry: ProtectionEffect = getattr(self, aspect)
+        return entry
+
+
+class Recommendation(_CatalogModel):
+    """The option for a priority: ``aspects`` are the reason, ``conditions`` the facts a service
+    must fit first, ``weaker`` what the first option protects better (``catalog_problems``)."""
+
+    option: OptionId
+    aspects: Annotated[tuple[Aspect, ...], Strict(False), AfterValidator(_sorted_unique)]
+    conditions: Annotated[tuple[DifferenceId, ...], Strict(False), AfterValidator(_sorted_unique)]
+    weaker: Annotated[tuple[Weaker, ...], Strict(False), AfterValidator(_sorted_unique)]
+
+
+class Recommended(_CatalogModel):
+    """The recommendation for each selection priority, or an explicit ``null``."""
+
+    fewest_changes: Recommendation | None = Field(alias="fewest-changes")
+    most_managed: Recommendation | None = Field(alias="most-managed")
+
+    def items(self) -> tuple[tuple[Priority, Recommendation | None], ...]:
+        return ("fewest-changes", self.fewest_changes), ("most-managed", self.most_managed)
+
+
 class EquivalentOption(_CatalogModel):
     """One service of the platform in the place of an AWS service. ``component`` is the type
-    of spec.yaml that deploys it and ``milestone`` the version it comes with, or ``null``."""
+    of spec.yaml that deploys it and ``milestone`` the version it comes with, or ``null``.
+    ``parameters`` is ``null`` only for the value ``none``, and ``profile`` for an only option."""
 
     id: OptionId | None
     target: Target | None
@@ -548,15 +682,21 @@ class EquivalentOption(_CatalogModel):
     differences: Annotated[tuple[DifferenceId, ...], Strict(False), AfterValidator(_sorted_unique)]
     sources: SourceIds
     note: OptionNote | None
+    parameters: Annotated[Mapping[Parameter, ParameterState], AfterValidator(_frozen)] | None
+    profile: Profile | None
 
     @model_validator(mode="after")
     def _none_names_nothing(self) -> Self:
         if self.value == "none":
-            if (self.id, self.target, self.component, self.milestone) != (None,) * 4:
-                msg = "the value none takes null as id, target, component and milestone"
+            named = (self.id, self.target, self.component, self.milestone, self.parameters)
+            if named != (None,) * 5:
+                msg = "the value none takes null as id, target, component, milestone, parameters"
                 raise ValueError(msg)
         elif self.id is None or self.target is None:
             msg = "an option other than none needs an id and a target"
+            raise ValueError(msg)
+        elif self.parameters is None:
+            msg = "an option other than none needs parameters"
             raise ValueError(msg)
         return self
 
@@ -564,6 +704,7 @@ class EquivalentOption(_CatalogModel):
 class Equivalent(_CatalogModel):
     """The options for one AWS service; the first one stands when nobody chose another."""
 
+    recommended: Recommended
     options: Annotated[tuple[EquivalentOption, ...], Strict(False), Field(min_length=1)]
 
     @model_validator(mode="after")
@@ -573,7 +714,81 @@ class Equivalent(_CatalogModel):
             raise ValueError(msg)
         _distinct(tuple(option.id for option in self.options))
         _distinct(tuple(option.target for option in self.options))
+        full = [option.value == "full" for option in self.options]
+        if full != sorted(full, reverse=True):
+            msg = "an option full must stand before the others"
+            raise ValueError(msg)
         return self
+
+    @model_validator(mode="after")
+    def _reasoned(self) -> Self:
+        several = len(self.options) > 1
+        if any((option.profile is not None) != several for option in self.options):
+            msg = "every one of several options needs a profile and an only option takes null"
+            raise ValueError(msg)
+        for priority, chosen in self.recommended.items():
+            if problem := self._recommendation_problem(priority, chosen):
+                msg = f"{priority}: {problem}"
+                raise ValueError(msg)
+        return self
+
+    def _recommendation_problem(
+        self, priority: Priority, chosen: Recommendation | None
+    ) -> str | None:
+        first, several = self.options[0], len(self.options) > 1
+        if first.value == "none" or chosen is None:
+            free = first.value == "none" or (several and first.value != "full")
+            return None if chosen is None and free else "null belongs to none, else to a choice"
+        option = next((one for one in self.options if one.id == chosen.option), None)
+        if option is None or (first.value == "full" and option is not first):
+            return "it must be an option of the service, and the one that is full"
+        if not set(chosen.aspects) <= set(PRIORITY_ASPECTS[priority]):
+            return "an aspect does not belong to the priority"
+        if bool(chosen.aspects) != several:
+            return "one of several options needs aspects and an only option takes none"
+        ranks = {
+            one.id: [_EFFECTS.index(getattr(one.profile, key).effect) for key in chosen.aspects]
+            for one in self.options
+        }
+        mine = ranks[option.id]
+        if first.value != "full" and any(
+            a < b for other in ranks.values() for a, b in zip(mine, other, strict=True)
+        ):
+            return "another option has a better effect on an aspect"
+        if mine in [ranks[one.id] for one in self.options[: self.options.index(option)]]:
+            return "of options with equal effects only the first one is recommended"
+        lost = option.profile is not None and option.profile.compatibility.effect == "loss"
+        if priority == "fewest-changes" and lost and not chosen.conditions:
+            return "an option with a loss of compatibility needs conditions"
+        return None
+
+
+def _parameters_problem(
+    service: AwsService,
+    option: EquivalentOption,
+    facts: list[DifferenceFact],
+    everywhere: list[DifferenceFact],
+) -> str | None:
+    """Plan Z2.7b.1b: every parameter of the service has a state, and the state follows from
+    the facts of the option and of the platform that concern it."""
+    if option.parameters is None:
+        return None
+    expected = SERVICE_PARAMETERS[service]
+    if set(option.parameters) != expected:
+        return f"parameters must be exactly {', '.join(sorted(expected))}"
+    concerned = {parameter for fact in facts for parameter in fact.concerns}
+    if not concerned <= expected:
+        return "a fact concerns a parameter the service does not have"
+    concerned.update(parameter for fact in everywhere for parameter in fact.concerns)
+    for parameter, entry in option.parameters.items():
+        if (entry.state in ("differs", "absent")) != (parameter in concerned):
+            return (
+                f"{parameter}: differs and absent need a fact that concerns the parameter, and "
+                "the other states take none"
+            )
+    if option.value == "full" and any(e.state != "same" for e in option.parameters.values()):
+        return "full needs the state same of every parameter"
+    return None
 
 
 class Catalog(_CatalogModel):
@@ -604,7 +819,7 @@ class Catalog(_CatalogModel):
 
     def used_sources(self) -> Iterator[str]:
         """Every source an assessment, the cost, the regions, a list of types, the rules
-        of names or of tags, a difference of the kind fact, or an option name."""
+        of names or of tags, a difference of the kind fact, an option, a state or a profile."""
         yield from self.cost.sources
         yield from self.regions.sources
         for difference in self.differences.values():
@@ -613,6 +828,10 @@ class Catalog(_CatalogModel):
         for equivalent in self.equivalents.values():
             for option in equivalent.options:
                 yield from option.sources
+                for state in (option.parameters or {}).values():
+                    yield from state.sources
+                for _, effect in option.profile or ():
+                    yield from effect.sources
         if self.naming is not None:
             yield from self.naming.used_sources()
         if self.tags is not None:
@@ -674,20 +893,37 @@ class Catalog(_CatalogModel):
     @model_validator(mode="after")
     def _values_follow_the_differences(self) -> Self:
         """Plan Z2.7b.1, D4: one rule for every value. A boundary of infra belongs to the axis
-        supported, so it lowers no value."""
+        supported, so it lowers no value. A fact of the platform holds for every option."""
+        everywhere = [
+            fact
+            for fact in self.differences.values()
+            if isinstance(fact, DifferenceFact) and fact.scope == DIFFERENCE_PLATFORM
+        ]
         for service, equivalent in self.equivalents.items():
             for option in equivalent.options:
                 where = f"{service} {option.id}"
                 if not set(option.differences) <= set(self.differences):
                     msg = f"{where}: every difference must be in differences"
                     raise ValueError(msg)
-                facts = any(self.differences[key].kind == "fact" for key in option.differences)
+                named = [self.differences[key] for key in option.differences]
+                facts = [fact for fact in named if isinstance(fact, DifferenceFact)]
                 if option.value == "partial" and not facts:
                     msg = f"{where}: partial needs a difference of the kind fact"
                     raise ValueError(msg)
-                if option.value == "full" and (facts or self._has_unsupported(option.component)):
+                if option.value == "full" and (
+                    facts or everywhere or self._has_unsupported(option.component)
+                ):
                     msg = f"{where}: full takes no fact and no unsupported field"
                     raise ValueError(msg)
+                problem = _parameters_problem(service, option, facts, everywhere)
+                if problem is not None:
+                    msg = f"{where}: {problem}"
+                    raise ValueError(msg)
+                fit = {key for key in option.differences if self.differences[key] in facts}
+                for priority, chosen in equivalent.recommended.items():
+                    if chosen and chosen.option == option.id and not {*chosen.conditions} <= fit:
+                        msg = f"{where}: {priority}: a condition must be a fact of the option"
+                        raise ValueError(msg)
         return self
 
     def _has_unsupported(self, component: str | None) -> bool:
@@ -709,8 +945,13 @@ __all__ = [
     "DIFFERENCE_PLATFORM",
     "MAJOR_PATTERN",
     "NAME_KINDS",
+    "PARAMETERS",
     "PLATFORMS",
+    "PRIORITY_ASPECTS",
+    "PROTECTION_PARAMETERS",
+    "SERVICE_PARAMETERS",
     "AllowedTypes",
+    "AspectEffect",
     "AwsService",
     "BucketNamespace",
     "BucketSuffix",
@@ -736,8 +977,12 @@ __all__ = [
     "NameScope",
     "Naming",
     "NodeClass",
+    "Parameter",
+    "ParameterState",
     "PlannedSupport",
     "Platform",
+    "Protection",
+    "ProtectionEffect",
     "RegionList",
     "RegionSet",
     "Regions",
@@ -746,4 +991,5 @@ __all__ = [
     "TagPrefix",
     "TagRules",
     "VersionEntry",
+    "Weaker",
 ]

@@ -48,8 +48,14 @@ from pydantic import BaseModel
 
 from infra.domain.catalog.models import (
     DIFFERENCE_PLATFORM,
+    PROTECTION_PARAMETERS,
+    SERVICE_PARAMETERS,
+    AwsService,
     Catalog,
     Catalogs,
+    DifferenceFact,
+    Equivalent,
+    EquivalentOption,
     FieldAny,
     FieldRange,
     FieldSizes,
@@ -59,7 +65,9 @@ from infra.domain.catalog.models import (
     FieldVersions,
     ModuleSupport,
     PlannedSupport,
+    Protection,
     RegionList,
+    Weaker,
 )
 from infra.domain.catalog.sizes import SIZES
 from infra.domain.human_file import Locate
@@ -241,7 +249,7 @@ def catalog_problems(catalog: Catalog) -> list[str]:
             problem = _kind_problem(leaf, field)
             if problem is not None:
                 problems.append(f"{where} {kind} {key}: {problem}")
-    problems += _equivalent_problems(catalog)
+    problems += _equivalent_problems(catalog) + _recommendation_problems(catalog)
     return problems + _naming_problems(catalog) + _tag_problems(catalog)
 
 
@@ -281,6 +289,85 @@ def _equivalent_problems(catalog: Catalog) -> list[str]:
         if difference.scope not in scopes and (difference.scope, key) not in named
     )
     return problems
+
+
+def _recommendation_problems(catalog: Catalog) -> list[str]:
+    """Plan Z2.7b.1c: the protective aspects of a profile follow from the facts and states of
+    the option, the first option is never the weaker one in silence, and ``weaker`` is the one
+    computed here, so no recommendation hides that it protects less."""
+    problems: list[str] = []
+    for service, equivalent in catalog.equivalents.items():
+        first = equivalent.options[0]
+        for option in equivalent.options:
+            here = f"{catalog.platform} equivalents {service} {option.id}"
+            for aspect in PROTECTION_PARAMETERS:
+                if problem := _protection_problem(catalog, service, option, aspect):
+                    problems.append(f"{here} {aspect}: {problem}")
+                pair = [o.profile.protection(aspect).effect for o in (first, option) if o.profile]
+                if pair[1:] == ["neutral"] and pair[0] != "neutral":
+                    problems.append(f"{here} {aspect}: neutral, but the first option is not")
+            weaker = _weaker(service, first, option, equivalent)
+            for priority, chosen in equivalent.recommended.items():
+                if chosen and chosen.option == option.id and chosen.weaker != weaker:
+                    problems.append(f"{here} {priority}: weaker is {', '.join(weaker) or 'empty'}")
+    return problems
+
+
+def _protection_problem(
+    catalog: Catalog, service: AwsService, option: EquivalentOption, aspect: Protection
+) -> str | None:
+    """A fact that concerns a parameter of the aspect is always named; a fact outside every
+    parameter may be; a fact of another aspect never. Without parameters nothing is proven."""
+    if option.profile is None or option.parameters is None:
+        return None
+    entry = option.profile.protection(aspect)
+    parameters = PROTECTION_PARAMETERS[aspect] & SERVICE_PARAMETERS[service]
+    facts = {
+        key: set(fact.concerns)
+        for key, fact in catalog.differences.items()
+        if isinstance(fact, DifferenceFact)
+        and (key in option.differences or fact.scope == DIFFERENCE_PLATFORM)
+    }
+    named = set(entry.differences)
+    if not named <= set(facts):
+        return "every difference must be a fact of the option"
+    if not {key for key, concerns in facts.items() if concerns & parameters} <= named:
+        return "every fact that concerns its parameters must be named"
+    if any(facts[key] and not facts[key] & parameters for key in named):
+        return "a fact that concerns other parameters only must not be named"
+    proven = {option.parameters[parameter].state for parameter in parameters} == {"same"}
+    if entry.effect != "loss" and (entry.effect == "neutral") != proven:
+        return "without differences it is neutral when every parameter is same, else unknown"
+    return None
+
+
+def _weaker(
+    service: AwsService, first: EquivalentOption, chosen: EquivalentOption, among: Equivalent
+) -> tuple[Weaker, ...]:
+    """The protective aspects where ``chosen`` has a loss or an unknown the first option does
+    not have, and ``outside-infra`` when infra does not plan it but plans another option. It
+    says that a loss is another one, not that it is larger."""
+    found: list[Weaker] = []
+    if chosen.profile and first.profile and chosen.parameters and first.parameters:
+        for aspect, parameters in PROTECTION_PARAMETERS.items():
+            mine, other = chosen.profile.protection(aspect), first.profile.protection(aspect)
+            unproven = {
+                key
+                for key in parameters & SERVICE_PARAMETERS[service]
+                if chosen.parameters[key].state == "not-assessed" != first.parameters[key].state
+            }
+            if (
+                set(mine.differences) - set(other.differences)
+                or (mine.effect == "unknown" != other.effect)
+                or unproven
+            ):
+                found.append(aspect)
+    if chosen.component is None and any(
+        option.component is not None or (chosen.milestone is None and option.milestone is not None)
+        for option in among.options
+    ):
+        found.append("outside-infra")
+    return tuple(sorted(found))
 
 
 def _naming_problems(catalog: Catalog) -> list[str]:

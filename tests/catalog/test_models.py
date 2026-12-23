@@ -6,6 +6,7 @@ that would reject them fails here first.
 """
 
 import datetime as dt
+import json
 from collections.abc import Callable
 from types import MappingProxyType
 from typing import Any
@@ -16,6 +17,9 @@ from pydantic import ValidationError
 from catalog.catalog_data import catalog, data, postgres_fields, text
 from infra.domain.catalog.models import (
     DIFFERENCE_PLATFORM,
+    PRIORITY_ASPECTS,
+    SERVICE_PARAMETERS,
+    AwsService,
     Catalog,
     FieldRange,
     FieldSizes,
@@ -432,7 +436,13 @@ def test_the_eu_provider_with_only_planned_types() -> None:
 # --- differences of the platform (plan Z1.3.4b, D4; review r1, condition 8) ---------------
 
 DIFFS = ("differences",)
-FACT = {"kind": "fact", "scope": "bucket", "text": "A fact.", "sources": ["vpc-cidr"]}
+FACT = {
+    "kind": "fact",
+    "scope": "bucket",
+    "concerns": [],
+    "text": "A fact.",
+    "sources": ["vpc-cidr"],
+}
 BOUNDARY = {"kind": "boundary", "scope": "platform", "text": "A boundary (ADR-029)."}
 
 
@@ -446,6 +456,10 @@ DIFFERENCE_REJECTED: dict[str, Edit] = {
     "a fact without sources": _with("x-fact", {k: v for k, v in FACT.items() if k != "sources"}),
     "a fact with empty sources": _with("x-fact", {**FACT, "sources": []}),
     "a fact with a source that does not exist": _with("x-fact", {**FACT, "sources": ["ghost"]}),
+    "a fact without concerns": _with("x-fact", {k: v for k, v in FACT.items() if k != "concerns"}),
+    "a fact of an unknown parameter": _with("x-fact", {**FACT, "concerns": ["price"]}),
+    "a fact with unsorted concerns": _with("x-fact", {**FACT, "concerns": ["limits", "backups"]}),
+    "a boundary with concerns": _with("x-boundary", {**BOUNDARY, "concerns": []}),
     "a boundary with sources": _with("x-boundary", {**BOUNDARY, "sources": ["vpc-cidr"]}),
     "an unknown kind": _with("x-other", {**BOUNDARY, "kind": "gap"}),
     "an identifier with a capital": _with("X-boundary", BOUNDARY),
@@ -522,6 +536,17 @@ def test_platform_is_not_a_type_of_component() -> None:
 
 # --- equivalents of AWS services (plan Z2.7b.1, "Reguły modelu"; conditions 6, 7, 11, 12) ---
 
+SAME = {"state": "same", "sources": ["vpc-cidr"], "reason": None}
+DIFFERS: dict[str, Any] = {"state": "differs", "sources": [], "reason": None}
+ABSENT = {**DIFFERS, "state": "absent"}
+UNKNOWN = {"state": "not-assessed", "sources": [], "reason": "Not compared."}
+
+
+def _states(service: AwsService = "s3", **changes: dict[str, Any]) -> dict[str, Any]:
+    """The state of every parameter of ``service``: same, but for ``changes``."""
+    return {parameter: SAME for parameter in SERVICE_PARAMETERS[service]} | changes
+
+
 OPTION: dict[str, Any] = {
     "id": "trial-store",
     "target": "Trial Store (S3), v2.0",
@@ -531,23 +556,57 @@ OPTION: dict[str, Any] = {
     "differences": ["x-boundary", "x-fact"],
     "sources": ["vpc-cidr"],
     "note": None,
+    "parameters": _states(),
+    "profile": None,
 }
 SECOND = {**OPTION, "id": "second-store", "target": "Second Store"}
 FULL = {**OPTION, "value": "full", "differences": ["x-boundary"]}
-NONE = {**OPTION, **dict.fromkeys(("id", "target", "component", "milestone")), "value": "none"}
-NONE["differences"] = []
+NONE = {**OPTION, **dict.fromkeys(("id", "target", "component", "milestone", "parameters"))}
+NONE |= {"value": "none", "differences": []}
+AS_ON_AWS = {"effect": "neutral", "text": "As on AWS.", "sources": ["vpc-cidr"]}
+LOSS = {**AS_ON_AWS, "effect": "loss"}
+KEPT = {"effect": "neutral", "differences": [], "sources": ["vpc-cidr"]}
+OPEN: dict[str, Any] = {"effect": "unknown", "differences": [], "sources": []}
+PROFILE: dict[str, Any] = {
+    **dict.fromkeys(("compatibility", "migration", "operations", "scaling"), AS_ON_AWS),
+    **dict.fromkeys(("security", "durability", "availability"), KEPT),
+}
 
 
-def _options(*options: dict[str, Any], service: str = "s3") -> Any:
+def _chosen(option: str, *aspects: str) -> dict[str, Any]:
+    return {"option": option, "aspects": [*aspects], "conditions": [], "weaker": []}
+
+
+def _loss(*differences: str) -> dict[str, Any]:
+    return {"effect": "loss", "differences": [*differences], "sources": []}
+
+
+def _service(*options: dict[str, Any]) -> dict[str, Any]:
+    """The options with the profiles and the recommendation they need: only and full are named."""
+    several, first = len(options) > 1, options[0] if options else NONE
+    named = first.get("value") == "full" or (not several and first.get("value") != "none")
+    name = first.get("id") or "x-1"
+    recommended = {p: _chosen(name, *(a if several else ())) for p, a in PRIORITY_ASPECTS.items()}
+    return {
+        "recommended": recommended if named else dict.fromkeys(recommended),
+        "options": [{**o, "profile": o["profile"] or PROFILE} if several else o for o in options],
+    }
+
+
+def _options(*options: dict[str, Any], service: AwsService = "s3") -> Any:
     """The data of aws with trial differences and ``options`` for ``service``."""
     value = data()
     value["differences"] = {
         "x-boundary": {**BOUNDARY, "scope": "bucket"},
         "x-fact": FACT,
         "x-ecs": {**FACT, "scope": "ecs"},
+        "x-keys": {**FACT, "concerns": ["encryption"]},
         "x-network": {**FACT, "scope": "network"},
+        "x-size": {**FACT, "concerns": ["size"]},
     }
-    value["equivalents"] = {service: {"options": list(options)}}
+    value["equivalents"] = {service: _service(*options)}
+    if service != "s3":
+        value["equivalents"][service]["options"][0]["parameters"] = _states(service)
     if service != "ecs":
         del value["differences"]["x-ecs"]
     return value
@@ -568,7 +627,7 @@ OPTIONS_REJECTED: dict[str, tuple[dict[str, Any], ...]] = {
     "an option without a target": ({**OPTION, "target": None},),
     **{
         f"none with a value of {key}": ({**NONE, key: OPTION[key]},)
-        for key in ("id", "target", "component", "milestone")
+        for key in ("id", "target", "component", "milestone", "parameters")
     },
     "none next to another option": (OPTION, NONE),
     "a repeated id": (OPTION, {**SECOND, "id": OPTION["id"]}),
@@ -592,6 +651,57 @@ OPTION_RULES = {
     "partial without a fact": "partial needs a difference",
     "full with a fact": "full takes no fact",
 }
+KEYS = {**OPTION, "differences": ["x-keys"]}  # an option with a fact about encryption
+WITHOUT_BACKUPS = {k: v for k, v in _states().items() if k != "backups"}
+FACT_RULE = "differs and absent need a fact that concerns the parameter"
+SOURCE_RULE = "same needs sources and any other state takes none"
+REASON_RULE = "not-assessed needs a reason and any other state takes null"
+# Plan Z2.7b.1b, "Kształt i reguły": each rule of the parameters with its message.
+PARAMETERS_REJECTED: dict[str, tuple[Any, str]] = {
+    "null": (None, "an option other than none needs parameters"),
+    "a parameter left out": (WITHOUT_BACKUPS, "parameters must be exactly"),
+    "a parameter of another service": (_states(size=SAME), "parameters must be exactly"),
+    "an unknown parameter": (_states(price=SAME), "Input should be 'size'"),
+    "an unknown state": (_states(limits={**SAME, "state": "better"}), "Input should be 'same'"),
+    "a state without a key": (_states(limits={"state": "same", "sources": []}), "Field required"),
+    "a state without sources": (
+        _states(limits={"state": "not-assessed", "reason": "Why."}),
+        "Field required",
+    ),
+    "same with a repeated source": (
+        _states(limits={**SAME, "sources": ["vpc-cidr", "vpc-cidr"]}),
+        "must not repeat an item",
+    ),
+    "same without a source": (_states(limits={**SAME, "sources": []}), SOURCE_RULE),
+    "same with a reason": (_states(limits={**SAME, "reason": "Why."}), REASON_RULE),
+    "same with a ghost": (_states(limits={**SAME, "sources": ["ghost"]}), "must be in sources"),
+    "not-assessed without a reason": (_states(limits={**UNKNOWN, "reason": None}), REASON_RULE),
+    "a reason with a tag": (_states(limits={**UNKNOWN, "reason": "<b>"}), "match pattern"),
+    "not-assessed with a source": (
+        _states(limits={**UNKNOWN, "sources": ["vpc-cidr"]}),
+        SOURCE_RULE,
+    ),
+    "differs with a source": (_states(limits={**DIFFERS, "sources": ["vpc-cidr"]}), SOURCE_RULE),
+    "differs with a reason": (_states(limits={**DIFFERS, "reason": "Why."}), REASON_RULE),
+    "differs without a fact": (_states(limits=DIFFERS), FACT_RULE),
+    "absent without a fact": (_states(limits=ABSENT), FACT_RULE),
+}
+OPTIONS_REJECTED |= {
+    "none without the key parameters": ({k: v for k, v in NONE.items() if k != "parameters"},),
+    "same despite a fact": (KEYS,),
+    "not-assessed despite a fact": ({**KEYS, "parameters": _states(encryption=UNKNOWN)},),
+    "a fact about a parameter of another service": ({**OPTION, "differences": ["x-size"]},),
+    "full with a parameter not-assessed": ({**FULL, "parameters": _states(limits=UNKNOWN)},),
+    "full after partial": (OPTION, {**FULL, "id": "x-full", "target": "X"}),
+}
+OPTION_RULES |= {
+    "none without the key parameters": "Field required",
+    "same despite a fact": FACT_RULE,
+    "not-assessed despite a fact": FACT_RULE,
+    "a fact about a parameter of another service": "a fact concerns a parameter the service does",
+    "full with a parameter not-assessed": "full needs the state same of every parameter",
+    "full after partial": "an option full must stand before the others",
+}
 
 
 @pytest.mark.parametrize("name", sorted(OPTIONS_REJECTED))
@@ -600,16 +710,48 @@ def test_the_model_rejects_an_option(name: str) -> None:
         catalog(_options(*OPTIONS_REJECTED[name]))
 
 
-@pytest.mark.parametrize("options", [(OPTION,), (OPTION, SECOND), (FULL,), (NONE,)])
+@pytest.mark.parametrize("name", sorted(PARAMETERS_REJECTED))
+def test_the_model_rejects_the_parameters(name: str) -> None:
+    parameters, rule = PARAMETERS_REJECTED[name]
+    with pytest.raises(ValidationError, match=rule):
+        catalog(_options({**OPTION, "parameters": parameters}))
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        (OPTION,),
+        (OPTION, SECOND),
+        (FULL,),
+        (NONE,),
+        (FULL, SECOND),
+        ({**OPTION, "parameters": _states(limits=UNKNOWN)},),
+        ({**KEYS, "parameters": _states(encryption=DIFFERS)},),
+        ({**KEYS, "parameters": _states(encryption=ABSENT)},),
+    ],
+)
 def test_the_model_accepts_options(options: tuple[dict[str, Any], ...]) -> None:
     equivalents = catalog(_options(*options)).equivalents
     assert isinstance(equivalents, MappingProxyType)
     assert [option.id for option in equivalents["s3"].options] == [o["id"] for o in options]
 
 
+def test_a_fact_of_the_platform_holds_for_every_option() -> None:
+    """Condition S33 and R2-6: it takes full away, and same of the parameter it concerns."""
+    fact = {**FACT, "scope": "platform", "concerns": ["encryption"]}
+    for option, rule in ((FULL, "full takes no fact"), (OPTION, FACT_RULE)):
+        value = _options(option)
+        value["differences"]["x-platform"] = fact
+        with pytest.raises(ValidationError, match=rule):
+            catalog(value)
+    value = _options({**OPTION, "parameters": _states(encryption=DIFFERS)})
+    value["differences"]["x-platform"] = fact
+    assert isinstance(catalog(value), Catalog)
+
+
 SECTION_REJECTED = {
     "no section": _drop(("equivalents",)),
-    "a service outside the list": _set(("equivalents", "sqs"), {"options": [NONE]}),
+    "a service outside the list": _set(("equivalents", "sqs"), _service(NONE)),
     "an unknown key of a service": _set(("equivalents", "s3", "default"), "trial-store"),
 }
 
@@ -647,7 +789,9 @@ def test_full_takes_no_unsupported_field() -> None:
         ("ecs", {}, "differences x-ecs: the scope ecs is neither platform nor a type of"),
     ],
 )
-def test_what_an_option_names(service: str, changes: dict[str, Any], problem: str | None) -> None:
+def test_what_an_option_names(
+    service: AwsService, changes: dict[str, Any], problem: str | None
+) -> None:
     """Condition 11, D5: a component of spec.yaml and differences of its own scope."""
     found = catalog_problems(catalog(_options({**OPTION, **changes}, service=service)))
     if problem is None:
@@ -674,6 +818,220 @@ def test_the_milestone_of_a_planned_component(milestone: str | None) -> None:
         if milestone == "M5.9"
         else ["aws equivalents s3 trial-store: the milestone differs from the one of supported"]
     )
+
+
+# --- the profile and the recommendation (plan Z2.7b.1c; conditions S20, S29, S35-S38, Ab, Ac) ---
+
+TWO = _service({**OPTION, "profile": {**PROFILE, "scaling": LOSS}}, SECOND)
+TWO["recommended"] = {
+    "fewest-changes": _chosen("trial-store", "migration"),  # a tie: the first option
+    "most-managed": _chosen("second-store", "operations", "scaling"),
+}
+ONE, FULL_TWO, GONE = _service(OPTION), _service(FULL, SECOND), _service(NONE)
+MOST = ("recommended", "most-managed")
+OTHER = ("options", 1, "profile")
+
+
+def _trial(section: dict[str, Any], *edits: Edit) -> Any:
+    value = _options(OPTION)
+    value["equivalents"]["s3"] = json.loads(json.dumps(section))  # no part is shared
+    for edit in edits:
+        edit(value["equivalents"]["s3"])
+    return value
+
+
+CARRIED = "loss needs differences and no sources, neutral the reverse, unknown neither"
+CONDITION = "a condition must be a fact of the option"
+NULL = "null belongs to none, else to a choice"
+ASPECTS = "one of several options needs aspects and an only option takes none"
+CHOICE = "it must be an option of the service, and the one that is full"
+RECOMMENDED_REJECTED: list[tuple[dict[str, Any], Edit, str]] = [
+    (TWO, _set(("recommended", "lowest-cost"), None), "Extra inputs"),
+    (TWO, _set(("recommended", "undeclared"), None), "Extra inputs"),
+    (TWO, _drop(MOST), "Field required"),
+    (TWO, _drop(("recommended",)), "Field required"),
+    (TWO, _drop(OTHER), "Field required"),
+    *((TWO, _drop((*OTHER, aspect)), "Field required") for aspect in PROFILE),
+    *((TWO, _drop((*MOST, key)), "Field required") for key in _chosen("x")),
+    (TWO, _set((*OTHER, "billing"), AS_ON_AWS), "Extra inputs"),
+    (TWO, _set((*MOST, "aspects"), ["billing"]), "Input should be 'compatibility'"),
+    (TWO, _set((*MOST, "aspects"), ["scaling"] * 2), "must be sorted"),
+    (TWO, _set((*MOST, "weaker"), ["price"]), "Input should be 'availability'"),
+    (TWO, _set((*OTHER, "scaling", "sources"), []), "must have at least one item"),
+    # A ghost is found because the sources of a profile count as used (S25).
+    (TWO, _set((*OTHER, "scaling", "sources"), ["ghost"]), "must be in sources"),
+    (TWO, _set((*OTHER, "security", "sources"), ["ghost"]), "must be in sources"),
+    (TWO, _set((*OTHER, "scaling", "text"), "<b>"), "match pattern"),
+    (TWO, _set((*OTHER, "security", "effect"), "gain"), "Input should be 'loss'"),
+    (TWO, _set((*OTHER, "security"), _loss()), CARRIED),
+    (TWO, _set((*OTHER, "security", "differences"), ["x-fact"]), CARRIED),
+    (TWO, _set((*OTHER, "security"), {**OPEN, "differences": ["x-fact"]}), CARRIED),
+    (TWO, _set((*OTHER, "security", "sources"), []), CARRIED),
+    (TWO, _set((*OTHER, "security"), {**_loss("x-fact"), "sources": ["vpc-cidr"]}), CARRIED),
+    (TWO, _set(OTHER, None), "every one of several options needs a profile"),
+    (ONE, _set(("options", 0, "profile"), PROFILE), "an only option takes null"),
+    (GONE, _set(MOST, _chosen("x-1")), NULL),
+    (ONE, _set(MOST, None), NULL),
+    (FULL_TWO, _set(MOST, None), NULL),
+    (FULL_TWO, _set(MOST, _chosen("second-store", "scaling")), CHOICE),
+    (TWO, _set((*MOST, "option"), "serverless-sql"), CHOICE),
+    (TWO, _set((*MOST, "aspects"), []), ASPECTS),
+    (ONE, _set((*MOST, "aspects"), ["scaling"]), ASPECTS),
+    (TWO, _set((*MOST, "aspects"), ["migration"]), "does not belong to the priority"),
+    (TWO, _set((*MOST, "option"), "trial-store"), "a better effect on an aspect"),
+    # Worse on one of two aspects, and better on the other one.
+    (TWO, _set((*OTHER, "operations"), LOSS), "a better effect on an aspect"),
+    (TWO, _set(("recommended", "fewest-changes", "option"), "second-store"), "with equal effects"),
+    # A loss of compatibility for fewest-changes, without what the service must fit.
+    (TWO, _set(("options", 0, "profile", "compatibility"), LOSS), "needs conditions"),
+    (TWO, _set((*MOST, "conditions"), ["x-boundary"]), CONDITION),
+    (TWO, _set((*MOST, "conditions"), ["x-keys"]), CONDITION),
+]
+
+
+@pytest.mark.parametrize(
+    ("section", "edit", "rule"), RECOMMENDED_REJECTED, ids=range(len(RECOMMENDED_REJECTED))
+)
+def test_the_model_rejects_a_recommendation(section: dict[str, Any], edit: Edit, rule: str) -> None:
+    with pytest.raises(ValidationError, match=rule):
+        catalog(_trial(section, edit))
+
+
+@pytest.mark.parametrize(
+    ("section", "edits"),
+    [
+        *((section, ()) for section in (ONE, GONE, TWO, FULL_TWO)),
+        (TWO, (_set(MOST, None),)),  # no option for a priority is an explicit null
+        (TWO, (_set((*MOST, "conditions"), ["x-fact"]),)),
+        (FULL_TWO, (_set((*OTHER, "scaling", "effect"), "gain"),)),  # full wins all the same
+    ],
+)
+def test_the_accepted_recommendations(section: dict[str, Any], edits: tuple[Edit, ...]) -> None:
+    assert catalog_problems(catalog(_trial(section, *edits))) == []
+
+
+def test_a_loss_of_compatibility_with_conditions_is_accepted() -> None:
+    value = _trial(TWO, _set(("options", 0, "profile", "compatibility"), LOSS))
+    value["equivalents"]["s3"]["recommended"]["fewest-changes"]["conditions"] = ["x-fact"]
+    assert catalog_problems(catalog(value)) == []
+
+
+def test_the_earliest_of_equal_options_is_recommended() -> None:
+    """The first option is worse, the second and the third are equal: the second one stands."""
+    third = {**TWO["options"][1], "id": "third-store", "target": "Third Store"}
+    section = {**TWO, "options": [*TWO["options"], third]}
+    assert catalog_problems(catalog(_trial(section))) == []
+    with pytest.raises(ValidationError, match="with equal effects"):
+        catalog(_trial(section, _set((*MOST, "option"), "third-store")))
+
+
+def _change(index: int, states: dict[str, Any], *facts: str, **profile: dict[str, Any]) -> Edit:
+    """The option ``index`` with other states, facts and aspects of its profile."""
+
+    def edit(value: Any) -> None:
+        option = value["options"][index]
+        option["differences"] = sorted({"x-fact", *facts})
+        option["parameters"].update(states)
+        option["profile"].update(profile)
+
+    return edit
+
+
+LOST, FACT_LOST = _loss("x-keys"), _loss("x-fact")
+KEYS_LOST = {"encryption": DIFFERS}  # the state that goes with the fact x-keys
+AT = "aws equivalents s3 second-store "
+ALL = "security: every fact that concerns its parameters must be named"
+STATE = "durability: without differences it is neutral when every parameter is same, else unknown"
+FOREIGN = "durability: a fact that concerns other parameters only must not be named"
+NOT_FACT = "durability: every difference must be a fact of the option"
+# The second option, recommended with an empty weaker: the problem of its aspects, if any, and
+# the weaker the check computes.
+PROTECTION_CASES: list[tuple[Edit, str, str]] = [
+    (_change(1, KEYS_LOST, "x-keys", security=LOST), "", "security"),
+    (_change(1, {}, durability=FACT_LOST), "", "durability"),  # a fact outside the parameters
+    (_change(1, KEYS_LOST, "x-keys", security=FACT_LOST), ALL, "security"),
+    (_change(1, KEYS_LOST, "x-keys"), ALL, ""),
+    (
+        _change(1, KEYS_LOST, "x-keys", security=LOST, durability=LOST),
+        FOREIGN,
+        "durability, security",
+    ),
+    (_change(1, {}, "x-boundary", durability=_loss("x-boundary")), NOT_FACT, "durability"),
+    (_change(1, {"backups": UNKNOWN}), STATE, "durability"),
+    (_change(1, {}, durability=OPEN), STATE, "durability"),
+    # A loss of one parameter does not hide that another one is not assessed.
+    (_change(1, {"encryption": UNKNOWN}, security=FACT_LOST), "", "security"),
+]
+
+
+@pytest.mark.parametrize(("edit", "problem", "weaker"), PROTECTION_CASES, ids=range(9))
+def test_the_check_of_the_protective_aspects(edit: Edit, problem: str, weaker: str) -> None:
+    expected = [AT + problem] if problem else []
+    computed = [f"{AT}most-managed: weaker is {weaker}"] if weaker else []
+    assert catalog_problems(catalog(_trial(TWO, edit))) == expected + computed
+    stated = _set((*MOST, "weaker"), weaker.split(", ") if weaker else [])
+    assert catalog_problems(catalog(_trial(TWO, edit, stated))) == expected
+
+
+def test_a_weaker_the_data_do_not_give_is_rejected() -> None:
+    value = _trial(TWO, _set((*MOST, "weaker"), ["security"]))
+    assert catalog_problems(catalog(value)) == [AT + "most-managed: weaker is empty"]
+
+
+def test_weaker_compares_with_the_first_option() -> None:
+    """Condition S29 and the extension of the plan: a loss of the first option does not hide
+    another one of the recommended option; the same fact is not weaker."""
+    states, more = {**KEYS_LOST, "high-availability": UNKNOWN}, _loss("x-fact", "x-keys")
+    first = dict.fromkeys(("security", "durability", "availability"), FACT_LOST)
+    second = {**first, "security": more, "availability": OPEN}
+    value = _trial(TWO, _change(0, {}, **first), _change(1, states, "x-keys", **second))
+    (problem,) = catalog_problems(catalog(value))
+    assert problem == AT + "most-managed: weaker is availability, security"
+
+
+@pytest.mark.parametrize("first", [FACT_LOST, OPEN])
+def test_the_first_option_is_not_the_weaker_one_in_silence(first: dict[str, Any]) -> None:
+    """Condition S37: rejected, although nothing is weaker in the recommended option."""
+    states = {"backups": UNKNOWN} if first is OPEN else {}
+    value = _trial(TWO, _change(0, states, durability=first))
+    (problem,) = catalog_problems(catalog(value))
+    assert problem == AT + "durability: neutral, but the first option is not"
+
+
+@pytest.mark.parametrize(
+    ("components", "weaker"),
+    [
+        (((None, "M5.9"), (None, None)), "outside-infra"),
+        ((("bucket", None), (None, "M5.9")), "outside-infra"),
+        (((None, None), (None, "M5.9")), ""),
+    ],
+)
+def test_an_option_infra_does_not_plan(
+    components: tuple[tuple[str | None, str | None], ...], weaker: str
+) -> None:
+    """Condition S38, and Ac6 for ecs, which has no backups: nothing proves a neutral."""
+    value = _options(OPTION, service="ecs")
+    value["equivalents"]["ecs"] = section = json.loads(json.dumps(TWO))
+    for option, (component, milestone) in zip(section["options"], components, strict=True):
+        fact = "x-fact" if component else "x-ecs"
+        option.update(component=component, milestone=milestone, differences=[fact])
+        option["parameters"] = _states("ecs")
+        option["profile"]["durability"] = OPEN
+    section["recommended"]["most-managed"]["weaker"] = [weaker] if weaker else []
+    section["recommended"]["fewest-changes"] = None
+    assert catalog_problems(catalog(value)) == []
+    for option in section["options"]:
+        option["profile"]["durability"] = KEPT
+    assert [STATE in line for line in catalog_problems(catalog(value))] == [True, True]
+
+
+def test_a_fact_of_the_platform_joins_the_aspect_of_every_option() -> None:
+    value = _trial(TWO, _change(0, KEYS_LOST), _change(1, KEYS_LOST))
+    value["differences"]["x-platform"] = {**FACT, "scope": "platform", "concerns": ["encryption"]}
+    assert [ALL in line for line in catalog_problems(catalog(value))] == [True, True]
+    for option in value["equivalents"]["s3"]["options"]:
+        option["profile"]["security"] = _loss("x-platform")
+    assert catalog_problems(catalog(value)) == []
 
 
 def test_the_lists_are_read_only() -> None:
