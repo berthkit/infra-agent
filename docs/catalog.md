@@ -263,18 +263,20 @@ The section `differences` says what a platform does differently from the others,
 
 A test compares the identifiers, kinds and scopes of the catalogue with the table below, so a new entry changes the file, the test and this page in one pull request.
 
-**The EU provider** (52 entries):
+**The EU provider** (54 entries):
 
 | Identifier | Kind | Scope | Text | Sources |
 | --- | --- | --- | --- | --- |
 | `bucket-always-private` | boundary | `bucket` | a bucket is always private on every platform (`spec.yaml` has no field `public`); the bucket policy of the tool never names the principal `*` | – |
 | `bucket-encryption-opt-in` | fact | `bucket` | encryption at rest (SSE-ONE) is enabled for a bucket; objects uploaded before that remain unencrypted | `aws-s3-encryption`, `scw-sse-one` |
+| `bucket-limits` | fact | `bucket` | objects up to 5 TB, 1,000 parts of an upload, 100 buckets per project by default; per connection 3,000 `GET` or `HEAD` and 1,000 other requests per second | `aws-s3-buckets`, `aws-s3-multipart`, `aws-s3-performance`, `scw-s3-limits` |
 | `bucket-multi-az-by-region` | fact | `bucket` | the class Standard Multi-AZ keeps data in three zones; the availability of storage classes varies by region | `aws-s3-durability`, `scw-storage-classes` |
 | `bucket-no-event-notifications` | fact | `bucket` | no notifications of events: the documentation lists the two S3 calls for them as in development | `scw-s3-notifications` |
 | `bucket-no-replication` | fact | `bucket` | versioning and object lock, but no request for the replication of a bucket | `aws-s3-replication`, `scw-object-lock`, `scw-s3-notifications` |
-| `bucket-private-access-by-vpc` | fact | `bucket` | private access is enabled on a VPC; a bucket policy can name a VPC, not one Private Network | `aws-s3-vpc-policy`, `scw-bucket-private-access` |
+| `bucket-policy-allow-only` | fact | `bucket` | according to the documentation, a bucket policy only allows: `Deny` statements are useless, an unlisted principal loses access, and IAM must allow the request too | `aws-iam-evaluation`, `scw-access-control`, `scw-bucket-policy` |
+| `bucket-private-access-by-vpc` | fact | `bucket` | private access is enabled on a VPC, covers every bucket of the region and restricts nothing at the bucket; a bucket policy can name a VPC, not one Private Network | `aws-s3-vpc-policy`, `scw-bucket-private-access` |
 | `bucket-request-logs-without-identity` | fact | `bucket` | according to the documentation, Cockpit logs each request with the operation, the path (the names of objects), the status and the source address, and without an identity or access key; kept for 7 days by default (a setting from 1 to 1825) | `scw-bucket-logs`, `scw-log-retention` |
-| `bucket-tags-map` | fact | `bucket` | the tags of a bucket are a map; the documentation gives no limits of their count, length or characters, and they are not tested yet | `scw-bucket-ops`, `tf-scw-bucket` |
+| `bucket-tags-map` | fact | `bucket` | the tags of a bucket are a map of at most 10 tags; the documentation gives no limits of their length or characters | `aws-s3-bucket-tags`, `scw-bucket-ops`, `scw-s3-limits`, `tf-scw-bucket` |
 | `container-amd64-only` | fact | `ecs` | images for `linux/amd64` only | `aws-fargate-tasks`, `scw-container-limits` |
 | `container-http-only` | fact | `ecs` | only requests over HTTP, HTTP/2, WebSockets or gRPC; no long tasks in the background | `scw-container-faq` |
 | `container-network-filtering` | fact | `ecs` | one Private Network, an optional private endpoint and a public one that can be disabled; security groups are for Instances | `aws-fargate-network`, `scw-container-network`, `scw-network-acl` |
@@ -309,7 +311,7 @@ A test compares the identifiers, kinds and scopes of the catalogue with the tabl
 | `postgres-platform-key` | fact | `postgres` | encryption at rest is an option, activated for an instance and never disabled again, with a key Scaleway manages; the documentation does not describe your own key; no encryption of logical backups | `scw-rdb-concepts` |
 | `postgres-storage-limit` | fact | `postgres` | a volume of at most 15 TB that cannot be made smaller | `aws-aurora-limits`, `aws-rds-storage`, `scw-rdb-volumes` |
 | `postgres-versions` | fact | `postgres` | updates are described for PostgreSQL 16 and 17, without a full list of versions | `aws-aurora-extensions`, `aws-rds-extensions`, `scw-rdb-versions` |
-| `public-access-by-policy` | fact | `bucket` | the platform has no API to block public access; the bucket stays private by a bucket policy without `*`, which a person applies from the package | `scw-s3-api` |
+| `public-access-by-policy` | fact | `bucket` | the list of S3 requests and the settings of a bucket have none to block public access; the bucket stays private by a bucket policy without `*`, which a person applies from the package | `scw-bucket-settings`, `scw-s3-api` |
 | `serverless-sql-backups` | fact | `aurora-postgresql-serverless-v2` | a backup once a day kept for 7 days; the documentation does not describe a longer retention or a restore to any point in time | `aws-aurora-restore`, `scw-sql-backups` |
 | `serverless-sql-extensions` | fact | `aurora-postgresql-serverless-v2` | no extensions of AWS, `dblink` or `postgres_fdw`; `pg_cron` needs a minimum of 1 vCPU | `aws-aurora-extensions`, `scw-sql-extensions` |
 | `serverless-sql-idle` | fact | `aurora-postgresql-serverless-v2` | idle after 5 minutes without a query, then a delay of a few seconds; a minimum of 1 vCPU avoids it | `aws-aurora-pause`, `scw-sql-faq`, `scw-sql-overview` |
@@ -342,7 +344,7 @@ A `boundary` is a limit of the tool, so it is shown but lowers no value. A lack 
 
 | AWS service | Option | Target | Value | Component | Milestone | Facts |
 | --- | --- | --- | --- | --- | --- | --- |
-| `s3` | `object-storage` | Object Storage | partial | `bucket` | `MD.3` | `bucket-encryption-opt-in`, `bucket-multi-az-by-region`, `bucket-no-event-notifications`, `bucket-no-replication`, `bucket-private-access-by-vpc`, `bucket-request-logs-without-identity`, `bucket-tags-map`, `no-policy-change-alarm`, `no-stolen-key-read-detection`, `public-access-by-policy` |
+| `s3` | `object-storage` | Object Storage | partial | `bucket` | `MD.3` | `bucket-encryption-opt-in`, `bucket-limits`, `bucket-multi-az-by-region`, `bucket-no-event-notifications`, `bucket-no-replication`, `bucket-policy-allow-only`, `bucket-private-access-by-vpc`, `bucket-request-logs-without-identity`, `bucket-tags-map`, `no-policy-change-alarm`, `no-stolen-key-read-detection`, `public-access-by-policy` |
 | `rds-postgresql` | `managed-postgres` | Managed Database for PostgreSQL | partial | `postgres` | `MD.6` | `postgres-aws-extensions`, `postgres-daily-backups`, `postgres-ha-one-data-centre`, `postgres-migration`, `postgres-no-private-filter`, `postgres-platform-key`, `postgres-storage-limit`, `postgres-versions` |
 | `aurora-postgresql` | `managed-postgres` | Managed Database for PostgreSQL | partial | `postgres` | `MD.6` | `postgres-aws-extensions`, `postgres-daily-backups`, `postgres-ha-one-data-centre`, `postgres-migration`, `postgres-no-private-filter`, `postgres-platform-key`, `postgres-storage-limit`, `postgres-versions` |
 | `aurora-postgresql-serverless-v2` | `managed-postgres` | Managed Database for PostgreSQL | partial | `postgres` | `MD.6` | `postgres-aws-extensions`, `postgres-daily-backups`, `postgres-fixed-compute`, `postgres-ha-one-data-centre`, `postgres-migration`, `postgres-no-private-filter`, `postgres-platform-key`, `postgres-storage-limit`, `postgres-versions` |
@@ -372,13 +374,13 @@ A state says what the platform can give in the place of what AWS gives. It does 
 | `versions` | versions of the engine and its extensions | `s3`, `vpc`, `ecs`: no engine with versions to choose |
 | `limits` | the quantities listed below | – |
 
-`limits` compares only these quantities: for `s3` the size of an object, the number of buckets and the rate of requests; for the databases the storage and the connections; for `vpc` the numbers of networks, routes and rules of a network ACL; for `ecs` the vCPU and memory of a task and the duration of a request.
+`limits` compares only these quantities: for `s3` the size of an object, the parts of an upload, the number of buckets and the rate of requests; for the databases the storage and the connections; for `vpc` the numbers of networks, routes and rules of a network ACL; for `ecs` the vCPU and memory of a task and the duration of a request.
 
 **The EU provider** (`–`: the parameter does not apply):
 
 | AWS service | Option | `size` | `high-availability` | `backups` | `encryption` | `private-network` | `versions` | `limits` |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `s3` | `object-storage` | – | differs | differs | differs | differs | – | not-assessed |
+| `s3` | `object-storage` | – | differs | differs | differs | differs | – | differs |
 | `rds-postgresql` | `managed-postgres` | not-assessed | differs | differs | differs | differs | differs | differs |
 | `aurora-postgresql` | `managed-postgres` | not-assessed | differs | differs | differs | differs | differs | differs |
 | `aurora-postgresql-serverless-v2` | `managed-postgres` | differs | differs | differs | differs | differs | differs | differs |

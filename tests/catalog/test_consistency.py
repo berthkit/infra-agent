@@ -520,9 +520,11 @@ SERVERLESS: AwsService = "aurora-postgresql-serverless-v2"
 EQUIVALENT_FACTS = {
     "bucket": {
         "bucket-encryption-opt-in",
+        "bucket-limits",
         "bucket-multi-az-by-region",
         "bucket-no-event-notifications",
         "bucket-no-replication",
+        "bucket-policy-allow-only",
         "bucket-private-access-by-vpc",
         "bucket-request-logs-without-identity",
     },
@@ -570,6 +572,7 @@ SCALEWAY_DIFFERENCES |= {
 # Plan Z2.7b.1b: the parameters each fact concerns; every other fact concerns none of them.
 CONCERNS = {
     "bucket-encryption-opt-in": ("encryption",),
+    "bucket-limits": ("limits",),
     "bucket-multi-az-by-region": ("high-availability",),
     "bucket-no-replication": ("backups",),
     "bucket-private-access-by-vpc": ("private-network",),
@@ -673,7 +676,7 @@ OPTIONS: dict[AwsService, list[tuple[str | None, ...]]] = {
 # The state of every parameter of every option, in the order of PARAMETERS (condition S34):
 # d differs, a absent, n not-assessed, s same, - does not apply.
 STATES = {
-    ("s3", "object-storage"): "-dddd-n",
+    ("s3", "object-storage"): "-dddd-d",
     ("rds-postgresql", "managed-postgres"): "ndddddd",
     ("aurora-postgresql", "managed-postgres"): "ndddddd",
     (SERVERLESS, "managed-postgres"): "ddddddd",
@@ -793,7 +796,7 @@ def test_every_equivalent_has_dated_sources() -> None:
     version, so the day it was read is all it has."""
     for key in _equivalent_sources() - {"scw-s3-api"}:
         source = CATALOGS["scaleway"].sources[key]
-        assert source.read == dt.date(2026, 12, 22), key
+        assert source.read in {dt.date(2026, 12, 22), dt.date(2026, 12, 23)}, key
         pattern = PINNED_REF if key.startswith("scw-") else r"^https://docs\.aws\.amazon\.com/\S+$"
         assert re.fullmatch(pattern, source.ref), key
 
@@ -819,12 +822,17 @@ def test_the_links_of_the_sources() -> None:
     assert [ref for ref in links if re.search(r"""["'<>@`\s]""", ref)] == []
 
 
+# What belongs to the work on the tool and not in a text a reader sees.
+INTERNAL = r"\bZ\d+\.\d+|\bdemo\b|docs/0|pilot"
+
+
 def test_the_texts_of_the_axis_equivalent() -> None:
-    """Conditions 7 and 15: no character of HTML or of a table, no price."""
+    """Conditions 7 and 15: no character of HTML or of a table, no price, no name of a task."""
     catalog = CATALOGS["scaleway"]
-    changed = {"no-policy-change-alarm", "no-stolen-key-read-detection"}
-    texts = [catalog.differences[k].text for k in changed.union(*EQUIVALENT_FACTS.values())]
-    texts += [catalog.sources[k].title for k in _equivalent_sources()]
+    facts = [d for d in catalog.differences.values() if isinstance(d, DifferenceFact)]
+    texts = [fact.text for fact in facts]
+    named = _equivalent_sources().union(*(fact.sources for fact in facts))
+    texts += [catalog.sources[key].title for key in named]
     texts += [o.note for e in EQUIVALENTS.values() for o in e.options if o.note is not None]
     texts += [state.reason for _, _, state in _states() if state.reason is not None]
     profile = [entry.text for _, _, entry in _aspects() if isinstance(entry, AspectEffect)]
@@ -835,6 +843,9 @@ def test_the_texts_of_the_axis_equivalent() -> None:
     for text in texts:
         assert not re.search(r"""[<>&"|`]""", text), text
         assert not re.search(r"\b(EUR|USD|euros?)\b|[$]|[0-9] per (hour|month)", text), text
+        assert not re.search(INTERNAL, text, re.I), text
+    for text in ("Z1.4.8 tests them", "for a Demo", "docs/03-plan", "a pilot"):
+        assert re.search(INTERNAL, text, re.I), text
 
 
 # Texts on protection, word for word (conditions 1-3, S18): a change says more or less than the
@@ -889,9 +900,10 @@ PINNED_TEXTS = {
         "or region automatically."
     ),
     "bucket-private-access-by-vpc": (
-        "Chosen Private Networks reach a bucket privately once private access is enabled on their "
-        "VPC. A bucket policy can limit access to a VPC, not to one Private Network. On Amazon S3 "
-        "a policy can also name one VPC endpoint."
+        "Private access, enabled on a VPC for chosen Private Networks, covers every bucket of the "
+        "region and restricts nothing at the bucket: a client of the public endpoint still uses "
+        "the internet. A bucket policy can limit access to a VPC, not one Private Network. On AWS "
+        "it can also name one VPC endpoint."
     ),
     "container-network-filtering": (
         "A container joins one Private Network, can have a private endpoint and can disable its "
@@ -951,8 +963,9 @@ PINNED_TEXTS = {
         "allowed IPs applies only to the public endpoint, and by default it allows any address."
     ),
     "public-access-by-policy": (
-        "The platform has no API to block public access: the bucket stays private by a bucket "
-        "policy without the principal *, which a person applies from the package (ADR-029)."
+        "The list of all available S3 requests and the settings of a bucket have none to block "
+        "public access. The bucket stays private by a bucket policy without the principal *, which "
+        "a person applies from the package (ADR-029)."
     ),
     "serverless-sql-backups": (
         "A backup runs automatically once a day and is kept for 7 days. The documentation does not"
@@ -967,6 +980,12 @@ PINNED_TEXTS = {
         "Access can be limited by address with a condition of an IAM policy, and the condition "
         "supports only public IP addresses."
     ),
+    "bucket-policy-allow-only": (
+        "According to the documentation, a policy of version 2023-04-17 only allows: Deny "
+        "statements are useless, and an unlisted principal loses access. IAM must allow the "
+        "request too. A principal is a user or an application of Scaleway, or *. On AWS, IAM and "
+        "bucket policies of one account add up."
+    ),
 }
 
 
@@ -974,6 +993,16 @@ def test_the_texts_on_protection_say_what_the_source_says() -> None:
     differences = CATALOGS["scaleway"].differences
     for key, words in {
         "container-no-rollback": ("up to 24 hours",),
+        "bucket-tags-map": ("at most 10 per bucket", "50 tags"),
+        "bucket-limits": (
+            "at most 5 TB",
+            "1,000 parts",
+            "100 buckets",
+            "3,000 GET or HEAD",
+            "1,000 other",
+            "48.8 TiB",
+            "10,000 parts and 10,000 buckets",
+        ),
     }.items():
         assert [word for word in words if word not in differences[key].text] == [], key
     assert {key: differences[key].text for key in PINNED_TEXTS} == PINNED_TEXTS
@@ -1017,6 +1046,7 @@ RECOMMENDED = [
 # Every fact outside the parameters: its protective aspect, or why it protects nothing. A new one
 # joins one of them (S36 and condition 5 of the security review of part b).
 OUTSIDE = {
+    "bucket-policy-allow-only": "security",
     "bucket-request-logs-without-identity": "security",
     "container-stateless": "durability",
     "kapsule-user-updates": "security",
@@ -1117,10 +1147,11 @@ def test_the_prose_of_the_docs() -> None:
     # Condition Bb2 and the reasons of the parameters that do not apply.
     for sentence in (
         "It does not say what `infra` sets,",
-        "for `s3` the size of an object, the number of buckets and the rate of requests; for the "
-        "databases the storage and the connections; for `vpc` the numbers of networks, routes and "
-        "rules of a network ACL; for `ecs` the vCPU and memory of a task and the duration of a "
-        "request.",
+        "for `s3` the size of an object, the parts of an upload, the number of buckets and the "
+        "rate of requests;",
+        "for the databases the storage and the connections;",
+        "for `vpc` the numbers of networks, routes and rules of a network ACL;",
+        "for `ecs` the vCPU and memory of a task and the duration of a request.",
         "| `s3`: a bucket has no size to choose; `vpc`: a network has no class |",
         "| `vpc`: holds no data; `ecs`: the data of a service lie in other services |",
         "| encryption at rest and its key | `vpc`: holds no data |",

@@ -204,7 +204,7 @@ sources:
     ref: "scaleway/docs-content@11781ff3f1df:pages/object-storage/data-protection/object-lock.mdx"
     read: 2026-12-22
   scw-bucket-private-access:
-    title: "Scaleway VPC, Object Storage private access: enabled on a VPC for chosen Private Networks; a bucket policy recognizes the VPC only"
+    title: "Scaleway VPC, Object Storage private access: enabled on a VPC for chosen Private Networks; every bucket of the region becomes reachable, without a restriction at the bucket; a bucket policy recognizes the VPC only"
     ref: "scaleway/docs-content@11781ff3f1df:pages/vpc/how-to/enable-object-storage-private-access.mdx"
     read: 2026-12-22
   aws-s3-encryption:
@@ -299,6 +299,42 @@ sources:
     title: "Amazon EFS: compute instances in several Availability Zones of a region can access one file system"
     ref: "https://docs.aws.amazon.com/efs/latest/ug/how-it-works.html"
     read: 2026-12-22
+  scw-s3-limits:
+    title: "Scaleway Object Storage, performance: 10 tags per bucket, objects up to 5 TB, 1,000 parts per upload, 100 buckets per Project by default; per connection 3,000 GET and HEAD and 1,000 other requests per second"
+    ref: "scaleway/docs-content@dc577c3f7154:pages/object-storage/concepts/object-storage-performance.mdx"
+    read: 2026-12-23
+  scw-bucket-policy:
+    title: "Scaleway Object Storage, bucket policies: with the version 2023-04-17 only allowed actions are permitted, so Deny statements are useless; a principal is a user, an application or *"
+    ref: "scaleway/docs-content@dc577c3f7154:pages/object-storage/access-control/bucket-policies.mdx"
+    read: 2026-12-23
+  scw-access-control:
+    title: "Scaleway Object Storage, access control: principals not listed in the bucket policy lose access, and IAM must allow the request too"
+    ref: "scaleway/docs-content@dc577c3f7154:pages/object-storage/access-control/understanding-access-control.mdx"
+    read: 2026-12-23
+  scw-bucket-settings:
+    title: "Scaleway Object Storage, the available settings of a bucket: visibility, tags, versioning, object lock, encryption, bucket policy, CORS, lifecycle rules and website; none that blocks public access"
+    ref: "scaleway/docs-content@dc577c3f7154:pages/object-storage/buckets/manage-bucket-settings.mdx"
+    read: 2026-12-23
+  aws-s3-bucket-tags:
+    title: "Amazon S3 bucket tags: the tag set of a bucket holds as many as 50 tags"
+    ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/CostAllocTagging.html"
+    read: 2026-12-23
+  aws-s3-multipart:
+    title: "Amazon S3 multipart upload limits: objects up to 48.8 TiB, 10,000 parts per upload"
+    ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/qfacts.html"
+    read: 2026-12-23
+  aws-s3-buckets:
+    title: "Amazon S3 bucket quotas: 10,000 general purpose buckets per account by default"
+    ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/BucketRestrictions.html"
+    read: 2026-12-23
+  aws-s3-performance:
+    title: "Amazon S3 performance: requests per second are counted per partitioned prefix"
+    ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/optimizing-performance.html"
+    read: 2026-12-23
+  aws-iam-evaluation:
+    title: "AWS IAM, policy evaluation: within one account the permissions are the union of the identity-based and the resource-based policies"
+    ref: "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html"
+    read: 2026-12-23
 cost:
   source: "unknown"
   note: "Infracost prices no resource of this platform: the cost is unknown (exit code 3) until the price adapter of Z2.6.1 (ADR-037)."
@@ -392,6 +428,12 @@ differences:
     concerns: ["encryption"]
     text: "According to the documentation, encryption at rest (SSE-ONE) is enabled for a bucket, and objects uploaded before that remain unencrypted; it can be disabled again. Amazon S3 encrypts every new object by default."
     sources: ["aws-s3-encryption", "scw-sse-one"]
+  bucket-limits:
+    kind: "fact"
+    scope: "bucket"
+    concerns: ["limits"]
+    text: "An object has at most 5 TB and an upload 1,000 parts; a project has 100 buckets by default. A connection carries up to 3,000 GET or HEAD and 1,000 other requests per second. Amazon S3 allows 48.8 TiB, 10,000 parts and 10,000 buckets per account by default, and counts requests per prefix."
+    sources: ["aws-s3-buckets", "aws-s3-multipart", "aws-s3-performance", "scw-s3-limits"]
   bucket-multi-az-by-region:
     kind: "fact"
     scope: "bucket"
@@ -410,11 +452,17 @@ differences:
     concerns: ["backups"]
     text: "Versioning and object lock are available, but the list of all available S3 requests has none for the replication of a bucket. Amazon S3 can replicate objects to another bucket or region automatically."
     sources: ["aws-s3-replication", "scw-object-lock", "scw-s3-notifications"]
+  bucket-policy-allow-only:
+    kind: "fact"
+    scope: "bucket"
+    concerns: []
+    text: "According to the documentation, a policy of version 2023-04-17 only allows: Deny statements are useless, and an unlisted principal loses access. IAM must allow the request too. A principal is a user or an application of Scaleway, or *. On AWS, IAM and bucket policies of one account add up."
+    sources: ["aws-iam-evaluation", "scw-access-control", "scw-bucket-policy"]
   bucket-private-access-by-vpc:
     kind: "fact"
     scope: "bucket"
     concerns: ["private-network"]
-    text: "Chosen Private Networks reach a bucket privately once private access is enabled on their VPC. A bucket policy can limit access to a VPC, not to one Private Network. On Amazon S3 a policy can also name one VPC endpoint."
+    text: "Private access, enabled on a VPC for chosen Private Networks, covers every bucket of the region and restricts nothing at the bucket: a client of the public endpoint still uses the internet. A bucket policy can limit access to a VPC, not one Private Network. On AWS it can also name one VPC endpoint."
     sources: ["aws-s3-vpc-policy", "scw-bucket-private-access"]
   bucket-request-logs-without-identity:
     kind: "fact"
@@ -426,8 +474,8 @@ differences:
     kind: "fact"
     scope: "bucket"
     concerns: []
-    text: "The tags of a bucket are a map of keys to values. The documentation gives no limits of their count, length or characters; Z1.4.8 tests them on the sandbox."
-    sources: ["scw-bucket-ops", "tf-scw-bucket"]
+    text: "The tags of a bucket are a map of keys to values, at most 10 per bucket; the documentation gives no limits of their length or characters. A bucket of Amazon S3 can have 50 tags."
+    sources: ["aws-s3-bucket-tags", "scw-bucket-ops", "scw-s3-limits", "tf-scw-bucket"]
   container-amd64-only:
     kind: "fact"
     scope: "ecs"
@@ -622,8 +670,8 @@ differences:
     kind: "fact"
     scope: "bucket"
     concerns: []
-    text: "The platform has no API to block public access: the bucket stays private by a bucket policy without the principal *, which a person applies from the package (ADR-029)."
-    sources: ["scw-s3-api"]
+    text: "The list of all available S3 requests and the settings of a bucket have none to block public access. The bucket stays private by a bucket policy without the principal *, which a person applies from the package (ADR-029)."
+    sources: ["scw-bucket-settings", "scw-s3-api"]
   serverless-sql-backups:
     kind: "fact"
     scope: "aurora-postgresql-serverless-v2"
@@ -692,7 +740,7 @@ equivalents:
         value: "partial"
         component: "bucket"
         milestone: "MD.3"
-        differences: ["bucket-always-private", "bucket-encryption-opt-in", "bucket-multi-az-by-region", "bucket-no-event-notifications", "bucket-no-replication", "bucket-private-access-by-vpc", "bucket-request-logs-without-identity", "bucket-tags-map", "no-access-for-other-identities", "no-policy-change-alarm", "no-sse-kms", "no-stolen-key-read-detection", "object-acl-checked-by-policy", "public-access-by-policy"]
+        differences: ["bucket-always-private", "bucket-encryption-opt-in", "bucket-limits", "bucket-multi-az-by-region", "bucket-no-event-notifications", "bucket-no-replication", "bucket-policy-allow-only", "bucket-private-access-by-vpc", "bucket-request-logs-without-identity", "bucket-tags-map", "no-access-for-other-identities", "no-policy-change-alarm", "no-sse-kms", "no-stolen-key-read-detection", "object-acl-checked-by-policy", "public-access-by-policy"]
         sources: ["scw-s3-api", "scw-sse-kms"]
         note: "The platform also has SSE-KMS with a key of Key Manager; a bucket of infra uses SSE-ONE (no-sse-kms)."
         parameters:
@@ -700,7 +748,7 @@ equivalents:
           backups: {state: "differs", sources: [], reason: null}
           encryption: {state: "differs", sources: [], reason: null}
           private-network: {state: "differs", sources: [], reason: null}
-          limits: {state: "not-assessed", sources: [], reason: "The size of an object, the number of buckets and the rate of requests are not compared."}
+          limits: {state: "differs", sources: [], reason: null}
         profile: null
   rds-postgresql:
     recommended:
