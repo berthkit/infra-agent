@@ -127,6 +127,8 @@ A name in *italics* is a list of [words](#words). `origin`, `claim` and `sources
 | `managedBy` | `{value, origin, claim, sources}` with the value `cloudformation`, `terraform` or `none`; or `{value: "unknown", origin}` |
 | `origin`, `sources` | of the row |
 
+**A row with a `count` above 1.** `attributes` describe **one** resource, so such a row holds only resources with the same attributes. `dataVolume` is the sum of the **whole** row. For example, a row with `count: 3`, `storageGb: 100` and a `sizeGb` of 90 is three databases with a disk of 100 GB each, which hold 90 GB of data together. Three databases with different disks are three rows. 1 GB is 10^9 bytes.
+
 ### `mapping`
 
 One row for each resource, also for one without an assessment.
