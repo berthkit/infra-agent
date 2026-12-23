@@ -1419,6 +1419,11 @@ NO_FIRST_BOOTSTRAP = [
         {"policies": [BY_GROUP], "groups": [group(4, user_ids=[ADMIN])]}, ["POLICY-005"], id="deny"
     ),
     pytest.param(
+        {"policies": [policy(21, rule(*ADMIN_SETS, deny=True), user_id=ADMIN)]},
+        ["POLICY-005", "POLICY-006"],
+        id="only-deny",
+    ),
+    pytest.param(
         {"policies": [policy(21, project_rule(*ADMIN_SETS), user_id=ADMIN)]},
         ["POLICY-002", "POLICY-006"],
         id="project-scope",
