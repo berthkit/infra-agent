@@ -7,8 +7,11 @@ rules that never come from the files: the names equal ``GENERATED_FILES``; each 
 OpenTofu loads as code or as a lock is in the grammar of its name (``shape_problems``); each
 ``.tf`` file passes the list of forbidden tokens, which does not depend on the grammar
 (``forbidden_problems``); the file of inputs is a JSON object with a key for each variable
-of ``variables.tf`` and no other one (ADR-045 point 1); and ``names.lock.yaml`` reads back
-without findings. Any problem is ``RENDER-CODE-001`` and nothing is given: the message
+of ``variables.tf`` and no other one (ADR-045 point 1); ``names.lock.yaml`` and
+``modules.yaml`` read back without findings; and the modules and digests of ``modules.yaml``
+are those of the sources in ``main.tf``. No other file holds the tag and the commit, so
+nothing here compares them: they come from the same package as the digest
+(``module_packages``). Any problem is ``RENDER-CODE-001`` and nothing is given: the message
 names a file of ``GENERATED_FILES`` and a line, never the text of the line or another name.
 """
 
@@ -19,6 +22,7 @@ from typing import Final
 
 from infra.domain.naming import LOCK_PATH, read_names_lock
 from infra.domain.render.mapping.stage import SOURCE
+from infra.domain.render.modules import MODULES_FILE, MODULES_PATH, read_stage_modules
 from infra.domain.render.providers import PROVIDER_LOCK_FILE
 from infra.domain.render.shape import forbidden_problems, shape_problems
 from infra.domain.render.stack import INPUTS_FILE
@@ -37,6 +41,7 @@ GENERATED_FILES: Final = frozenset(
         "encryption.tf",
         INPUTS_FILE,
         "main.tf",
+        MODULES_FILE,
         LOCK_FILE,
         "outputs.tf",
         "providers.tf",
@@ -51,6 +56,8 @@ _ADVICE: Final = (
 )
 # The label of a block variable, in quotes or bare: also a form the grammar refuses.
 _VARIABLE: Final = re.compile(r'\s*variable\b\s*(?:"([^"]*)"|([A-Za-z_][\w-]*))')
+# The module and the digest of a source, read from the text apart from what wrote it.
+_PACKAGE: Final = re.compile(r'^\s*source\s*=\s*"oci://[^"]*//([^"?]*)\?digest=([^"]*)"', re.M)
 
 
 class _Duplicate(ValueError):
@@ -81,8 +88,20 @@ def _inputs(texts: Mapping[str, str]) -> list[str]:
     return []
 
 
-def _problems(texts: Mapping[str, str], lock: bytes) -> list[str]:
-    expected = GENERATED_FILES - {LOCK_FILE}
+def _modules(texts: Mapping[str, str], modules: bytes) -> list[str]:
+    """The problems of the manifest of modules and of its entries against ``main.tf``."""
+    read = read_stage_modules(modules, MODULES_PATH)
+    if isinstance(read, Finding):
+        return [f"{MODULES_FILE}: it does not read back as a manifest of infra"]
+    main = texts.get("main.tf")
+    recorded = {(module, version.digest) for module, version in read.modules.items()}
+    if type(main) is str and set(_PACKAGE.findall(main)) != recorded:
+        return [f"{MODULES_FILE}: its modules are not the packages of main.tf"]
+    return []
+
+
+def _problems(texts: Mapping[str, str], lock: bytes, modules: bytes) -> list[str]:
+    expected = GENERATED_FILES - {LOCK_FILE, MODULES_FILE}
     problems = [f"{name}: missing" for name in sorted(expected - set(texts))]
     if set(texts) - expected:  # never repeated: the name is not one of infra
         problems.append("a file that is not one of the files of infra")
@@ -103,15 +122,16 @@ def _problems(texts: Mapping[str, str], lock: bytes) -> list[str]:
     read, found = read_names_lock(lock, LOCK_PATH)
     if read is None or found:
         problems.append(f"{LOCK_FILE}: it does not read back as a lock of infra")
-    return problems
+    return problems + _modules(texts, modules)
 
 
-def generated_files(texts: Mapping[str, str], lock: bytes) -> dict[str, bytes]:
+def generated_files(texts: Mapping[str, str], lock: bytes, modules: bytes) -> dict[str, bytes]:
     """The bytes of every file of ``GENERATED_FILES`` by name, sorted: ``texts`` encoded in
-    UTF-8 and ``lock`` as ``names.lock.yaml``, when all of them pass the check of the product.
+    UTF-8, ``lock`` as ``names.lock.yaml`` and ``modules`` as ``modules.yaml``, when all of them
+    pass the check of the product.
 
     Raises ``Failed`` with ``RENDER-CODE-001`` for each problem, without a value."""
-    problems = _problems(texts, lock)
+    problems = _problems(texts, lock, modules)
     if problems:
         raise Failed(
             *(
@@ -119,5 +139,6 @@ def generated_files(texts: Mapping[str, str], lock: bytes) -> dict[str, bytes]:
                 for problem in dict.fromkeys(problems)
             )
         )
-    files = {name: text.encode("utf-8") for name, text in texts.items()} | {LOCK_FILE: lock}
+    files = {name: text.encode("utf-8") for name, text in texts.items()}
+    files |= {LOCK_FILE: lock, MODULES_FILE: modules}
     return {name: files[name] for name in sorted(files)}

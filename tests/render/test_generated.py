@@ -13,9 +13,18 @@ import pytest
 
 from infra.adapters.templates import load_templates
 from infra.domain.naming import names_lock_bytes
-from infra.domain.render import GENERATED_FILES, generated, generated_files, shape, state_files
+from infra.domain.render import (
+    GENERATED_FILES,
+    ModulePackage,
+    generated,
+    generated_files,
+    shape,
+    stage_modules,
+    stage_modules_bytes,
+    state_files,
+)
 from infra.domain.results import Failed
-from render.stack_data import example_files
+from render.stack_data import DIGEST, MANIFEST, example_files
 from render.state_data import BOOTSTRAP, lock
 from render.test_shape_corpus import P
 
@@ -24,10 +33,10 @@ CODE = "RENDER-CODE-001"
 POSITION = re.compile(r"(?P<name>[a-z._]+):(?P<line>[0-9]+): ")
 
 
-def problems(texts: Mapping[str, str], data: bytes = LOCK) -> list[str]:
+def problems(texts: Mapping[str, str], data: bytes = LOCK, manifest: bytes = MANIFEST) -> list[str]:
     """The messages of the check, each one of RENDER-CODE-001 and with its advice."""
     with pytest.raises(Failed) as caught:
-        generated_files(texts, data)
+        generated_files(texts, data, manifest)
     found = caught.value.findings
     assert all(f.code == CODE and f.severity == "error" and f.source == "render" for f in found)
     assert all("Reinstall infra from a release" in f.message for f in found)
@@ -36,10 +45,11 @@ def problems(texts: Mapping[str, str], data: bytes = LOCK) -> list[str]:
 
 def test_the_files_of_a_stage_pass_as_bytes_in_the_order_of_names() -> None:
     texts = example_files()
-    files = generated_files(texts, LOCK)
+    files = generated_files(texts, LOCK, MANIFEST)
     assert list(files) == sorted(GENERATED_FILES)
     assert files == {name: text.encode() for name, text in texts.items()} | {
-        "names.lock.yaml": LOCK
+        "modules.yaml": MANIFEST,
+        "names.lock.yaml": LOCK,
     }
 
 
@@ -94,6 +104,36 @@ def test_a_variable_in_another_form_needs_its_value_too() -> None:
 def test_the_lock_of_names_reads_back(data: bytes) -> None:
     assert problems(example_files(), data) == [
         "names.lock.yaml: it does not read back as a lock of infra"
+    ]
+
+
+OTHER = "sha256:" + "cd" * 32
+BUCKET, POSTGRES = "aws/s3-bucket", "aws/rds-postgres"
+
+
+def recorded(digests: Mapping[str, str]) -> bytes:
+    """A manifest of the digests by module, with tags and commits of its own."""
+    packages = {
+        module: ModulePackage("ghcr.io/x/y", digest, f"{module}/v7.0.0", "9f" * 20)
+        for module, digest in digests.items()
+    }
+    return stage_modules_bytes(stage_modules(packages))
+
+
+def test_the_manifest_of_modules_is_that_of_main() -> None:
+    texts, expected = example_files(), ["modules.yaml: its modules are not the packages of main.tf"]
+    for wrong in ({BUCKET: OTHER}, {POSTGRES: DIGEST}, {BUCKET: DIGEST, POSTGRES: OTHER}):
+        assert problems(texts, manifest=recorded(wrong)) == expected
+    main = texts["main.tf"].replace(DIGEST, OTHER, 1)  # one of its two blocks
+    assert problems(texts | {"main.tf": main}) == expected
+    # The bound its docstring names: a tag and a commit have no second source.
+    assert generated_files(texts, LOCK, recorded({BUCKET: DIGEST}))
+
+
+@pytest.mark.parametrize("data", [b"", MANIFEST + b"# x\n", MANIFEST.replace(b"\n", b"\r\n")])
+def test_the_manifest_of_modules_reads_back(data: bytes) -> None:
+    assert problems(example_files(), manifest=data) == [
+        "modules.yaml: it does not read back as a manifest of infra"
     ]
 
 
@@ -154,7 +194,7 @@ def test_without_both_checks_the_constructions_pass(monkeypatch: pytest.MonkeyPa
     monkeypatch.setattr(shape, "GRAMMAR", dict.fromkeys(shape.GRAMMAR, (re.compile(r".*"),)))
     monkeypatch.setattr(generated, "forbidden_problems", lambda name, text: [])
     for snippet in (LISTED | BY_GRAMMAR).values():
-        assert generated_files(injected(snippet), LOCK)
+        assert generated_files(injected(snippet), LOCK, MANIFEST)
 
 
 def test_the_render_of_an_environment_refuses_the_key_of_the_project() -> None:
@@ -179,7 +219,7 @@ def test_a_file_of_infra_without_a_grammar_ends_the_render(
 
 
 @pytest.mark.parametrize(
-    "name", sorted(GENERATED_FILES - {"inputs.auto.tfvars.json", "names.lock.yaml"})
+    "name", sorted(GENERATED_FILES - {"inputs.auto.tfvars.json", "modules.yaml", "names.lock.yaml"})
 )
 def test_every_file_meets_each_of_its_checks(name: str) -> None:
     # Security 1, S-3: a line only the grammar refuses, in every file and in the lock of

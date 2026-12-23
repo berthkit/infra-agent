@@ -21,22 +21,28 @@ import infra
 from fs_links import symlink, tree
 from infra.adapters import modules_lock
 from infra.adapters.catalog import load_catalogs
-from infra.adapters.fs import generated_files
+from infra.adapters.fs import generated_files, repo_files
 from infra.adapters.fs.discovery import discover, logical_cwd
 from infra.cli import main as cli_main
 from infra.cli import render as render_cli
 from infra.cli.context_options import CONTEXT_COMMANDS
 from infra.cli.main import build_app, main
 from infra.cli.output import Envelope
-from infra.domain.render import GENERATED_FILES
+from infra.domain.render import (
+    GENERATED_FILES,
+    ModulePackage,
+    stage_modules,
+    stage_modules_bytes,
+)
 from render.render_data import bucket, stage_text
 from render.render_repo import FILES, copied, put, with_test_modules
 from render.render_repo import run as rendered
-from render.stack_data import TWO
+from render.stack_data import COMMIT, DIGEST, MANIFEST, TWO
 
 VALID = Path(__file__).resolve().parents[1] / "fixtures" / "tenancy" / "valid"
 GENERATED = f"{FILES}/generated"
 NAMES = f"{GENERATED}/names.lock.yaml"
+MODULES = f"{GENERATED}/modules.yaml"
 DATA = "projects/shop/envs/dev/stages/data/spec.yaml"
 PROD = "projects/shop/envs/prod/stages/net/spec.yaml"
 LISTED = [  # the files of the contract, in the order of sorted() (S8)
@@ -45,6 +51,7 @@ LISTED = [  # the files of the contract, in the order of sorted() (S8)
     "encryption.tf",
     "inputs.auto.tfvars.json",
     "main.tf",
+    "modules.yaml",
     "names.lock.yaml",
     "outputs.tf",
     "providers.tf",
@@ -151,7 +158,7 @@ def test_the_state_of_the_lock_of_names_and_the_text(
     code, out, err = run(repo / FILES)
     assert (code, out, err) == (
         0,
-        f"rendered {GENERATED} (10 files, names.lock.yaml unchanged)\n",
+        f"rendered {GENERATED} (11 files, names.lock.yaml unchanged)\n",
         "",
     )
     assert "complete" not in out and "clean" not in out  # S9
@@ -318,14 +325,18 @@ def test_repo_b_from_a_stage_of_repo_a_writes_only_in_b(
 # --- interrupted after the write started (E4, A4, A7; Security 1, 2, 9) ----------------------
 
 
-def after_first_replacement(monkeypatch: pytest.MonkeyPatch, error: BaseException) -> None:
-    """The first ``os.replace`` replaces its file, then ``error`` comes."""
-    original = os.replace
+def after_replacement(
+    monkeypatch: pytest.MonkeyPatch, error: BaseException, number: int = 1
+) -> None:
+    """The ``os.replace`` number ``number`` replaces its file, then ``error`` comes."""
+    original, done = os.replace, list[Any]()
 
     def replace(src: Any, dst: Any) -> None:
-        monkeypatch.setattr(os, "replace", original)
         original(src, dst)
-        raise error
+        done.append(dst)
+        if len(done) == number:
+            monkeypatch.setattr(os, "replace", original)
+            raise error
 
     monkeypatch.setattr(os, "replace", replace)
 
@@ -346,7 +357,7 @@ def test_an_interruption_after_the_first_replacement_carries_render_write(
     if earlier:
         assert run(repo / FILES)[0] == 0
     expected = dict(rendered(repo).files)
-    after_first_replacement(monkeypatch, KeyboardInterrupt())
+    after_replacement(monkeypatch, KeyboardInterrupt())
     code, out, err = run(repo / FILES, "--json")
     assert (code, codes(out), envelope(out)["data"]) == (
         1,
@@ -388,7 +399,7 @@ def test_an_interruption_before_the_first_replacement_changes_nothing(
 def test_an_interruption_of_the_last_clean_up_carries_render_write(
     repo: Path, run: Run, modules: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # A7, Security R2-3: the clean-up after the tenth replacement, not the one after an error.
+    # A7, Security R2-3: the clean-up after the last replacement, not the one after an error.
     expected, real, seen = dict(rendered(repo).files), generated_files._Write.clean, []
 
     def interrupted(self: Any, made: Any) -> Any:
@@ -412,13 +423,165 @@ def test_an_interruption_of_the_last_clean_up_carries_render_write(
 def test_an_unexpected_error_after_the_first_replacement_carries_render_write(
     repo: Path, run: Run, modules: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    after_first_replacement(monkeypatch, RuntimeError(f"{tmp_path} zz-secret"))
+    after_replacement(monkeypatch, RuntimeError(f"{tmp_path} zz-secret"))
     code, out, err = run(repo / FILES, "--json")
     found = envelope(out)["findings"]
     assert (code, codes(out)) == (1, ["CLI-INTERNAL-001", "RENDER-WRITE-001"])
     assert found[0]["message"].startswith("Unexpected error: RuntimeError.")
     assert "zz-secret" not in out + err
     clean(tmp_path, out, err)
+
+
+# --- the manifest of modules (plan Z1.5.1b, T5-T7) --------------------------------------------
+
+BUCKET = "aws/s3-bucket"
+OTHER = {
+    BUCKET: ModulePackage(
+        "ghcr.io/example/infra-modules", "sha256:" + "cd" * 32, f"{BUCKET}/v0.2.0", "2e" * 20
+    )
+}
+CHANGED, NOT_OURS, MISSING = (f"RENDER-MODULES-00{n}" for n in (1, 2, 3))
+
+
+def test_a_changed_module_is_reported_once(
+    repo: Path, run: Run, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with_test_modules(monkeypatch)
+    code, out, _ = run(repo / FILES, "--json")
+    assert (code, codes(out)) == (0, []) and (repo / MODULES).read_bytes() == MANIFEST
+    with_test_modules(monkeypatch, OTHER)
+    code, out, err = run(repo / FILES, "--json")
+    (found,) = envelope(out)["findings"]
+    assert (code, found["code"], found["severity"]) == (0, CHANGED, "warning")
+    assert found["location"]["path"] == MODULES
+    assert found["location"]["field"] == f"modules.{BUCKET}"
+    assert all(v in found["message"] for v in (COMMIT, DIGEST, "v0.1.0", "2e" * 20, "v0.2.0"))
+    assert (repo / MODULES).read_bytes() == stage_modules_bytes(stage_modules(OTHER))
+    clean(tmp_path, out, err)
+    code, out, err = run(repo / FILES)
+    assert (code, err) == (0, "") and out.startswith("rendered ")
+
+
+def test_a_broken_manifest_blocks_and_a_removed_one_is_reported_once(
+    repo: Path, run: Run, modules: None, tmp_path: Path
+) -> None:
+    # W3: the way out of the block that the message names, to its end.
+    assert run(repo / FILES)[0] == 0
+    put(repo, MODULES, MANIFEST.replace(b"/v0.1.0", b"/v0.1.0-zz-planted"))
+    before = tree(tmp_path)
+    for mode in ((), ("--json",)):
+        code, out, err = run(repo / FILES, *mode)
+        assert code == 2 and NOT_OURS in out + err and "zz-planted" not in out + err
+        assert tree(tmp_path) == before
+        clean(tmp_path, out, err)
+    assert codes(out) == [NOT_OURS] and envelope(out)["data"] is None
+    (repo / MODULES).unlink()
+    expected: list[str]
+    for expected in ([MISSING], []):
+        code, out, _ = run(repo / FILES, "--json")
+        assert (code, codes(out)) == (0, expected)
+    assert (repo / MODULES).read_bytes() == MANIFEST
+
+
+def test_an_empty_manifest_is_not_a_missing_one(repo: Path, run: Run, modules: None) -> None:
+    # Security W5: also without a lock of names, where a missing manifest is a first render.
+    put(repo, MODULES, b"")
+    code, out, _ = run(repo / FILES, "--json")
+    assert (code, codes(out)) == (2, [NOT_OURS])
+
+
+@pytest.mark.parametrize(
+    ("how", "expected"),
+    [("link", "INPUT-PATH-001"), ("size", "INPUT-READ-001"), ("case", "CONTEXT-PATH-001")],
+)
+def test_a_manifest_the_adapter_refuses_is_an_error(
+    repo: Path, run: Run, modules: None, tmp_path: Path, how: str, expected: str
+) -> None:
+    # Architect W2, Security W7: exit code 1, before any write, nothing of the content.
+    assert run(repo / FILES)[0] == 0
+    (repo / MODULES).unlink()
+    planted = MANIFEST.replace(b"/v0.1.0", b"/v0.1.77")
+    if how == "link":
+        put(tmp_path, "outside.yaml", planted)
+        symlink(repo / MODULES, tmp_path / "outside.yaml")
+    elif how == "size":
+        put(repo, MODULES, planted + b"#" * (1 << 20))
+    else:
+        put(repo, f"{GENERATED}/Modules.yaml", planted)
+    before = tree(tmp_path)
+    code, out, err = run(repo / FILES, "--json")
+    assert (code, codes(out)) == (1, [expected])
+    assert "v0.1.77" not in out + err and tree(tmp_path) == before
+    clean(tmp_path, out, err)
+
+
+def test_no_file_depends_on_the_manifest_of_the_client(repo: Path, run: Run, modules: None) -> None:
+    # Security W2: a well-formed manifest with other packages changes the warning alone.
+    assert run(repo / FILES)[0] == 0
+    expected = files_of(repo)
+    unused = ModulePackage("ghcr.io/x/y", DIGEST, "scaleway/bucket/v9.9.9", COMMIT)
+    put(repo, MODULES, stage_modules_bytes(stage_modules(OTHER | {"scaleway/bucket": unused})))
+    code, out, _ = run(repo / FILES, "--json")
+    assert (code, codes(out)) == (0, [CHANGED])
+    assert files_of(repo) == expected and expected["modules.yaml"] == MANIFEST
+
+
+def test_an_interrupted_write_leaves_the_warning_for_the_next_render(
+    repo: Path, run: Run, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # D4: after any replacement but the last one the old manifest is still there.
+    with_test_modules(monkeypatch)
+    assert run(repo / FILES)[0] == 0
+    with_test_modules(monkeypatch, OTHER)
+    for number in range(1, len(GENERATED_FILES)):
+        after_replacement(monkeypatch, KeyboardInterrupt(), number)
+        assert run(repo / FILES)[0] == 1
+        assert (repo / MODULES).read_bytes() == MANIFEST, number
+    code, out, _ = run(repo / FILES, "--json")
+    assert (code, codes(out)) == (0, [CHANGED])
+
+
+@pytest.mark.parametrize("how", ["interrupted", "failed"])
+@pytest.mark.parametrize("warning", [CHANGED, MISSING])
+def test_a_failure_after_the_last_replacement_keeps_the_warning(
+    repo: Path, run: Run, monkeypatch: pytest.MonkeyPatch, how: str, warning: str
+) -> None:
+    # W1: the new manifest is on disk, so this output is the last one with the warning.
+    after = stage_modules_bytes(stage_modules(OTHER))
+    real = repo_files.identity
+
+    def identity(info: Any) -> Any:  # another file at the manifest right after its replacement
+        written = (repo / MODULES).exists() and (repo / MODULES).read_bytes() == after
+        return (0, 0) if written else real(info)
+
+    for mode in ((), ("--json",)):
+        with_test_modules(monkeypatch)
+        assert run(repo / FILES)[0] == 0
+        with_test_modules(monkeypatch, OTHER)
+        if warning == MISSING:
+            (repo / MODULES).unlink()
+        with pytest.MonkeyPatch.context() as patch:
+            if how == "interrupted":
+                after_replacement(patch, KeyboardInterrupt(), len(GENERATED_FILES))
+            else:
+                patch.setattr(generated_files, "identity", identity)
+            code, out, err = run(repo / FILES, *mode)
+        assert code == 1 and (repo / MODULES).read_bytes() == after
+        for expected in ("RENDER-WRITE-001", warning):
+            assert (expected in codes(out)) if mode else (f"[{expected}]" in err)
+
+
+def test_a_first_render_that_stopped_after_the_lock_of_names(
+    repo: Path, run: Run, modules: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # W4: the next render cannot know that it is the first complete one.
+    after_replacement(monkeypatch, KeyboardInterrupt())
+    assert run(repo / FILES)[0] == 1
+    assert (repo / NAMES).exists() and not (repo / MODULES).exists()
+    expected: list[str]
+    for expected in ([MISSING], []):
+        code, out, _ = run(repo / FILES, "--json")
+        assert (code, codes(out)) == (0, expected)
 
 
 # --- STAGE is data (S10, Security 6) --------------------------------------------------------

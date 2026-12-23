@@ -75,6 +75,7 @@ def register_render(app: typer.Typer) -> None:
             found.environments,
             found.environment_reader,
             found,
+            found,
             load_catalogs(),
             load_templates(),
             load_modules_lock(),

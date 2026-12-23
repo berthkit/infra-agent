@@ -61,6 +61,7 @@ __all__ = [
     "AwsProvider",
     "ModulePackage",
     "aws_provider",
+    "module_packages",
     "module_sources",
     "stack_files",
 ]
@@ -148,21 +149,22 @@ def aws_provider(stack: Stack, tenancy: Tenancy) -> AwsProvider:
     return AwsProvider(stack.spec.region, environment.aws.account, tags)
 
 
-def module_sources(
+def module_packages(
     stack: Stack, catalogs: Catalogs, lock: Mapping[str, ModulePackage], locate: Locate
-) -> Mapping[str, HclText]:
-    """The source of the module of every component of the stage, by module.
+) -> Mapping[str, ModulePackage]:
+    """The package of the module of every component of the stage, by module: the one place
+    that decides them, for ``main.tf`` and for ``modules.yaml`` (plan Z1.5.1b, D5).
 
     ``stack`` passed ``stage_mapping``, so every type has a module in the catalogue. Raises
     ``Blocked`` (``RENDER-SUPPORT-001``) at the type of every component whose module has no
     package in ``lock``: nothing of the stage is rendered."""
     catalog = catalogs[stack.spec.cloud]
-    found: dict[str, HclText] = {}
+    found: dict[str, ModulePackage] = {}
     missing: list[Finding] = []
     for index, component in enumerate(stack.spec.components):
         supported = catalog.components[component.type].supported
         if not isinstance(supported, ModuleSupport):
-            msg = "a component without a module in the catalogue must not reach the sources"
+            msg = "a component without a module in the catalogue must not reach the packages"
             raise ValueError(msg)
         package = lock.get(supported.module)
         if package is None:
@@ -179,12 +181,18 @@ def module_sources(
             msg = "an entry of the lock of modules must be a package of a module"
             raise ValueError(msg)
         else:
-            found[supported.module] = module_source(
-                f"oci://{package.repository}//{supported.module}?digest={package.digest}"
-            )
+            found[supported.module] = package
     if missing:
         raise Blocked(*missing)
     return found
+
+
+def module_sources(packages: Mapping[str, ModulePackage]) -> Mapping[str, HclText]:
+    """The source of each module of ``module_packages``, by module."""
+    return {
+        module: module_source(f"oci://{package.repository}//{module}?digest={package.digest}")
+        for module, package in packages.items()
+    }
 
 
 def stack_files(

@@ -30,6 +30,7 @@ from infra.adapters.fs.paths import RepoRoot, client_level_above, inside
 from infra.adapters.fs.stages import LocalEnvironmentFiles
 from infra.adapters.fs.tenancy import load_tenancy_with, read_client
 from infra.domain.naming import LOCK_PATH
+from infra.domain.render.modules import MODULES_PATH
 from infra.domain.results import Failed, Finding
 from infra.domain.spec.layout import EnvironmentListing
 from infra.domain.tenancy.check import CLIENT_FILE, FileCheck, Tenancy, client_of
@@ -42,7 +43,7 @@ NESTED: Final = "CONTEXT-NESTED-001"
 CWD: Final = "CONTEXT-CWD-001"
 PATH: Final = "CONTEXT-PATH-001"
 _SPELLED: Final = (
-    "A directory on the way to generated/names.lock.yaml, or the file, is spelled on disk in "
+    "A directory on the way to {file}, or the file, is spelled on disk in "
     "other letter case than infra writes it. Rename it as in location.path."
 )
 
@@ -171,9 +172,16 @@ class LocalRepoContext:
 
     def names_lock(self, stage: PurePosixPath) -> bytes | None:
         """The port ``NamesLockFiles`` (plan Z1.11.7h, D6)."""
-        rel = stage / LOCK_PATH
+        return self._generated(stage, LOCK_PATH)
+
+    def stage_modules(self, stage: PurePosixPath) -> bytes | None:
+        """The port ``StageModulesFiles`` (plan Z1.5.1b, D3)."""
+        return self._generated(stage, MODULES_PATH)
+
+    def _generated(self, stage: PurePosixPath, file: str) -> bytes | None:
+        rel = stage / file
         data = read_bytes(self._root, rel, MAX_BYTES, _unreadable)
-        spelled = levels(self._root, rel, _SPELLED)
+        spelled = levels(self._root, rel, _SPELLED.format(file=file))
         if isinstance(spelled, Finding):
             raise Failed(spelled)
         return data

@@ -7,6 +7,7 @@ import json
 import re
 import string
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -27,6 +28,7 @@ from infra.domain.render.stack import (
     AwsProvider,
     ModulePackage,
     aws_provider,
+    module_packages,
     module_sources,
     stack_files,
 )
@@ -43,7 +45,7 @@ TF = ("main.tf", "outputs.tf", "providers.tf", "variables.tf", "versions.tf")
 
 
 def sources(case: Checked) -> dict[str, object]:
-    return dict(module_sources(case.stack, load_catalogs(), LOCK, case.locate))
+    return dict(module_sources(module_packages(case.stack, load_catalogs(), LOCK, case.locate)))
 
 
 # --- T1: golden files -----------------------------------------------------------------------
@@ -150,7 +152,7 @@ def render(mapping: StageMapping, case: Checked | None = None) -> dict[str, str]
     return stack_files(
         mapping,
         provider,
-        module_sources(case.stack, load_catalogs(), LOCK, case.locate),
+        module_sources(module_packages(case.stack, load_catalogs(), LOCK, case.locate)),
         load_templates(),
     )
 
@@ -254,7 +256,7 @@ def test_a_module_without_its_exact_package_blocks_every_component(
 ) -> None:
     case = stage(*TWO)
     with pytest.raises(Blocked) as caught:
-        module_sources(case.stack, load_catalogs(), lock, case.locate)
+        module_packages(case.stack, load_catalogs(), lock, case.locate)
     findings = caught.value.findings
     assert [(f.source, f.severity, f.code) for f in findings] == 2 * [
         ("render", "blocked", "RENDER-SUPPORT-001")
@@ -271,11 +273,25 @@ def test_a_module_without_its_exact_package_blocks_every_component(
         assert not any(word in finding.message for word in ("s3-bucket", "ghcr", "assets"))
 
 
+@pytest.mark.parametrize("types", [("bucket", "postgres"), ("postgres", "bucket")])
+def test_a_lock_with_one_of_two_modules_blocks_only_the_other(types: tuple[str, str]) -> None:
+    # The block is at the component without a package, wherever the one with a package stands.
+    case = stage(bucket("assets")).with_components(*(SimpleNamespace(type=t) for t in types))
+    with pytest.raises(Blocked) as caught:
+        module_packages(case.stack, load_catalogs(), LOCK, case.locate)
+    (found,) = caught.value.findings
+    assert found.code == "RENDER-SUPPORT-001" and found.location is not None
+    assert found.location.field == f"spec.components[{types.index('postgres')}].type"
+    postgres = ModulePackage("ghcr.io/x/y", DIGEST, "aws/rds-postgres/v0.1.0", COMMIT)
+    both = LOCK | {"aws/rds-postgres": postgres}
+    assert module_packages(case.stack, load_catalogs(), both, case.locate) == both
+
+
 def test_an_entry_of_the_lock_must_be_a_package() -> None:
     case = stage(bucket("assets"))
     lock = {"aws/s3-bucket": ("ghcr.io/example/infra-modules", DIGEST)}
     with pytest.raises(ValueError, match="must be a package"):
-        module_sources(case.stack, load_catalogs(), lock, case.locate)  # type: ignore[arg-type]
+        module_packages(case.stack, load_catalogs(), lock, case.locate)  # type: ignore[arg-type]
 
 
 TAG = "aws/s3-bucket/v0.1.0"

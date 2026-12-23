@@ -12,7 +12,9 @@ class GeneratedFiles(Protocol):
     ) -> None:
         """Write ``files`` into ``directory`` (``projects/<p>/envs/<e>/stages/<s>/generated``,
         relative to the root of the client repository); the adapter alone fixes the order
-        (``names.lock.yaml`` first, then the others by name). ``lock_before`` is the lock of
+        (``names.lock.yaml`` first, then the others by name, ``modules.yaml`` last: a write that
+        stops earlier leaves the old manifest, so the next render reports a changed module
+        again). ``lock_before`` is the lock of
         names as the render read it, None without the file. Raises ``Failed``. Without
         ``RENDER-WRITE-001`` among its findings nothing changed on disk; every failure after
         the first replacement carries ``RENDER-WRITE-001`` (also next to ``INPUT-PATH-001``)."""

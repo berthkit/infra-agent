@@ -9,8 +9,11 @@ from infra.adapters.templates import load_templates
 from infra.domain.render import (
     ModulePackage,
     aws_provider,
+    module_packages,
     module_sources,
     stack_files,
+    stage_modules,
+    stage_modules_bytes,
     state_files,
 )
 from infra.domain.render.template import TEMPLATE_OUTPUTS
@@ -24,6 +27,7 @@ LOCK = {
         "ghcr.io/example/infra-modules", DIGEST, "aws/s3-bucket/v0.1.0", COMMIT
     )
 }
+MANIFEST = stage_modules_bytes(stage_modules(LOCK))  # modules.yaml of the stage
 TWO = (bucket("assets"), bucket("logs-archive", versioning=False, expire=30, noncurrent=None))
 
 
@@ -34,7 +38,7 @@ def files(
 ) -> dict[str, str]:
     """The seven files of ``checked`` (the stage with ``TWO`` by default)."""
     checked = checked or stage(*TWO)
-    sources = module_sources(checked.stack, load_catalogs(), lock, checked.locate)
+    sources = module_sources(module_packages(checked.stack, load_catalogs(), lock, checked.locate))
     provider = aws_provider(checked.stack, checked.tenancy)
     return stack_files(checked.mapping(), provider, sources, templates or load_templates())
 
@@ -50,7 +54,7 @@ def call_lines(
     """``module_lines`` of one block per call, labelled with its component, with the source of
     its package (Security W1, impl-rv r1: the grammar sees lines, not blocks)."""
     checked = checked or stage(*TWO)
-    sources = module_sources(checked.stack, load_catalogs(), lock, checked.locate)
+    sources = module_sources(module_packages(checked.stack, load_catalogs(), lock, checked.locate))
     return [
         line
         for call in checked.mapping().calls

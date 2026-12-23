@@ -9,7 +9,8 @@ no level is a link or a junction; (3) every file goes to its own temporary file
 handle checked, ``fsync``), all of them before the first replacement; (4) every target is
 missing or a regular file, and on Windows not read-only; (5) ``names.lock.yaml`` is read
 again and must still be the lock the render read; (6) ``os.replace`` puts the lock first, then the
-other files by name, each target checked right before and its identity and path right after;
+other files by name and ``modules.yaml`` last (plan Z1.5.1b, D4), each target checked right
+before and its identity and path right after;
 (7) only the temporary files of this call are removed, and the ``generated`` it made when
 nothing was replaced, never recursively; a temporary file counts as gone only below the same
 ``generated`` as in (2) (plan Z1.5.9e, E5).
@@ -41,6 +42,7 @@ from infra.adapters.fs.files import read_bytes
 from infra.adapters.fs.paths import RepoRoot, check_opened, inside, is_link, path_failure
 from infra.adapters.fs.repo_files import TEMP_SUFFIX, UNKNOWN, Made, identity, make_dir
 from infra.domain.render.generated import GENERATED_FILES, LOCK_FILE
+from infra.domain.render.modules import MODULES_FILE
 from infra.domain.repo_paths import parts_problem, segment_problem
 from infra.domain.results import Failed, Finding, LeftBehind, Location
 from infra.domain.yaml_input import MAX_BYTES
@@ -103,7 +105,8 @@ def temp_name(name: str) -> str:
 
 
 def _ordered(directory: PurePosixPath, files: Mapping[str, bytes]) -> list[str]:
-    """Phase 1: the names in the order of the write, lock first; ``Failed`` otherwise."""
+    """Phase 1: the names in the order of the write, the lock first and the
+    manifest of modules last; ``Failed`` otherwise."""
     parts, names = directory.parts, list(files)
     shaped = len(parts) == len(_SHAPE) and all(
         fixed is None or part == fixed for part, fixed in zip(parts, _SHAPE, strict=True)
@@ -118,9 +121,10 @@ def _ordered(directory: PurePosixPath, files: Mapping[str, bytes]) -> list[str]:
     )
     if not shaped or parts_problem(directory) is not None or not usable:
         raise path_failure(_NOT_OURS, None, "")
-    if len(set(names)) != len(names) or LOCK_FILE not in names:
+    if len(set(names)) != len(names) or not {LOCK_FILE, MODULES_FILE} <= set(names):
         raise path_failure(_NOT_OURS, None, "")
-    return [LOCK_FILE, *sorted(set(names) - {LOCK_FILE})]
+    rest = sorted(set(names) - {LOCK_FILE, MODULES_FILE})
+    return [LOCK_FILE, *rest, MODULES_FILE]
 
 
 class _Write:

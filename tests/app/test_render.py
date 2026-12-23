@@ -22,13 +22,14 @@ from infra.app.validate import ValidateRequest, run_validate
 from infra.domain.context import ContextRequest
 from infra.domain.naming import merged_lock, names_lock_bytes
 from infra.domain.render import GENERATED_FILES, stage_mapping
-from infra.domain.results import Blocked, Failed, Finding
+from infra.domain.results import Blocked, Failed, Finding, LeftBehind
 from render.render_data import bucket, stage
 from render.render_repo import BOOTSTRAP, FILES, TODAY, copied, put, run
-from render.stack_data import TWO, example_files
+from render.stack_data import MANIFEST, TWO, example_files
 from render.state_data import lock
 
 NAMES = f"{FILES}/generated/names.lock.yaml"
+MODULES = f"{FILES}/generated/modules.yaml"
 
 
 @pytest.fixture
@@ -68,7 +69,10 @@ def test_a_stage_with_buckets_gives_every_file_of_generated(repo: Path) -> None:
     assert rendered.directory == PurePosixPath(f"{FILES}/generated")
     assert list(rendered.files) == sorted(GENERATED_FILES)
     names = names_lock_bytes(merged_lock(None, "acme", "shop", stage(*TWO).mapping().names))
-    expected = {k: v.encode() for k, v in example_files().items()} | {"names.lock.yaml": names}
+    expected = {k: v.encode() for k, v in example_files().items()} | {
+        "modules.yaml": MANIFEST,
+        "names.lock.yaml": names,
+    }
     assert dict(rendered.files) == expected
     assert not any(b"\r" in data for data in rendered.files.values())
     assert rendered.lock_before is None and rendered.findings == ()
@@ -78,7 +82,9 @@ def test_a_second_render_gives_the_same_bytes_and_keeps_the_lock(repo: Path) -> 
     # T2, W7, Security 6: also on another day; the day reaches no file.
     first = run(repo)
     put(repo, NAMES, first.files["names.lock.yaml"])
+    put(repo, MODULES, first.files["modules.yaml"])
     second = run(repo, today=TODAY + dt.timedelta(days=40))
+    assert second.findings == ()
     assert second.files == first.files
     assert second.lock_before == first.files["names.lock.yaml"]
 
@@ -184,6 +190,18 @@ def test_without_modules_every_block_comes_at_once(repo: Path, mapped: list[obje
     ]
 
 
+def test_a_broken_manifest_of_modules_comes_with_the_other_blocks(repo: Path) -> None:
+    put(repo, MODULES, MANIFEST + b"# by hand\n")
+    assert codes(raised(Blocked, repo)) == [("RENDER-MODULES-002", None)]
+    (repo / BOOTSTRAP).unlink()
+    assert [f.code for f in raised(Blocked, repo, modules=NO_MODULES)] == [
+        "RENDER-MODULES-002",
+        "RENDER-SUPPORT-001",
+        "RENDER-SUPPORT-001",
+        "NAMES-LOCK-004",
+    ]
+
+
 def foreign_lock() -> bytes:
     return names_lock_bytes(merged_lock(None, "acme", "crm", stage(*TWO).mapping().names))
 
@@ -267,7 +285,7 @@ def test_the_render_compares_the_locks_of_the_other_stages(repo: Path) -> None:
 class Port:
     """A stand-in of GeneratedFiles that keeps its calls, or raises ``error``."""
 
-    def __init__(self, error: Failed | None = None) -> None:
+    def __init__(self, error: Failed | LeftBehind | None = None) -> None:
         self.calls: list[tuple[PurePosixPath, Any, bytes | None]] = []
         self.error = error
 
@@ -314,8 +332,14 @@ def test_the_result_names_files_and_the_state_of_the_lock_only() -> None:
     assert result.text() == f"rendered {FILES}/generated (3 files, names.lock.yaml created)\n"
 
 
-def test_a_failure_of_the_port_passes_unchanged() -> None:
-    error = Failed(Finding(source="render", severity="error", code="RENDER-WRITE-001", message="x"))
-    with pytest.raises(Failed) as caught:
-        render.write_rendered(rendered(b"lock\n", None), Port(error))
-    assert caught.value is error
+def test_a_failure_of_the_port_carries_the_warnings_of_the_render() -> None:
+    write = Finding(source="render", severity="error", code="RENDER-WRITE-001", message="x")
+    warning = Finding(source="render", severity="warning", code="RENDER-MODULES-001", message="y")
+    stage = dataclasses.replace(rendered(b"lock\n", None), findings=(warning,))
+    with pytest.raises(Failed) as failed:
+        render.write_rendered(stage, Port(Failed(write)))
+    assert failed.value.findings == (warning, write)
+    cause = KeyboardInterrupt()
+    with pytest.raises(LeftBehind) as left:
+        render.write_rendered(stage, Port(LeftBehind(cause, write)))
+    assert left.value.cause is cause and left.value.findings == (warning, write)
