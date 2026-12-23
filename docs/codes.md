@@ -214,6 +214,31 @@ Rendering a stage. `source` `render`.
 | `RENDER-SUPPORT-001` | `blocked` | this version cannot render the platform of the stage (at `spec.cloud`) or a type of component on it (at `spec.components[i].type`); nothing of the stage is rendered, also not its other components; also a stage with `dependsOn` (at `spec.dependsOn`), a platform whose catalogue has no rules of tags (at `spec.cloud`), because `infra` never renders a stage without its tags `infra:*`, and a type whose module has no package in the lock of modules of this version of `infra` (at `spec.components[i].type`) | the specification is valid: keep it and render the stage with a later version of `infra`, or move the component to another stage if it was never applied |
 | `RENDER-WRITE-001` | `error` | a file in `generated/` of the stage could not be written or replaced (the kind of error in the message, never a path outside the repository); `generated/` could not be made or is not a directory, or an entry in it could not be checked; an entry in place of a file is a directory, not a regular file, or read-only (Windows); `names.lock.yaml` could not be read, is too large, or changed since it was read; the `generated/` directory made by this run, or a temporary file of this run, could not be removed, or `generated/` was moved away or replaced by a link during the run; a temporary file opened through a link (Windows: an empty file may have been made at the target of the link; inspect and remove it); and every failure after the first file was replaced, also next to `INPUT-PATH-001`, and an interruption or an unexpected error after the first file was replaced, also in the final clean-up. Without this code the render left the repository as it was; with it at most the files in `generated/` of this stage changed, and a later successful render writes all of them. A run that ended without a result (process killed, console closed, power lost), or with exit code 1 and only `CLI-INTERRUPTED-001` or `CLI-OUTPUT-001` after writing started, counts as `RENDER-WRITE-001`: run `infra render` successfully before `tofu`. Such a run also loses a `RENDER-MODULES-001` when it was interrupted (Ctrl+C) after the last file was replaced and before the result was printed, and the next render does not repeat it: read the diff of `generated/modules.yaml` first. An interruption during the clean-up after an error or after an earlier interruption ends this way too, and may leave `.<name>.infra-tmp-<hex>` files. | close the program that holds the file (Windows), check permissions, the read-only attribute and free space, remove a directory that has the name of a file and a leftover `.<name>.infra-tmp-<hex>` file without committing it; run `infra render` again and do not run `tofu` before it succeeds |
 
+## TOFU codes
+
+Checks of a rendered stage with `tofu`. `source` `tofu`. `tofu` runs only in a temporary copy of the files the render gave. A message has the first line of the text of `tofu` and never a value of the stage; a path is relative to the root of the repository. A finding without a path is in the code of a module.
+
+| Code | Severity | When | What to do |
+| --- | --- | --- | --- |
+| `TOFU-CLEANUP-001` | `warning` | the temporary copy of the stage (`infra-tofu-*` in the temporary directory of the system) was not removed; the result of the check does not change | remove directories with this prefix by hand; they hold no credentials, but a provider in them takes several hundred MiB |
+| `TOFU-COMMAND-001` | `blocked` | `infra` asked `tofu` for a command or an argument outside its closed list (below); nothing was run | report it as a bug; changes in the cloud are made by a person from the package |
+| `TOFU-COMMAND-002` | `blocked` | `infra` asked for a command that reads the cloud without the environment of the check of the account; nothing was run | report it as a bug |
+| `TOFU-CONFIG-001` | `blocked` | the configuration file `infra` wrote for `tofu` is missing or changed, or `tofu` did not take it; the result does not count, because `tofu` could have run providers of this machine | run the command again; if it repeats, report it as a bug |
+| `TOFU-OUTPUT-001` | `blocked` | the result of `tofu validate` is in a format this version of `infra` does not know | install the `tofu` of `tools.lock.yaml` with `infra tools install` |
+| `TOFU-OUTPUT-002` | `blocked` | the output of `tofu` cannot be read, contradicts its exit code or its own counts, or is longer than expected; the message names the command | as above; if it repeats, report it as a bug |
+| `TOFU-VALIDATE-001` | `blocked` | `tofu validate` found an error in the rendered stage | do not run `tofu plan` on the stage; render it again and, if it repeats, report it as a bug with the file and the line |
+| `TOFU-VALIDATE-002` | `warning` | `tofu validate` gave a warning | read it before the plan |
+
+The closed list of `TOFU-COMMAND-001`. An argument counts only as a whole and once; no path or other argument is allowed. A command of the cloud reads the state or its key and needs the environment of the check of the account; the others get no credentials.
+
+| Command | Required | Allowed | Cloud |
+| --- | --- | --- | --- |
+| `fmt` | `-check` | `-no-color` | no |
+| `init` | `-backend=false`, `-input=false`, `-lockfile=readonly` | `-no-color` | no |
+| `init` | `-input=false`, `-lockfile=readonly` | `-no-color` | yes |
+| `state pull` | | `-no-color` | yes |
+| `validate` | `-json` | `-no-color`, `-no-tests` | no |
+
 ## CONTEXT codes
 
 Finding the context of a call ([context.md](commands/context.md)). Messages contain no values from flags, variables or files.

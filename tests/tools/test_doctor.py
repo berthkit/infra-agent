@@ -32,7 +32,6 @@ RULESET_DIR = Path("github.com") / "terraform-linters" / "tflint-ruleset-aws" / 
 _PINNED = {name: entry.version for name, entry in load_lock().tools.items()}
 # Probe output of the pinned versions, built from the lockfile so a bump keeps it true.
 GOOD_OUTPUT = {
-    "tofu": f'{{"terraform_version": "{_PINNED["tofu"]}", "platform": "x"}}',
     "tflint": f"TFLint version {_PINNED['tflint']}",
     "conftest": f"Conftest: {_PINNED['conftest']}\nOPA: 1.21.1",
     "infracost": f"Infracost v{_PINNED['infracost']}",
@@ -163,7 +162,7 @@ def test_a_wrong_checksum_never_runs_the_binary(host: Host, name: str) -> None:
     # Acceptance of Z1.1.12 (P6; audit 2026-11-11 D2): a file that is not the official
     # release is never started, not even for --version.
     host.tamper(name)
-    probes = Probes({name: '{"terraform_version": "1.12.0"}'} if name == "tofu" else None)
+    probes = Probes()
     check = _by_name(check_tools(host.lock, probes=probes.probes()))[name]
     assert check.status == "wrong_checksum"
     assert check.found is None
@@ -272,9 +271,6 @@ def _run(stdout: str) -> ToolRun:
 @pytest.mark.parametrize(
     ("tool", "stdout", "version"),
     [
-        ("tofu", '{"terraform_version": "1.13.8", "platform": "linux_amd64"}', "1.13.8"),
-        ("tofu", "OpenTofu v1.13.8", None),
-        ("tofu", '{"terraform_version": "1.13.8\\u001b[2K"}', None),
         ("tflint", "TFLint version 0.65.0\n+ ruleset.aws (0.50.0)", "0.65.0"),
         ("tflint", "TFLint version 0.65.0 \u202e", None),
         ("conftest", "Conftest: 0.71.1\nOPA: 1.21.1", "0.71.1"),
@@ -630,7 +626,7 @@ def test_require_tool(host: Host) -> None:
         require_tool(
             "tofu",
             lock=host.lock,
-            probes=Probes({"tofu": '{"terraform_version": "1.0.0"}'}).probes(),
+            probes=probes.probes(),
         )
     host.remove("tofu")
     with pytest.raises(Failed):

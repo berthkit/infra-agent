@@ -43,6 +43,7 @@ BASE_ENV: tuple[str, ...] = (
     "HOMEPATH",
     "XDG_CONFIG_HOME",
     "XDG_CACHE_HOME",
+    "XDG_RUNTIME_DIR",  # containers/auth.json: the credentials of a registry of modules
     "LANG",
     "LC_ALL",
     "LC_CTYPE",

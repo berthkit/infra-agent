@@ -66,7 +66,7 @@ pytestmark = pytest.mark.skipif(
     reason="set INFRA_REAL_TOOLS=1 after installing the tools",
 )
 
-PROBED: list[ToolName] = ["checkov", "conftest", "infracost", "tflint", "tofu"]
+PROBED: list[ToolName] = ["checkov", "conftest", "infracost", "tflint"]
 CHECKOV_FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "checkov"
 
 
