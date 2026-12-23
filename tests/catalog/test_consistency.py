@@ -12,7 +12,7 @@ The leaf fields are walked here on their own, not taken from the code under test
 
 import datetime as dt
 import re
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Mapping
 from importlib.metadata import version as installed_version
 from pathlib import Path
 from typing import Annotated, Any, get_args, get_origin
@@ -838,7 +838,8 @@ def test_the_texts_of_the_axis_equivalent() -> None:
 
 
 # Texts on protection, word for word (conditions 1-3, S18): a change says more or less than the
-# source, so it changes this table too.
+# source, so it changes this table too. Every protective fact is here: a sentence turned round can
+# keep its key words, so words pin only the facts that protect nothing.
 PINNED_TEXTS = {
     "bucket-request-logs-without-identity": (
         "According to the documentation, Cockpit logs each request to a bucket with the operation, "
@@ -877,19 +878,102 @@ PINNED_TEXTS = {
         "A container has at most 6 vCPU and 12,228 MB of memory, and a request lasts at most 60 "
         "minutes. A Linux task on Fargate has at most 32 vCPU and 244 GB of memory."
     ),
+    "bucket-multi-az-by-region": (
+        "The class Standard Multi-AZ keeps data in three Availability Zones of a region, but the "
+        "availability of storage classes varies by region. S3 Standard keeps data in at least "
+        "three Availability Zones."
+    ),
+    "bucket-no-replication": (
+        "Versioning and object lock are available, but the list of all available S3 requests has "
+        "none for the replication of a bucket. Amazon S3 can replicate objects to another bucket "
+        "or region automatically."
+    ),
+    "bucket-private-access-by-vpc": (
+        "Chosen Private Networks reach a bucket privately once private access is enabled on their "
+        "VPC. A bucket policy can limit access to a VPC, not to one Private Network. On Amazon S3 "
+        "a policy can also name one VPC endpoint."
+    ),
+    "container-network-filtering": (
+        "A container joins one Private Network, can have a private endpoint and can disable its "
+        "public one. Security groups are for Instances; other resources have features of their "
+        "own. A Fargate task can take up to 5 security groups."
+    ),
+    "container-stateless": (
+        "A container has no persistent local storage, and Block Storage cannot be attached to it. "
+        "Tasks of Amazon ECS can use persistent Amazon EFS volumes."
+    ),
+    "kapsule-control-plane-one-zone": (
+        "Node pools can run in several zones, but the control plane is reached through a Load "
+        "Balancer in the primary zone of the region: when that zone fails, the control plane "
+        "cannot be reached, even for a cluster that spans several zones."
+    ),
+    "kapsule-public-addresses": (
+        "New clusters are in a Private Network, but by default the nodes also have public IP "
+        "addresses for outgoing traffic. Nodes without them are an option that needs a Public "
+        "Gateway. A control plane without a public IP address is not possible."
+    ),
+    "kapsule-user-updates": (
+        "Scaleway manages the control plane and provides the images of the nodes. The user is "
+        "expected to apply patches and security updates to the cluster regularly and advised to "
+        "replace each node within 30 days. AWS maintains the infrastructure under Fargate tasks."
+    ),
+    "kapsule-volumes-one-zone": (
+        "According to the documentation, a persistent volume is limited to its Availability Zone, "
+        "and an application must replicate its data between volumes in different zones. An Amazon "
+        "EFS file system can be accessed from several zones of a region."
+    ),
+    "network-acl-between-networks": (
+        "The network ACL of a VPC has stateless rules, none at first, and filters only traffic "
+        "between Private Networks. Security groups, which filter traffic inside a network and from"
+        " the internet, are for Instances; other resources have features of their own."
+    ),
+    "network-gateway-zonal": (
+        "A Public Gateway belongs to one zone: when that zone fails, the gateway does not serve "
+        "the resources of the other zones. Gateways from several zones can share a Private "
+        "Network. AWS also has NAT gateways that expand across zones by themselves."
+    ),
+    "network-no-flow-logs": (
+        "The documentation does not describe flow logs of a VPC, and the VPC sends metrics to "
+        "Cockpit, not logs. Amazon VPC has flow logs of the traffic of network interfaces."
+    ),
+    "postgres-daily-backups": (
+        "Automatic backups run once a day and are kept for 7 days by default; both are settings. "
+        "The documentation does not describe a restore to any point in time, which RDS and Aurora "
+        "offer within the retention period."
+    ),
+    "postgres-ha-one-data-centre": (
+        "Both nodes of a high-availability cluster are in the same data centre, in separate racks."
+        " RDS Multi-AZ keeps the standby in a different Availability Zone, and Aurora keeps copies"
+        " of the data across three."
+    ),
+    "postgres-no-private-filter": (
+        "Access to a database on a Private Network cannot be limited by address. The list of "
+        "allowed IPs applies only to the public endpoint, and by default it allows any address."
+    ),
+    "public-access-by-policy": (
+        "The platform has no API to block public access: the bucket stays private by a bucket "
+        "policy without the principal *, which a person applies from the package (ADR-029)."
+    ),
+    "serverless-sql-backups": (
+        "A backup runs automatically once a day and is kept for 7 days. The documentation does not"
+        " describe a longer retention or a restore to any point in time, which Aurora offers "
+        "within its retention period."
+    ),
+    "serverless-sql-one-region": (
+        "The list of regions in the SDK of the platform holds only fr-par (Paris) for Serverless "
+        "SQL Databases."
+    ),
+    "serverless-sql-public-access": (
+        "Access can be limited by address with a condition of an IAM policy, and the condition "
+        "supports only public IP addresses."
+    ),
 }
 
 
 def test_the_texts_on_protection_say_what_the_source_says() -> None:
     differences = CATALOGS["scaleway"].differences
     for key, words in {
-        "bucket-multi-az-by-region": ("in three Availability Zones", "at least three"),
-        "container-network-filtering": ("one Private Network", "up to 5 security groups"),
         "container-no-rollback": ("up to 24 hours",),
-        "kapsule-control-plane-one-zone": ("in the primary zone", "cannot be reached"),
-        "kapsule-public-addresses": ("by default", "public IP address is not possible"),
-        "kapsule-user-updates": ("expected to apply patches and security updates", "30 days"),
-        "kapsule-volumes-one-zone": ("limited to its Availability Zone", "must replicate"),
     }.items():
         assert [word for word in words if word not in differences[key].text] == [], key
     assert {key: differences[key].text for key in PINNED_TEXTS} == PINNED_TEXTS
@@ -897,6 +981,20 @@ def test_the_texts_on_protection_say_what_the_source_says() -> None:
         entry = differences[key]
         assert isinstance(entry, DifferenceFact)
         assert {"scw-bucket-logs", "scw-log-retention"} <= set(entry.sources)
+
+
+def _protective(concerns: Mapping[str, tuple[str, ...]], outside: Mapping[str, str]) -> set[str]:
+    """The facts about a parameter of a protective aspect, or with such an aspect by name."""
+    parameters = frozenset().union(*PROTECTION_PARAMETERS.values())
+    found = {key for key, concerned in concerns.items() if parameters & set(concerned)}
+    return found | {key for key, place in outside.items() if place in PROTECTION_PARAMETERS}
+
+
+def test_every_protective_fact_is_pinned_word_for_word() -> None:
+    """The tables CONCERNS and OUTSIDE equal the catalogue in tests of their own."""
+    hit = _protective({"a": ("backups", "size"), "b": ("limits",)}, {"c": "security", "d": "tags"})
+    assert hit == {"a", "c"}
+    assert _protective(CONCERNS, OUTSIDE) - set(PINNED_TEXTS) == set()
 
 
 # The effects of a profile in the order of its aspects (n neutral, l loss, u unknown). There is no
@@ -988,16 +1086,27 @@ def test_every_fact_outside_the_parameters_has_its_place() -> None:
             assert set(entry.differences) & facts == belong, (option.id, aspect)
 
 
+# The rows about logs, by name. The one about the audit logs of a cluster is not here: they are its
+# subject.
+LOG_ROWS = (
+    "bucket-request-logs-without-identity",
+    "network-no-flow-logs",
+    "no-policy-change-alarm",
+    "no-stolen-key-read-detection",
+)
+
+
 def test_the_prose_of_the_docs() -> None:
     """Conditions 1 and 14: the rows about logs promise and deny no more than the catalogue; the
     number of entries and the rule of full are the ones of the data."""
     docs = DOCS.read_text(encoding="utf-8")
     assert f"({len(SCALEWAY_DIFFERENCES)} entries)" in docs
     assert "of the scope `platform`; every [parameter](#parameters) is `same`;" in docs
-    for key in list(PINNED_TEXTS)[:3]:
+    for key in LOG_ROWS:
         (row,) = re.findall(rf"^\| `{key}` .*$", docs, re.M)
         words = r"audit(?! trail)|immutable|complete|cannot be detected|access logs|later"
-        assert not re.search(words, row.replace("scw-audit-trail", ""), re.I), key
+        row = row.replace(f"`{key}`", "").replace("scw-audit-trail", "")
+        assert not re.search(words, row, re.I), key
     # Encryption of a database is an option: the row and the title say no more than the text.
     assert (
         "| `postgres-platform-key` | fact | `postgres` | encryption at rest is an option, "
