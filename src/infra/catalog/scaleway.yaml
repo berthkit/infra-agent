@@ -172,11 +172,11 @@ sources:
     ref: "scaleway/docs-content@11781ff3f1df:pages/vpc/reference-content/understanding-nacls.mdx"
     read: 2026-12-22
   scw-gateway-faq:
-    title: "Scaleway Public Gateways FAQ: VPC and Private Networks are regional, a Public Gateway belongs to one zone and serves nothing when that zone fails"
+    title: "Scaleway Public Gateways FAQ: VPC and Private Networks are regional, a Public Gateway belongs to one zone and serves nothing when that zone fails; several gateways on one Private Network, traffic spread with a recent kernel; offers up to 10 Gbps"
     ref: "scaleway/docs-content@11781ff3f1df:pages/public-gateways/faq.mdx"
     read: 2026-12-22
   scw-cockpit-products:
-    title: "Scaleway Cockpit, product integration: VPC has metrics and no logs"
+    title: "Scaleway Cockpit, product integration: VPC has metrics and no logs, Domains and DNS has neither"
     ref: "scaleway/docs-content@11781ff3f1df:pages/cockpit/reference-content/cockpit-product-integration.mdx"
     read: 2026-12-22
   aws-regional-nat:
@@ -479,6 +479,62 @@ sources:
     title: "Aurora PostgreSQL replication: up to 15 Aurora Replicas in a cluster"
     ref: "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/AuroraPostgreSQL.Replication.html"
     read: 2026-12-23
+  scw-security-groups:
+    title: "Scaleway Instances, security groups: for Instances of one Availability Zone; a detached Instance gets the default group of the zone, which Scaleway creates stateless"
+    ref: "scaleway/docs-content@dc577c3f7154:pages/instances/how-to/use-security-groups.mdx"
+    read: 2026-12-23
+  scw-security-group-networks:
+    title: "Scaleway Instances, security groups of Private Network interfaces: one stateful group per interface, set with the API or the CLI, not in the console"
+    ref: "scaleway/docs-content@dc577c3f7154:pages/instances/reference-content/understanding-security-groups-private-network-interfaces.mdx"
+    read: 2026-12-23
+  scw-instance-api:
+    title: "Scaleway SDK for Go, the API of Instances: a rule of a security group has a range of IP addresses and no field for another group"
+    ref: "scaleway/scaleway-sdk-go@57f41ab2e573:api/instance/v1/instance_sdk.go"
+    read: 2026-12-23
+  scw-gateway-limits:
+    title: "Scaleway Public Gateways, limitations: only IPv4; about 100,000 packets per second with any bandwidth"
+    ref: "scaleway/docs-content@dc577c3f7154:pages/public-gateways/reference-content/understanding-public-gateways.mdx"
+    read: 2026-12-23
+  scw-routing:
+    title: "Scaleway VPC, routing: with several default routes the one in use depends on the operating system and configuration of the resource"
+    ref: "scaleway/docs-content@dc577c3f7154:pages/vpc/reference-content/understanding-routing.mdx"
+    read: 2026-12-23
+  scw-quotas:
+    title: "Scaleway organization quotas: 100 Private Networks per VPC, 255 per Organization and 512 Instances in a Private Network"
+    ref: "scaleway/docs-content@dc577c3f7154:pages/organizations-and-projects/organization/organization-quotas.mdx"
+    read: 2026-12-23
+  scw-vpc-dns:
+    title: "Scaleway VPC, DNS: 50 requests per second per resource"
+    ref: "scaleway/docs-content@dc577c3f7154:pages/vpc/reference-content/dns.mdx"
+    read: 2026-12-23
+  scw-vpc-api:
+    title: "Scaleway SDK for Go, the API of VPC: the types VPC and PrivateNetwork have no setting that blocks access from the internet"
+    ref: "scaleway/scaleway-sdk-go@57f41ab2e573:api/vpc/v2/vpc_sdk.go"
+    read: 2026-12-23
+  scw-vpc-peering:
+    title: "Scaleway VPC Peering, limitations: only two VPCs in the same region"
+    ref: "scaleway/docs-content@dc577c3f7154:pages/vpc-peering/reference-content/features-limitations.mdx"
+    read: 2026-12-23
+  aws-rds-security-groups:
+    title: "Amazon RDS: VPC security groups control the access to an instance"
+    ref: "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Overview.RDSSecurityGroups.html"
+    read: 2026-12-23
+  aws-security-group-rules:
+    title: "Amazon VPC, security group rules: a rule can name another security group"
+    ref: "https://docs.aws.amazon.com/vpc/latest/userguide/security-group-rules.html"
+    read: 2026-12-23
+  aws-vpc-quotas:
+    title: "Amazon VPC quotas: 200 subnets per VPC by default; 1,024 packets per second to the DNS per network interface"
+    ref: "https://docs.aws.amazon.com/vpc/latest/userguide/amazon-vpc-limits.html"
+    read: 2026-12-23
+  aws-vpc-block-public:
+    title: "Amazon VPC Block Public Access: prevents public internet access to the VPC resources of an account"
+    ref: "https://docs.aws.amazon.com/vpc/latest/userguide/security-vpc-bpa.html"
+    read: 2026-12-23
+  aws-vpc-peering:
+    title: "Amazon VPC peering: the two VPCs can be in different regions"
+    ref: "https://docs.aws.amazon.com/vpc/latest/peering/what-is-vpc-peering.html"
+    read: 2026-12-23
 cost:
   source: "unknown"
   note: "Infracost prices no resource of this platform: the cost is unknown (exit code 3) until the price adapter of Z2.6.1 (ADR-037)."
@@ -764,20 +820,56 @@ differences:
     kind: "fact"
     scope: "network"
     concerns: ["private-network"]
-    text: "The network ACL of a VPC has stateless rules, none at first, and filters only traffic between Private Networks. Security groups, which filter traffic inside a network and from the internet, are for Instances; other resources have features of their own."
+    text: "The network ACL of a VPC has stateless rules and filters only between Private Networks. It has no rules at first, so that traffic flows freely. For traffic inside one Private Network the documentation names security groups, for Instances only."
     sources: ["scw-network-acl"]
+  network-gateway-limits:
+    kind: "fact"
+    scope: "network"
+    concerns: ["limits"]
+    text: "A Public Gateway carries at most 10 Gbps, by its offer, and about 100,000 packets per second with any offer, and it supports only IPv4. A NAT gateway of AWS scales up to 100 Gbps and 10 million packets per second."
+    sources: ["aws-nat-gateway", "scw-gateway-faq", "scw-gateway-limits"]
   network-gateway-zonal:
     kind: "fact"
     scope: "network"
     concerns: ["high-availability"]
-    text: "A Public Gateway belongs to one zone: when that zone fails, the gateway does not serve the resources of the other zones. Gateways from several zones can share a Private Network. AWS also has NAT gateways that expand across zones by themselves."
-    sources: ["aws-regional-nat", "scw-gateway-faq"]
+    text: "A Public Gateway belongs to one zone and does not serve other zones when that zone fails. Several gateways can share a Private Network, but which one a resource uses depends on its operating system, and the pages differ on it. AWS also has NAT gateways that expand across zones."
+    sources: ["aws-regional-nat", "scw-gateway-faq", "scw-routing"]
   network-no-flow-logs:
     kind: "fact"
     scope: "network"
     concerns: []
-    text: "The documentation does not describe flow logs of a VPC, and the VPC sends metrics to Cockpit, not logs. Amazon VPC has flow logs of the traffic of network interfaces."
+    text: "The documentation does not describe flow logs of a VPC, and in Cockpit the VPC and Domains and DNS have no logs. Amazon VPC has flow logs of the traffic of network interfaces."
     sources: ["aws-flow-logs", "scw-cockpit-products"]
+  network-no-public-access-block:
+    kind: "fact"
+    scope: "network"
+    concerns: ["private-network"]
+    text: "The public API of VPC has no setting that blocks access from the internet, and a database can have a public and a private endpoint at once. AWS has VPC Block Public Access for the VPCs of an account."
+    sources: ["aws-vpc-block-public", "scw-rdb-provider", "scw-vpc-api"]
+  network-peering-one-region:
+    kind: "fact"
+    scope: "network"
+    concerns: []
+    text: "Two VPCs can only be peered in the same region. AWS also peers VPCs across regions."
+    sources: ["aws-vpc-peering", "scw-vpc-peering"]
+  network-quotas:
+    kind: "fact"
+    scope: "network"
+    concerns: ["limits"]
+    text: "A VPC has up to 100 Private Networks, an organization 255 and a Private Network 512 Instances. A resource can send 50 DNS requests per second. AWS allows 200 subnets per VPC by default and, per network interface, 1,024 packets per second to its DNS. No limit of custom routes is given."
+    sources: ["aws-vpc-quotas", "scw-quotas", "scw-vpc-dns"]
+  network-security-group-rules:
+    kind: "fact"
+    scope: "network"
+    concerns: ["private-network"]
+    text: "A rule of a security group names a range of IP addresses; the API has no field for another security group, as AWS has. A Private Network interface takes one stateful group, which is set with the API or the CLI, not in the console."
+    sources: ["aws-security-group-rules", "scw-instance-api", "scw-security-group-networks"]
+  network-security-groups-instances-only:
+    kind: "fact"
+    scope: "network"
+    concerns: ["private-network"]
+    text: "Security groups are for Instances and belong to one zone. An Instance detached from its group returns to the default group of the zone, which is stateless when Scaleway creates it. On AWS a security group can also protect a database of RDS."
+    sources: ["aws-rds-security-groups", "scw-security-groups"]
   no-access-for-other-identities:
     kind: "boundary"
     scope: "bucket"
@@ -1115,13 +1207,13 @@ equivalents:
         value: "partial"
         component: "network"
         milestone: "MD.6"
-        differences: ["network-acl-between-networks", "network-gateway-zonal", "network-no-flow-logs"]
+        differences: ["network-acl-between-networks", "network-gateway-limits", "network-gateway-zonal", "network-no-flow-logs", "network-no-public-access-block", "network-peering-one-region", "network-quotas", "network-security-group-rules", "network-security-groups-instances-only"]
         sources: ["scw-gateway-faq"]
         note: null
         parameters:
           high-availability: {state: "differs", sources: [], reason: null}
           private-network: {state: "differs", sources: [], reason: null}
-          limits: {state: "not-assessed", sources: [], reason: "The numbers of networks, routes and rules of a network ACL are not compared."}
+          limits: {state: "differs", sources: [], reason: null}
         profile: null
   ecs:
     recommended:

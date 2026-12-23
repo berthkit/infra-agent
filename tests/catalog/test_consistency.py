@@ -552,7 +552,17 @@ EQUIVALENT_FACTS = {
         "kapsule-user-updates",
         "kapsule-volumes-one-zone",
     },
-    "network": {"network-acl-between-networks", "network-gateway-zonal", "network-no-flow-logs"},
+    "network": {
+        "network-acl-between-networks",
+        "network-gateway-limits",
+        "network-gateway-zonal",
+        "network-no-flow-logs",
+        "network-no-public-access-block",
+        "network-peering-one-region",
+        "network-quotas",
+        "network-security-group-rules",
+        "network-security-groups-instances-only",
+    },
     "postgres": {
         "postgres-aws-extensions",
         "postgres-connections",
@@ -603,7 +613,12 @@ CONCERNS = {
     "kapsule-node-pools": ("size",),
     "kapsule-public-addresses": ("private-network",),
     "network-acl-between-networks": ("private-network",),
+    "network-gateway-limits": ("limits",),
     "network-gateway-zonal": ("high-availability",),
+    "network-no-public-access-block": ("private-network",),
+    "network-quotas": ("limits",),
+    "network-security-group-rules": ("private-network",),
+    "network-security-groups-instances-only": ("private-network",),
     "postgres-aws-extensions": ("versions",),
     "postgres-connections": ("limits",),
     "postgres-daily-backups": ("backups",),
@@ -707,7 +722,7 @@ STATES = {
     ("aurora-postgresql", "managed-postgres"): "ddddddd",
     (SERVERLESS, "managed-postgres"): "ddddddd",
     (SERVERLESS, "serverless-sql"): "dndnddd",
-    ("vpc", "vpc"): "-d--d-n",
+    ("vpc", "vpc"): "-d--d-d",
     ("ecs", "serverless-containers"): "dn-ad-d",
     ("ecs", "kapsule"): "dd-nd-n",
 }
@@ -962,18 +977,20 @@ PINNED_TEXTS = {
         "EFS file system can be accessed from several zones of a region."
     ),
     "network-acl-between-networks": (
-        "The network ACL of a VPC has stateless rules, none at first, and filters only traffic "
-        "between Private Networks. Security groups, which filter traffic inside a network and from"
-        " the internet, are for Instances; other resources have features of their own."
+        "The network ACL of a VPC has stateless rules and filters only between Private Networks. "
+        "It has no rules at first, so that traffic flows freely. For traffic inside one Private "
+        "Network the documentation names security groups, for Instances only."
     ),
     "network-gateway-zonal": (
-        "A Public Gateway belongs to one zone: when that zone fails, the gateway does not serve "
-        "the resources of the other zones. Gateways from several zones can share a Private "
-        "Network. AWS also has NAT gateways that expand across zones by themselves."
+        "A Public Gateway belongs to one zone and does not serve other zones when that zone fails. "
+        "Several gateways can share a Private Network, but which one a resource uses depends on "
+        "its operating system, and the pages differ on it. AWS also has NAT gateways that expand "
+        "across zones."
     ),
     "network-no-flow-logs": (
-        "The documentation does not describe flow logs of a VPC, and the VPC sends metrics to "
-        "Cockpit, not logs. Amazon VPC has flow logs of the traffic of network interfaces."
+        "The documentation does not describe flow logs of a VPC, and in Cockpit the VPC and "
+        "Domains and DNS have no logs. Amazon VPC has flow logs of the traffic of network "
+        "interfaces."
     ),
     "postgres-daily-backups": (
         "Automatic backups run once a day and are kept for 7 days by default; both are settings. A "
@@ -1081,6 +1098,24 @@ PINNED_TEXTS = {
         "The login of a database is the identifier of an IAM user or application and the password "
         "is its secret API key."
     ),
+    "network-security-groups-instances-only": (
+        "Security groups are for Instances and belong to one zone. An Instance detached from its "
+        "group returns to the default group of the zone, which is stateless when Scaleway creates "
+        "it. On AWS a security group can also protect a database of RDS."
+    ),
+    "network-security-group-rules": (
+        "A rule of a security group names a range of IP addresses; the API has no field for "
+        "another security group, as AWS has. A Private Network interface takes one stateful group, "
+        "which is set with the API or the CLI, not in the console."
+    ),
+    "network-no-public-access-block": (
+        "The public API of VPC has no setting that blocks access from the internet, and a database "
+        "can have a public and a private endpoint at once. AWS has VPC Block Public Access for the "
+        "VPCs of an account."
+    ),
+    "network-peering-one-region": (
+        "Two VPCs can only be peered in the same region. AWS also peers VPCs across regions."
+    ),
 }
 
 
@@ -1130,6 +1165,20 @@ def test_the_texts_on_protection_say_what_the_source_says() -> None:
             "15, 16 and 17",
             "not 18",
             "17 September 2026",
+        ),
+        "network-gateway-limits": (
+            "10 Gbps",
+            "100,000 packets",
+            "only IPv4",
+            "100 Gbps and 10 million",
+        ),
+        "network-quotas": (
+            "100 Private Networks",
+            "255",
+            "512 Instances",
+            "50 DNS requests",
+            "200 subnets",
+            "per network interface, 1,024 packets",
         ),
     }.items():
         assert [word for word in words if word not in differences[key].text] == [], key
@@ -1204,6 +1253,7 @@ OUTSIDE = {
     "kapsule-user-updates": "security",
     "kapsule-volumes-one-zone": "durability",
     "network-no-flow-logs": "security",
+    "network-peering-one-region": "availability",
     "no-policy-change-alarm": "security",
     "no-stolen-key-read-detection": "security",
     "postgres-logs": "security",
@@ -1314,7 +1364,8 @@ def test_the_prose_of_the_docs() -> None:
         "for `s3` the size of an object, the parts of an upload, the number of buckets and the "
         "rate of requests;",
         "for the databases the storage and its IOPS, the connections and the read replicas;",
-        "for `vpc` the numbers of networks, routes and rules of a network ACL;",
+        "for `vpc` the numbers of networks, routes, rules of a network ACL and resources in a "
+        "network, the throughput and packets of the gateway and the DNS requests;",
         "for `ecs` the vCPU and memory of a task and the duration of a request.",
         "| `s3`: a bucket has no size to choose; `vpc`: a network has no class |",
         "| `vpc`: holds no data; `ecs`: the data of a service lie in other services |",

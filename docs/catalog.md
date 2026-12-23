@@ -263,7 +263,7 @@ The section `differences` says what a platform does differently from the others,
 
 A test compares the identifiers, kinds and scopes of the catalogue with the table below, so a new entry changes the file, the test and this page in one pull request.
 
-**The EU provider** (73 entries):
+**The EU provider** (79 entries):
 
 | Identifier | Kind | Scope | Text | Sources |
 | --- | --- | --- | --- | --- |
@@ -301,9 +301,15 @@ A test compares the identifiers, kinds and scopes of the catalogue with the tabl
 | `kapsule-static-api-key` | fact | `ecs` | the documentation stores an API key in a secret of the cluster to read Secret Manager; an API key does not expire by default | `scw-api-key-expiry`, `scw-k8s-secrets` |
 | `kapsule-user-updates` | fact | `ecs` | the user applies patches and security updates to the cluster and replaces its nodes | `aws-fargate-maintenance`, `scw-k8s-service` |
 | `kapsule-volumes-one-zone` | fact | `ecs` | a persistent volume is limited to one zone; the application replicates the data between zones | `aws-efs-zones`, `scw-k8s-multi-az` |
-| `network-acl-between-networks` | fact | `network` | the network ACL has stateless rules and filters only between Private Networks; security groups are for Instances | `scw-network-acl` |
-| `network-gateway-zonal` | fact | `network` | a Public Gateway belongs to one zone and fails with it; several can share a Private Network | `aws-regional-nat`, `scw-gateway-faq` |
-| `network-no-flow-logs` | fact | `network` | the documentation does not describe flow logs; the VPC sends metrics to Cockpit, not logs | `aws-flow-logs`, `scw-cockpit-products` |
+| `network-acl-between-networks` | fact | `network` | the network ACL has stateless rules, none at first, and filters only between Private Networks; inside one there are security groups, for Instances only | `scw-network-acl` |
+| `network-gateway-limits` | fact | `network` | at most 10 Gbps by the offer, about 100,000 packets per second with any offer, only IPv4 | `aws-nat-gateway`, `scw-gateway-faq`, `scw-gateway-limits` |
+| `network-gateway-zonal` | fact | `network` | a Public Gateway belongs to one zone and fails with it; with several gateways the one in use depends on the operating system of the resource | `aws-regional-nat`, `scw-gateway-faq`, `scw-routing` |
+| `network-no-flow-logs` | fact | `network` | the documentation does not describe flow logs; in Cockpit the VPC and Domains and DNS have no logs | `aws-flow-logs`, `scw-cockpit-products` |
+| `network-no-public-access-block` | fact | `network` | no setting of the VPC blocks access from the internet; a database can have a public and a private endpoint at once | `aws-vpc-block-public`, `scw-rdb-provider`, `scw-vpc-api` |
+| `network-peering-one-region` | fact | `network` | two VPCs can only be peered in the same region | `aws-vpc-peering`, `scw-vpc-peering` |
+| `network-quotas` | fact | `network` | 100 Private Networks per VPC, 255 per organization, 512 Instances in one; 50 DNS requests per second per resource | `aws-vpc-quotas`, `scw-quotas`, `scw-vpc-dns` |
+| `network-security-group-rules` | fact | `network` | a rule names a range of IP addresses, not another group; one stateful group per Private Network interface, set with the API or the CLI | `aws-security-group-rules`, `scw-instance-api`, `scw-security-group-networks` |
+| `network-security-groups-instances-only` | fact | `network` | security groups are for Instances of one zone; a detached Instance returns to the default group, which is stateless when Scaleway creates it | `aws-rds-security-groups`, `scw-security-groups` |
 | `no-access-for-other-identities` | boundary | `bucket` | access to a bucket for other identities, such as the client's applications, is not supported in this version | – |
 | `no-monitoring-routes` | boundary | `platform` | an environment with only a `scaleway` section has no notification topic and no routes of its own in this version (`environments.<env>.monitoring` in `project.yaml`, `TENANCY-ROUTES-001`); the project's routes still feed the topic of the backend's region in AWS | – |
 | `no-policy-change-alarm` | fact | `bucket` | the tool has no alarm on a change of the bucket policy: Object Storage is not in Audit Trail, so an alert of Audit Trail does not cover it, and there is no other | `scw-audit-trail` |
@@ -368,7 +374,7 @@ A `boundary` is a limit of the tool, so it is shown but lowers no value. A lack 
 | `aurora-postgresql` | `managed-postgres` | Managed Database for PostgreSQL | partial | `postgres` | `MD.6` | `postgres-aws-extensions`, `postgres-connections`, `postgres-daily-backups`, `postgres-ha-one-data-centre`, `postgres-iops-limit`, `postgres-logs`, `postgres-migration`, `postgres-no-deletion-protection`, `postgres-no-point-in-time-restore`, `postgres-no-private-filter`, `postgres-node-limit`, `postgres-password-only`, `postgres-platform-key`, `postgres-public-by-default`, `postgres-read-replicas`, `postgres-storage-limit`, `postgres-versions` |
 | `aurora-postgresql-serverless-v2` | `managed-postgres` | Managed Database for PostgreSQL | partial | `postgres` | `MD.6` | `postgres-aws-extensions`, `postgres-connections`, `postgres-daily-backups`, `postgres-fixed-compute`, `postgres-ha-one-data-centre`, `postgres-iops-limit`, `postgres-logs`, `postgres-migration`, `postgres-no-deletion-protection`, `postgres-no-point-in-time-restore`, `postgres-no-private-filter`, `postgres-node-limit`, `postgres-password-only`, `postgres-platform-key`, `postgres-public-by-default`, `postgres-read-replicas`, `postgres-storage-limit`, `postgres-versions` |
 | `aurora-postgresql-serverless-v2` | `serverless-sql` | Serverless SQL Database | partial | – | – | `serverless-sql-api-key-password`, `serverless-sql-backups`, `serverless-sql-extensions`, `serverless-sql-idle`, `serverless-sql-migration`, `serverless-sql-one-region`, `serverless-sql-public-access`, `serverless-sql-scaling`, `serverless-sql-session-features` |
-| `vpc` | `vpc` | VPC, Private Networks and Public Gateway | partial | `network` | `MD.6` | `network-acl-between-networks`, `network-gateway-zonal`, `network-no-flow-logs` |
+| `vpc` | `vpc` | VPC, Private Networks and Public Gateway | partial | `network` | `MD.6` | `network-acl-between-networks`, `network-gateway-limits`, `network-gateway-zonal`, `network-no-flow-logs`, `network-no-public-access-block`, `network-peering-one-region`, `network-quotas`, `network-security-group-rules`, `network-security-groups-instances-only` |
 | `ecs` | `serverless-containers` | Serverless Containers | partial | – | `M5.9` | `container-amd64-only`, `container-http-only`, `container-logs-and-audit`, `container-namespace-access`, `container-network-filtering`, `container-no-disk-encryption`, `container-no-fixed-egress`, `container-no-rollback`, `container-no-workload-identity`, `container-secrets-as-values`, `container-single`, `container-size-limit`, `container-stateless` |
 | `ecs` | `kapsule` | Kubernetes Kapsule | partial | – | – | `kapsule-audit-logs-dedicated`, `kapsule-control-plane-one-zone`, `kapsule-kubernetes-api`, `kapsule-no-udp-load-balancer`, `kapsule-node-pools`, `kapsule-public-addresses`, `kapsule-static-api-key`, `kapsule-user-updates`, `kapsule-volumes-one-zone` |
 
@@ -393,7 +399,7 @@ A state says what the platform can give in the place of what AWS gives. It does 
 | `versions` | versions of the engine and its extensions | `s3`, `vpc`, `ecs`: no engine with versions to choose |
 | `limits` | the quantities listed below | – |
 
-`limits` compares only these quantities: for `s3` the size of an object, the parts of an upload, the number of buckets and the rate of requests; for the databases the storage and its IOPS, the connections and the read replicas; for `vpc` the numbers of networks, routes and rules of a network ACL; for `ecs` the vCPU and memory of a task and the duration of a request.
+`limits` compares only these quantities: for `s3` the size of an object, the parts of an upload, the number of buckets and the rate of requests; for the databases the storage and its IOPS, the connections and the read replicas; for `vpc` the numbers of networks, routes, rules of a network ACL and resources in a network, the throughput and packets of the gateway and the DNS requests; for `ecs` the vCPU and memory of a task and the duration of a request.
 
 **The EU provider** (`–`: the parameter does not apply):
 
@@ -404,7 +410,7 @@ A state says what the platform can give in the place of what AWS gives. It does 
 | `aurora-postgresql` | `managed-postgres` | differs | differs | differs | differs | differs | differs | differs |
 | `aurora-postgresql-serverless-v2` | `managed-postgres` | differs | differs | differs | differs | differs | differs | differs |
 | `aurora-postgresql-serverless-v2` | `serverless-sql` | differs | not-assessed | differs | not-assessed | differs | differs | differs |
-| `vpc` | `vpc` | – | differs | – | – | differs | – | not-assessed |
+| `vpc` | `vpc` | – | differs | – | – | differs | – | differs |
 | `ecs` | `serverless-containers` | differs | not-assessed | – | absent | differs | – | differs |
 | `ecs` | `kapsule` | differs | differs | – | not-assessed | differs | – | not-assessed |
 
