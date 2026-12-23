@@ -14,8 +14,14 @@ every finding at once:
   profile's key (``key_dates``, ``lives_too_long``): ``GUARD-SESSION-001``, ``-004``, ``-005``
   at its bearer's place in ``project.yaml``. The key of the profile itself, and only that one,
   is not judged again (W-S5);
-- any active key of a bootstrap administrator is ``GUARD-IDENTITY-011`` (D10): the issuer
-  deletes it right after issuing the plan key. Part o decides about the bootstrap stage;
+- any active key of a bootstrap administrator is ``GUARD-IDENTITY-011`` (D10), on both kinds of
+  stage: the issuer deletes it right after issuing the plan key. Only the key of the profile is
+  excused, by its ``access_key``, so in the first bootstrap it is the only one;
+- in the first bootstrap, where an administrator's key reads, no application may exist: one of
+  ``project.yaml`` on the list, or an active key of any, is ``GUARD-BOOTSTRAP-002``. That also
+  binds the secret of the profile to its ``access_key`` without a request to Object Storage,
+  which ADR-029 leaves out of this run: the secret of any other key shows itself on the lists
+  (another key of an administrator, of a stranger or of an application) or cannot read them;
 - a foreign application is ``GUARD-ORG-002``; a person of another type than ``member`` is
   ``GUARD-IDENTITY-009``, one the organization does not have ``GUARD-IDENTITY-010``, one
   without MFA ``GUARD-MFA-003``.
@@ -34,6 +40,9 @@ pages any key, also an expired or a foreign one, created after ``Date`` of the f
 that the list changed. The rule rests on ``created_at``, which Scaleway sets and no client can;
 an entry without a readable one does not trigger it (W-S11), and an exchange inside the
 difference between the two clocks stays unseen.
+
+**No application** (``no_application``) is a proof of its own, never the lack of a finding: both
+lists read whole, no application on one and no active key of an application on the other.
 
 No value of an answer is in a finding, in ``repr`` or in an exception (W-S7): findings name
 places in ``project.yaml`` and numbers. ``secret_key``, addresses and names are not in the models.
@@ -77,6 +86,7 @@ from infra.domain.results import Finding, Location
 from infra.domain.tenancy.check import Tenancy
 from infra.domain.tenancy.ids import UUID_PATTERN
 
+APPLICATION_EXISTS: Final = "GUARD-BOOTSTRAP-002"
 FOREIGN_APPLICATION: Final = "GUARD-ORG-002"
 FOREIGN_KEY: Final = "GUARD-ORG-003"
 NOT_MEMBER: Final = "GUARD-IDENTITY-009"
@@ -129,10 +139,12 @@ class ApplicationsPage(ListPage[ApplicationAnswer]):
 class KeysCheck:
     """Every finding of the phase; ``active`` has every active key of the organization, the
     profile's too, in the order of the API, on which no rule may rest (W-A5). ``None``: the list
-    of keys proves nothing, never "no keys", and a finding that stops says why (W-A3)."""
+    of keys proves nothing, never "no keys", and a finding that stops says why (W-A3).
+    ``no_application`` is the answer of the function of this name."""
 
     findings: tuple[Finding, ...]
     active: tuple[ListedKey, ...] | None = field(repr=False)
+    no_application: bool = False
 
 
 def keys_query(organization_id: str) -> ListQuery[ListedKey]:
@@ -223,9 +235,10 @@ def _held(holder: Holder, keys: Sequence[ListedKey]) -> list[Finding]:
         advice = "Delete each in the Scaleway console."  # W-A2: a new one would block as well
         if keys:
             message = (
-                f"{holder.role.name} has {len(keys)} active API key(s). A key of an administrator"
-                " may not exist while a command runs on an environment: the issuer deletes it in"
-                " the Scaleway console right after issuing the plan key."
+                f"{holder.role.name} has {len(keys)} active API key(s). Beside the key"
+                " of the profile, no key of an administrator may exist while a command runs: the"
+                " administrator deletes it in the Scaleway console right after issuing the plan key"
+                " or after the first bootstrap."
             )
             found.append(_held_finding(ADMIN_KEY, holder, message))
     codes = [_date_code(key) for key in keys]
@@ -236,14 +249,33 @@ def _held(holder: Holder, keys: Sequence[ListedKey]) -> list[Finding]:
     return found
 
 
+def _application_exists(operation: Operation, what: str) -> Finding:
+    message = (
+        f"{what}, so this is not the first bootstrap and the key of a bootstrap administrator may"
+        " not run it. Use the plan key and delete the key of the administrator. Only when the"
+        " apply of the first bootstrap was interrupted and left an application without a working"
+        " policy: delete that application and start the first bootstrap again."
+    )
+    return list_finding(operation, APPLICATION_EXISTS, message)
+
+
+def no_application(
+    active: Sequence[ListedKey] | None, applications: CompleteList[ApplicationAnswer] | Finding
+) -> bool:
+    """Whether both whole lists say that the organization has no application."""
+    return (
+        active is not None
+        and not any(key.application_id for key in active)
+        and not isinstance(applications, Finding)
+        and not applications.objects
+    )
+
+
 def check_keys(
-    profile: IsolatedScwProfile,
-    tenancy: Tenancy,
-    application_id: str,
-    keys: CompleteList[ListedKey],
+    profile: IsolatedScwProfile, tenancy: Tenancy, reader: Holder, keys: CompleteList[ListedKey]
 ) -> KeysCheck:
-    """The rules on the whole list. ``application_id`` is the plan application of the profile's
-    key, from the phase of the key."""
+    """The rules on the whole list. ``reader`` holds the profile's key, from the phase of the
+    key."""
     if _changed(keys):
         return _unproven(
             "The API keys of the organization changed while the guard read their list: a key is"
@@ -254,11 +286,11 @@ def check_keys(
         missing = "The list of API keys does not have the key of the profile"
         return KeysCheck((_partial("ListAPIKeys", missing),), None)
     active = tuple(key for key in keys.objects if _is_active(key, keys.date_ns))
-    if own[0] not in active or own[0].application_id != application_id or own[0].user_id:
+    if own[0] not in active or not _bears(reader, own[0]):
         return _unproven(
             "The list of API keys shows the key of the profile as expired or with another bearer"
             " than the guard read just before. Run the command again; if it repeats, issue a new"
-            " plan key."
+            " key."
         )
     everyone = holders(tenancy)
     others = [key for key in active if key.access_key != profile.access_key]
@@ -272,16 +304,22 @@ def check_keys(
             " Scaleway console."
         )
         found.append(list_finding("ListAPIKeys", FOREIGN_KEY, message))
+    of_applications = sum(bool(key.application_id) for key in active)
+    if reader.issues_keys and of_applications:
+        what = f"IAM applications of the organization have {of_applications} active API key(s)"
+        found.append(_application_exists("ListAPIKeys", what))
     for holder in everyone:
         found.extend(_held(holder, [key for key in others if _bears(holder, key)]))
     return KeysCheck(tuple(found), active)
 
 
 def check_applications(
-    tenancy: Tenancy, application_id: str, applications: CompleteList[ApplicationAnswer]
+    tenancy: Tenancy, reader: Holder, applications: CompleteList[ApplicationAnswer]
 ) -> tuple[Finding, ...]:
     """The foreign applications and the anchor, both findings at once. An application of
-    ``project.yaml`` that is not on the list does not block."""
+    ``project.yaml`` that is not on the list does not block. For an administrator, the
+    applications of ``project.yaml`` in place of the anchor: ``GUARD-POLICY-006`` makes the list
+    whole there."""
     found: list[Finding] = []
     seen = {one.id for one in applications.objects}
     ours = {one.identifier for one in holders(tenancy) if one.role.principal == "application"}
@@ -292,8 +330,18 @@ def check_applications(
             " the bootstrap of this project or belonged to a removed operator. Only one that this"
             " bootstrap created goes to project.yaml, as application_id of its operator."
         )
+        if reader.issues_keys:
+            message += (
+                " With it there, go on with the plan key of that application. An application"
+                " without a working policy, left by an interrupted apply of the first bootstrap,"
+                " is deleted by hand, and the first bootstrap starts again."
+            )
         found.append(list_finding("ListApplications", FOREIGN_APPLICATION, message))
-    if application_id not in seen:
+    if reader.issues_keys:
+        if existing := len(seen & ours):
+            what = f"The organization has {existing} plan application(s) of project.yaml"
+            found.append(_application_exists("ListApplications", what))
+    elif reader.identifier not in seen:
         missing = "The list of IAM applications does not have the plan application of the key"
         found.append(_partial("ListApplications", missing))
     return tuple(found)

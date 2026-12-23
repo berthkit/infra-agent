@@ -170,9 +170,7 @@ def _iam_keys_users(now: _Phases) -> tuple[Finding, ...] | None:
         return None
     if now.reader is None:
         return (not_plan_key(),)
-    checked = online_iam_keys_users(
-        now.api, now.key, now.tenancy, now.counter, now.reader.identifier
-    )
+    checked = online_iam_keys_users(now.api, now.key, now.tenancy, now.counter, now.reader)
     now.active_keys = checked.active
     return checked.findings
 

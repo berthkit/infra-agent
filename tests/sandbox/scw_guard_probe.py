@@ -151,7 +151,7 @@ def main(argv: list[str]) -> int:
             _print_numbers(api.pages.get("ListProjects", []), profile)
             reader = reader_of(tenancy, identity.application_id, identity.user_id)
             if reader is not None and not ends_reads(projects):
-                keys = online_iam_keys_users(api, profile, tenancy, counter, reader.identifier)
+                keys = online_iam_keys_users(api, profile, tenancy, counter, reader)
                 found += keys.findings
                 print("keys and people:")
                 _print_keys(api.pages, keys)

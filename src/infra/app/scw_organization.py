@@ -21,6 +21,7 @@ from infra.domain.guard.scw_keys import (
     check_keys,
     check_user,
     keys_query,
+    no_application,
     people,
 )
 from infra.domain.guard.scw_lists import (
@@ -79,16 +80,16 @@ def online_iam_keys_users(
     profile: IsolatedScwProfile,
     tenancy: Tenancy,
     counter: ReadCounter,
-    application_id: str,
+    reader: Holder,
 ) -> KeysCheck:
     """The keys, the applications and every person of ``project.yaml``. A finding of one read
-    leaves the others, unless it ends the reads (D6). ``application_id`` is the plan application
-    of the key, from the phase before."""
+    leaves the others, unless it ends the reads (D6). ``reader`` holds the key, from the phase
+    before."""
     keys = read_list(api, profile, counter, keys_query(profile.organization_id))
     if isinstance(keys, Finding):
         checked = KeysCheck((keys,), None)
     else:
-        checked = check_keys(profile, tenancy, application_id, keys)
+        checked = check_keys(profile, tenancy, reader, keys)
     found = checked.findings
     if ends_reads(found):
         return checked
@@ -96,7 +97,7 @@ def online_iam_keys_users(
     if isinstance(listed, Finding):
         found += (listed,)
     else:
-        found += check_applications(tenancy, application_id, listed)
+        found += check_applications(tenancy, reader, listed)
     for person in people(tenancy):
         if ends_reads(found):
             break
@@ -108,7 +109,8 @@ def online_iam_keys_users(
             )
         else:
             found += (answer,)
-    return KeysCheck(tuple(dict.fromkeys(found)), checked.active)
+    nobody = no_application(checked.active, listed)
+    return KeysCheck(tuple(dict.fromkeys(found)), checked.active, nobody)
 
 
 def online_iam_policies(
