@@ -3,6 +3,7 @@ W1, W5-W8, S8-S10, A1, A3, A5, Security 5-8). The tree is compared from the dire
 the repository; the lock of modules of the tests comes only from ``with_test_modules``, and
 two tests take the one shipped with infra (Security W10 of plan Z1.5.1a)."""
 
+import dataclasses
 import inspect
 import json
 import os
@@ -18,7 +19,7 @@ import pytest
 import typer
 
 import infra
-from fs_links import symlink, tree
+from fs_links import hardlink, symlink, tree
 from infra.adapters import modules_lock
 from infra.adapters.catalog import load_catalogs
 from infra.adapters.fs import generated_files, repo_files
@@ -37,7 +38,7 @@ from infra.domain.render import (
 from render.render_data import bucket, stage_text
 from render.render_repo import FILES, copied, put, with_test_modules
 from render.render_repo import run as rendered
-from render.stack_data import COMMIT, DIGEST, MANIFEST, TWO
+from render.stack_data import COMMIT, DIGEST, LOCK, MANIFEST, TWO
 
 VALID = Path(__file__).resolve().parents[1] / "fixtures" / "tenancy" / "valid"
 GENERATED = f"{FILES}/generated"
@@ -462,6 +463,22 @@ def test_a_changed_module_is_reported_once(
     assert (code, err) == (0, "") and out.startswith("rendered ")
 
 
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [("tag", f"{BUCKET}/v0.2.0"), ("commit", "2e" * 20), ("digest", "sha256:" + "cd" * 32)],
+)
+def test_a_change_of_one_field_of_a_module_is_reported(
+    repo: Path, run: Run, monkeypatch: pytest.MonkeyPatch, field: str, value: str
+) -> None:
+    with_test_modules(monkeypatch)
+    assert run(repo / FILES)[0] == 0
+    change: dict[str, Any] = {field: value}
+    with_test_modules(monkeypatch, {BUCKET: dataclasses.replace(LOCK[BUCKET], **change)})
+    code, out, _ = run(repo / FILES, "--json")
+    assert (code, codes(out)) == (0, [CHANGED])
+    assert value in envelope(out)["findings"][0]["message"]
+
+
 def test_a_broken_manifest_blocks_and_a_removed_one_is_reported_once(
     repo: Path, run: Run, modules: None, tmp_path: Path
 ) -> None:
@@ -492,7 +509,12 @@ def test_an_empty_manifest_is_not_a_missing_one(repo: Path, run: Run, modules: N
 
 @pytest.mark.parametrize(
     ("how", "expected"),
-    [("link", "INPUT-PATH-001"), ("size", "INPUT-READ-001"), ("case", "CONTEXT-PATH-001")],
+    [
+        ("link", "INPUT-PATH-001"),
+        ("hard-link", "INPUT-PATH-001"),
+        ("size", "INPUT-READ-001"),
+        ("case", "CONTEXT-PATH-001"),
+    ],
 )
 def test_a_manifest_the_adapter_refuses_is_an_error(
     repo: Path, run: Run, modules: None, tmp_path: Path, how: str, expected: str
@@ -501,9 +523,10 @@ def test_a_manifest_the_adapter_refuses_is_an_error(
     assert run(repo / FILES)[0] == 0
     (repo / MODULES).unlink()
     planted = MANIFEST.replace(b"/v0.1.0", b"/v0.1.77")
-    if how == "link":
+    if how in ("link", "hard-link"):
         put(tmp_path, "outside.yaml", planted)
-        symlink(repo / MODULES, tmp_path / "outside.yaml")
+        link = symlink if how == "link" else hardlink
+        link(repo / MODULES, tmp_path / "outside.yaml")
     elif how == "size":
         put(repo, MODULES, planted + b"#" * (1 << 20))
     else:

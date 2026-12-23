@@ -150,12 +150,18 @@ def _rendered(
     manifest = manifests.stage_modules(directory)
     recorded = None if manifest is None else read_stage_modules(manifest, manifest_path)
     locate = locator(parsed, SPEC)
-    mapping = stage_mapping(
-        stack, tenancy, catalogs, dirs, lock=lock, lock_path=lock_path, locate=locate
-    )
-    provider = aws_provider(stack, tenancy)
-    # D5: every one runs, after the manifest; Failed of any passes at once.
+    # D5: the manifest, then the mapping; when it passes, the packages and the state both run.
+    # Failed of any passes at once.
     blocked = [recorded] if isinstance(recorded, Finding) else []
+    mapping = _unless_blocked(
+        blocked,
+        lambda: stage_mapping(
+            stack, tenancy, catalogs, dirs, lock=lock, lock_path=lock_path, locate=locate
+        ),
+    )
+    if mapping is None:
+        raise Blocked(*blocked)
+    provider = aws_provider(stack, tenancy)
     packages = _unless_blocked(blocked, lambda: module_packages(stack, catalogs, modules, locate))
     backend = _unless_blocked(
         blocked,

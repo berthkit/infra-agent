@@ -23,7 +23,7 @@ from infra.domain.context import ContextRequest
 from infra.domain.naming import merged_lock, names_lock_bytes
 from infra.domain.render import GENERATED_FILES, stage_mapping
 from infra.domain.results import Blocked, Failed, Finding, LeftBehind
-from render.render_data import bucket, stage
+from render.render_data import bucket, stage, stage_text
 from render.render_repo import BOOTSTRAP, FILES, TODAY, copied, put, run
 from render.stack_data import MANIFEST, TWO, example_files
 from render.state_data import lock
@@ -206,6 +206,25 @@ def foreign_lock() -> bytes:
     return names_lock_bytes(merged_lock(None, "acme", "crm", stage(*TWO).mapping().names))
 
 
+def swapped_lock() -> bytes:
+    swap = {"assets": "logs-archive", "logs-archive": "assets"}
+    names = [(env, swap[comp], name) for env, comp, name in stage(*TWO).mapping().names]
+    return names_lock_bytes(merged_lock(None, "acme", "shop", names))
+
+
+@pytest.mark.parametrize("cause", ["depends-on", "frozen-name"])
+def test_a_broken_manifest_comes_with_a_block_of_the_mapping(repo: Path, cause: str) -> None:
+    if cause == "depends-on":
+        text = stage_text(*TWO).replace("  components:", '  dependsOn: ["net"]\n  components:')
+        put(repo, f"{FILES}/spec.yaml", text.encode())
+    else:
+        put(repo, NAMES, swapped_lock())
+    alone = codes(raised(Blocked, repo))
+    assert alone and "RENDER-MODULES-002" not in dict(alone)
+    put(repo, MODULES, MANIFEST + b"# by hand\n")
+    assert codes(raised(Blocked, repo)) == [("RENDER-MODULES-002", None), *alone]
+
+
 @pytest.mark.parametrize(
     ("content", "kind"),
     [
@@ -257,9 +276,7 @@ def test_a_template_outside_the_checks_ends_the_render(repo: Path) -> None:
 
 def test_a_swapped_lock_is_blocked_by_the_render_alone(repo: Path) -> None:
     # T16, D8, condition 2: NAMES-LOCK-001 as before; infra validate gives no SPEC-NAME-001.
-    swap = {"assets": "logs-archive", "logs-archive": "assets"}
-    names = [(env, swap[comp], name) for env, comp, name in stage(*TWO).mapping().names]
-    put(repo, NAMES, names_lock_bytes(merged_lock(None, "acme", "shop", names)))
+    put(repo, NAMES, swapped_lock())
     assert {f.code for f in raised(Blocked, repo)} == {"NAMES-LOCK-001"}
     found = discover(repo, None)
     request = ValidateRequest(ContextRequest(project="shop"))
