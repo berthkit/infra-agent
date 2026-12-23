@@ -692,7 +692,7 @@ differences:
     kind: "fact"
     scope: "ecs"
     concerns: []
-    text: "The logs of a container go to Cockpit and are kept for 7 days by default, a setting from 1 to 1825 days. According to the documentation, Container Registry is not integrated with Audit Trail yet."
+    text: "The logs of a container go to Cockpit and are kept for 7 days by default, a setting from 1 to 1825 days. According to the documentation, Serverless Containers is integrated with Audit Trail, but Container Registry is not yet."
     sources: ["scw-audit-trail", "scw-container-logs", "scw-log-retention"]
   container-namespace-access:
     kind: "fact"
@@ -728,7 +728,7 @@ differences:
     kind: "fact"
     scope: "ecs"
     concerns: []
-    text: "The API has no field that gives the code of a container an identity, so access to other services needs an API key, which does not expire by default. A task role of Amazon ECS gives credentials to the containers of a task."
+    text: "The API has no field that gives the code of a container an identity, so access to other services needs an API key. An API key does not expire by default, unless the organization sets a maximum duration. A task role of Amazon ECS gives credentials to the containers of a task."
     sources: ["aws-ecs-task-role", "scw-api-key-expiry", "scw-container-api"]
   container-secrets-as-values:
     kind: "fact"
@@ -802,7 +802,7 @@ differences:
     kind: "fact"
     scope: "ecs"
     concerns: []
-    text: "To read secrets from Secret Manager in a cluster, the documentation stores an API key of Scaleway in a secret of the cluster. An API key does not expire by default."
+    text: "To read secrets from Secret Manager in a cluster, the documentation stores an API key of Scaleway in a secret of the cluster. An API key does not expire by default, unless the organization sets a maximum duration."
     sources: ["scw-api-key-expiry", "scw-k8s-secrets"]
   kapsule-user-updates:
     kind: "fact"
@@ -942,7 +942,7 @@ differences:
     kind: "fact"
     scope: "postgres"
     concerns: []
-    text: "According to the documentation, the parameter log_statement is set to none. Logs are in Cockpit and are kept for 7 days by default, a setting from 1 to 1825 days."
+    text: "According to the documentation, the parameter log_statement is set to none, and the extension pgaudit can record more. Logs are in Cockpit and are kept for 7 days by default, a setting from 1 to 1825 days."
     sources: ["scw-log-retention", "scw-rdb-logs"]
   postgres-migration:
     kind: "fact"

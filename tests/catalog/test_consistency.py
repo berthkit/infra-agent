@@ -1047,8 +1047,9 @@ PINNED_TEXTS = {
     ),
     "container-no-workload-identity": (
         "The API has no field that gives the code of a container an identity, so access to other "
-        "services needs an API key, which does not expire by default. A task role of Amazon ECS "
-        "gives credentials to the containers of a task."
+        "services needs an API key. An API key does not expire by default, unless the organization "
+        "sets a maximum duration. A task role of Amazon ECS gives credentials to the containers of "
+        "a task."
     ),
     "container-secrets-as-values": (
         "According to the documentation, secrets are environment variables with a value entered "
@@ -1062,8 +1063,8 @@ PINNED_TEXTS = {
     ),
     "container-logs-and-audit": (
         "The logs of a container go to Cockpit and are kept for 7 days by default, a setting from "
-        "1 to 1825 days. According to the documentation, Container Registry is not integrated with "
-        "Audit Trail yet."
+        "1 to 1825 days. According to the documentation, Serverless Containers is integrated with "
+        "Audit Trail, but Container Registry is not yet."
     ),
     "kapsule-audit-logs-dedicated": (
         "The audit logs of the Kubernetes API are only available for a cluster with a dedicated "
@@ -1071,7 +1072,8 @@ PINNED_TEXTS = {
     ),
     "kapsule-static-api-key": (
         "To read secrets from Secret Manager in a cluster, the documentation stores an API key of "
-        "Scaleway in a secret of the cluster. An API key does not expire by default."
+        "Scaleway in a secret of the cluster. An API key does not expire by default, unless the "
+        "organization sets a maximum duration."
     ),
     "postgres-no-point-in-time-restore": (
         "The public API has no operation that restores a database to a point in time: it returns "
@@ -1100,8 +1102,9 @@ PINNED_TEXTS = {
         "deletion protection turned on."
     ),
     "postgres-logs": (
-        "According to the documentation, the parameter log_statement is set to none. Logs are in "
-        "Cockpit and are kept for 7 days by default, a setting from 1 to 1825 days."
+        "According to the documentation, the parameter log_statement is set to none, and the "
+        "extension pgaudit can record more. Logs are in Cockpit and are kept for 7 days by "
+        "default, a setting from 1 to 1825 days."
     ),
     "serverless-sql-api-key-password": (
         "The login of a database is the identifier of an IAM user or application and the password "
@@ -1417,7 +1420,8 @@ def test_the_prose_of_the_docs() -> None:
     assert "of the scope `platform`; every [parameter](#parameters) is `same`;" in docs
     for key in LOG_ROWS:
         (row,) = re.findall(rf"^\| `{key}` .*$", docs, re.M)
-        words = r"audit(?! trail)|immutable|complete|cannot be detected|access logs|later"
+        # pgaudit is the name of an extension, not a promise of audit logs.
+        words = r"(?<!pg)audit(?! trail)|immutable|complete|cannot be detected|access logs|later"
         row = row.replace(f"`{key}`", "").replace("scw-audit-trail", "")
         assert not re.search(words, row, re.I), key
     # Condition Bb2 and the reasons of the parameters that do not apply.
