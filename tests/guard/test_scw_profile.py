@@ -42,9 +42,9 @@ SDK_ONLY = (
 )
 
 
-def check(data: bytes | str, name: str = "plan") -> ScwProfileCheck:
+def check(data: bytes | str, name: str = "plan", environment: str | None = "eu") -> ScwProfileCheck:
     raw = data.encode() if isinstance(data, str) else data
-    return check_profile(raw, ScwProfile(name, "flag"), scw_tenancy(), "eu")
+    return check_profile(raw, ScwProfile(name, "flag"), scw_tenancy(), environment)
 
 
 def codes(result: ScwProfileCheck) -> list[str]:
@@ -53,6 +53,16 @@ def codes(result: ScwProfileCheck) -> list[str]:
 
 def fields(result: ScwProfileCheck) -> list[str | None]:
     return [None if f.location is None else f.location.field for f in result.findings]
+
+
+def with_environments(*names: str) -> Tenancy:
+    """The project with these environments; ``eu-2`` is a second one at Scaleway, which the
+    tenancy rules exclude (model_copy skips them)."""
+    tenancy = scw_tenancy()
+    known = dict(tenancy.project.environments)
+    chosen = {name: known[name.removesuffix("-2")] for name in names}
+    project = tenancy.project.model_copy(update={"environments": chosen})
+    return Tenancy(tenancy.client, project, tenancy.project_dir)
 
 
 def with_(changes: Mapping[str, str | None]) -> dict[str, str]:
@@ -67,6 +77,16 @@ def test_the_plan_profile_passes(name: str) -> None:
     assert result.data == ScwGuardData(name, ORGANIZATION, PROJECT)
     assert result.profile is not None
     assert (result.profile.access_key, result.profile.zone) == (ACCESS_KEY, "fr-par-1")
+
+
+def test_the_bootstrap_stage_takes_the_project_of_the_one_eu_environment() -> None:
+    # ``None``: the bootstrap stage; ``dev`` of the same project is in AWS.
+    result = check(scw_config(), environment=None)
+    assert (result.findings, result.data) == ((), ScwGuardData("plan", ORGANIZATION, PROJECT))
+    changes = {"default_organization_id": OTHER_ORGANIZATION, "default_project_id": OTHER_PROJECT}
+    result = check(scw_config(with_(changes)), environment=None)
+    assert codes(result) == ["GUARD-ACCOUNT-001", "GUARD-PROJECT-001"]
+    assert (result.profile, result.data) == (None, None)
 
 
 def test_the_top_level_and_the_chosen_profile_are_merged_field_by_field() -> None:
@@ -254,11 +274,17 @@ def test_the_organization_and_the_project_of_project_yaml() -> None:
 
 @pytest.mark.parametrize(
     ("tenancy", "environment"),
-    [(lambda: without_scaleway_identities(scw_tenancy()), "eu"), (scw_tenancy, "dev")],
-    ids=["no-identities", "no-project"],
+    [
+        (lambda: without_scaleway_identities(scw_tenancy()), "eu"),
+        (scw_tenancy, "dev"),
+        (lambda: without_scaleway_identities(scw_tenancy()), None),
+        (lambda: with_environments("dev"), None),
+        (lambda: with_environments("eu", "eu-2"), None),
+    ],
+    ids=["no-identities", "no-project", "bootstrap-no-identities", "no-eu", "two-eu"],
 )
 def test_a_stage_without_the_scaleway_identity_is_a_bug_in_infra(
-    tenancy: Callable[[], Tenancy], environment: str
+    tenancy: Callable[[], Tenancy], environment: str | None
 ) -> None:
     # K8: the tenancy rules exclude it; GUARD-ENFORCE-001 instead of a silent pass.
     result = check_profile(scw_config(), ScwProfile("plan", "flag"), tenancy(), environment)

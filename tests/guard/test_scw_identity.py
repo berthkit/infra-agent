@@ -39,10 +39,13 @@ from infra.domain.results import Finding
 from infra.domain.tenancy.check import Tenancy
 from scw_guard_fixtures import (
     ACCESS_KEY,
+    ADMIN,
     ANSWER_SECRET,
     APPLICATION,
     CREATED,
     DATE,
+    OF_ADMIN,
+    OPERATORS,
     ORGANIZATION,
     OTHER_APPLICATION,
     OTHER_PROJECT,
@@ -65,11 +68,12 @@ def check(
     tenancy: Tenancy | None = None,
     *,
     second: bool = True,
+    bootstrap: bool = False,
 ) -> ScwIdentityCheck:
     key = answer(key_body()) if key is None else key
     if project is None and second:
         project = answer(project_body())
-    return check_key_identity(PROFILE, tenancy or scw_tenancy(), key, project)
+    return check_key_identity(PROFILE, tenancy or scw_tenancy(), key, project, bootstrap=bootstrap)
 
 
 def codes(result: ScwIdentityCheck) -> list[str]:
@@ -463,6 +467,65 @@ def without_applications() -> Tenancy:
         update={"identities": identities.model_copy(update={"scaleway": scaleway})}
     )
     return Tenancy(tenancy.client, project, tenancy.project_dir)
+
+
+# --- whose run the bootstrap stage is: read from the bearer, never from a flag ------------------
+
+ONLY_BOOTSTRAP = [
+    # The bearer, and whether it passes on the bootstrap stage and on an environment.
+    pytest.param(OF_ADMIN, True, False, id="administrator"),
+    pytest.param({**OF_ADMIN, "application_id": ""}, True, False, id="administrator-by-value"),
+    pytest.param({}, True, True, id="plan-application"),
+    pytest.param({**OF_ADMIN, "user_id": OPERATORS[0]}, False, False, id="operator"),
+    pytest.param({**OF_ADMIN, "user_id": APPLICATION}, False, False, id="stranger"),
+    pytest.param({"user_id": ADMIN}, False, False, id="administrator-and-application"),
+    pytest.param({"application_id": ADMIN}, False, False, id="application-with-his-id"),
+    pytest.param({"application_id": OTHER_APPLICATION}, False, False, id="other-application"),
+    pytest.param({"application_id": None}, False, False, id="nobody"),
+]
+
+
+@pytest.mark.parametrize("bootstrap", [True, False], ids=["bootstrap", "environment"])
+@pytest.mark.parametrize(("bearer", "on_bootstrap", "on_environment"), ONLY_BOOTSTRAP)
+def test_an_administrators_key_passes_on_the_bootstrap_stage_only(
+    bearer: dict[str, object], on_bootstrap: bool, on_environment: bool, bootstrap: bool
+) -> None:
+    result = check(answer(key_body(**bearer)), bootstrap=bootstrap)
+    if on_bootstrap if bootstrap else on_environment:
+        application, user = (None, ADMIN) if bearer else (APPLICATION, None)
+        assert result == ScwIdentityCheck((), application, 3300, 3000, user)
+        return
+    assert codes(result) == ["GUARD-IDENTITY-001"]
+    assert ("bootstrap administrator" in result.findings[0].message) == bootstrap
+    assert_no_values(result)
+
+
+@pytest.mark.parametrize(
+    ("changes", "expected"),
+    [
+        ({"expires_at": "2026-12-11T11:00:00.000000001Z"}, "GUARD-SESSION-001"),
+        ({"expires_at": None}, "GUARD-SESSION-004"),
+        ({"expires_at": "x"}, "GUARD-SESSION-005"),
+        ({"expires_at": "2026-12-11T10:05:01Z"}, "GUARD-SESSION-006"),
+        ({"default_project_id": None}, "GUARD-PROJECT-001"),
+    ],
+)
+def test_the_key_of_an_administrator_follows_the_same_rules(
+    changes: dict[str, object], expected: str
+) -> None:
+    result = check(answer(key_body(**OF_ADMIN, **changes)), bootstrap=True)
+    assert (codes(result), result.user_id) == ([expected], None)
+    assert "administrator" in result.findings[0].message  # what this bearer does, too
+
+
+def test_the_first_bootstrap_needs_no_application_in_project_yaml() -> None:
+    # Nobody has an application_id yet: normal here, so never GUARD-IDENTITY-007.
+    before = without_applications()
+    result = check(answer(key_body(**OF_ADMIN)), tenancy=before, bootstrap=True)
+    assert (result.findings, result.user_id) == ((), ADMIN)
+    result = check(tenancy=before, bootstrap=True)
+    assert codes(result) == ["GUARD-IDENTITY-001"]
+    assert "application_id" in result.findings[0].message
 
 
 @pytest.mark.parametrize("changes", [{}, {"user_id": USER}], ids=["plan-key", "user-key"])

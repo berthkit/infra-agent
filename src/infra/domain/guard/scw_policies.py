@@ -17,9 +17,14 @@ The rules, one finding per holder and code, with the number of rules (W-N12):
   scope of the organization (D2), else ``GUARD-POLICY-004``. On assumption 1, not measured
   yet, this is what makes the lists of the organization whole, so "nothing foreign is there" in
   the other checks rests on it;
+- the bootstrap administrator whose key reads, in the first bootstrap, has every set of
+  ``ADMIN_SETS`` in the scope of the organization, else ``GUARD-POLICY-006``: with fewer the
+  API cuts some lists at status 200, and "no application is there" would prove nothing. The
+  sets may come from several rules: the owner writes this policy by hand, and two rules give
+  the same rights as one;
 - a rule that denies or has a condition is ``GUARD-POLICY-005`` (D4): the bootstrap creates
-  neither, so either is a change by hand. Such a rule does not count for ``-004``; one that
-  denies grants nothing, so it has no ``-001``-``-003``.
+  neither, so either is a change by hand. Such a rule does not count for ``-004`` and
+  ``-006``; one that denies grants nothing, so it has no ``-001``-``-003``.
 
 The scope of a rule and the principal of a policy are read by value, not by the presence of a
 field (W-N8, W-N9): ``[]``, ``null``, ``""``, ``false`` and a missing field all say "not this
@@ -40,7 +45,13 @@ from typing import Final, Literal
 
 from infra.domain.guard.aws_env import SOURCE
 from infra.domain.guard.scw_identity import HiddenAnswer, list_request, rules_request
-from infra.domain.guard.scw_lists import LIST_PARTIAL, ListPage, ListQuery, list_finding
+from infra.domain.guard.scw_lists import (
+    LIST_PARTIAL,
+    WHOLE,
+    ListPage,
+    ListQuery,
+    list_finding,
+)
 from infra.domain.guard.scw_profile import IsolatedScwProfile
 from infra.domain.results import Finding, Location
 from infra.domain.tenancy.check import Tenancy
@@ -51,6 +62,7 @@ ADMIN_RIGHTS: Final = "GUARD-POLICY-002"
 PLAN_RIGHTS: Final = "GUARD-POLICY-003"
 PLAN_READS: Final = "GUARD-POLICY-004"
 RULE_FORM: Final = "GUARD-POLICY-005"
+ADMIN_READS: Final = "GUARD-POLICY-006"
 
 # ADR-029 A2a and P2: the only source of the sets, also for the test of the module (Z1.4.10).
 PLAN_PROJECT_SETS: Final = (
@@ -246,6 +258,19 @@ def holders(tenancy: Tenancy) -> tuple[Holder, ...]:
     return tuple(found)
 
 
+def reader_of(tenancy: Tenancy, application_id: str | None, user_id: str | None) -> Holder | None:
+    """Whose key reads the organization: the plan application or the bootstrap administrator of
+    ``project.yaml`` with this one identifier; ``None`` for an operator, for anyone else and for
+    two identifiers."""
+    if application_id and user_id:
+        return None
+    for holder in holders(tenancy):
+        identifier = application_id if holder.role is _PLAN else user_id
+        if holder.role is not _OPERATOR and holder.identifier == identifier:
+            return holder
+    return None
+
+
 def _reaches(policy: PolicyAnswer, group: GroupAnswer | None, holder: Holder) -> bool:
     if holder.role.principal == "user":
         direct, members = policy.user_id, () if group is None else group.user_ids
@@ -266,9 +291,7 @@ def held_policies(
         message = (
             "An IAM policy of the organization belongs to a group that is not on the list of"
             " groups, so the key of the profile sees only a part of the organization, or the"
-            " groups changed between two reads. Run the command again; if it repeats, the second"
-            " rule of the plan application's policy must cover the whole organization (ADR-029"
-            " A2a); fix it with the bootstrap."
+            f" groups changed between two reads. Run the command again; if it repeats, {WHOLE}"
         )
         return list_finding("ListGroups", LIST_PARTIAL, message)
     everyone = holders(tenancy)
@@ -281,18 +304,26 @@ def held_policies(
     return tuple(held)
 
 
-def _allowed_sets(
-    rule: RuleAnswer, role: _Role, profile: IsolatedScwProfile
-) -> tuple[str, ...] | None:
-    """The sets the role may have in the scope of the rule; ``None`` for a scope that is not the
-    role's: another or a further project, another organization, an account, none or two."""
+def _scope(
+    rule: RuleAnswer, profile: IsolatedScwProfile
+) -> Literal["project", "organization"] | None:
+    """The scope of the rule, whoever holds it; ``None`` for another or a further project,
+    another organization, an account, none or two."""
     if sum(map(bool, (rule.project_ids, rule.organization_id, rule.account_root_user_id))) != 1:
         return None
     if rule.project_ids == (profile.project_id,):
-        return role.project or None
-    if rule.organization_id == profile.organization_id:
-        return role.organization or None
-    return None
+        return "project"
+    return "organization" if rule.organization_id == profile.organization_id else None
+
+
+def _allowed_sets(
+    rule: RuleAnswer, role: _Role, profile: IsolatedScwProfile
+) -> tuple[str, ...] | None:
+    """The sets the role may have in the scope of the rule; ``None``: the scope is not its."""
+    scope = _scope(rule, profile)
+    if scope is None:
+        return None
+    return (role.project if scope == "project" else role.organization) or None
 
 
 def _finding(code: str, holder: Holder, message: str) -> Finding:
@@ -331,7 +362,7 @@ def _reads(
     granted = [
         set(rule.permission_set_names or ())
         for rule in rules
-        if _allowed_sets(rule, holder.role, profile) == PLAN_READ_SETS
+        if _scope(rule, profile) == "organization"
     ]
     if any(names.issuperset(PLAN_READ_SETS) for names in granted):
         return None
@@ -350,22 +381,44 @@ def _reads(
     return _finding(PLAN_READS, holder, message)
 
 
+def _admin_reads(
+    holder: Holder, rules: Sequence[RuleAnswer], profile: IsolatedScwProfile
+) -> Finding | None:
+    """``GUARD-POLICY-006`` unless the clean rules in the scope of the organization together have
+    every set of the administrator; the names are of our list, in its order."""
+    names: set[str] = set()
+    for rule in rules:
+        if _scope(rule, profile) == "organization":
+            names.update(rule.permission_set_names or ())
+    missing = [name for name in ADMIN_SETS if name not in names]
+    if not missing:
+        return None
+    message = (
+        "The key of the profile belongs to a bootstrap administrator who, counting only rules"
+        " without deny and without a condition in the scope of the organization, does not have:"
+        f" {', '.join(missing)}. Without all five sets the lists of the organization prove"
+        " nothing. The owner of the organization fixes the administrator's policy."
+    )
+    return _finding(ADMIN_READS, holder, message)
+
+
 def check_policies(
     profile: IsolatedScwProfile,
     tenancy: Tenancy,
-    application_id: str,
+    reader: Holder,
     read: Mapping[HeldPolicy, Sequence[RuleAnswer]],
 ) -> tuple[Finding, ...]:
-    """Every finding of every holder at once. ``application_id`` is the application whose key
-    reads (the key's phase proved it is an operator's); the project and the organization come
+    """Every finding of every holder at once. ``reader`` is the holder of ``project.yaml`` whose
+    key reads (``reader_of``, from the key's phase); the project and the organization come
     from ``project.yaml`` through ``profile``, never from an answer."""
     found: list[Finding | None] = []
     for holder in holders(tenancy):
         rules = [rule for held, each in read.items() if holder in held.holders for rule in each]
         clean = [rule for rule in rules if not rule.deny and not rule.condition]
         found.append(_rights(holder, [rule for rule in rules if not rule.deny], profile))
-        if holder.role is _PLAN and holder.identifier == application_id:
-            found.append(_reads(holder, clean, profile))
+        if holder == reader:
+            judged = _admin_reads if holder.issues_keys else _reads
+            found.append(judged(holder, clean, profile))
         if len(clean) < len(rules):
             message = (
                 f"{holder.role.name} has {len(rules) - len(clean)} IAM rule(s) that deny or have a"

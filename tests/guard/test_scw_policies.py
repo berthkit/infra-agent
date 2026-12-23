@@ -21,6 +21,7 @@ from infra.domain.guard.scw_policies import (
     groups_query,
     held_policies,
     policies_query,
+    reader_of,
     rules_query,
 )
 from infra.domain.results import Finding
@@ -49,6 +50,7 @@ from scw_guard_fixtures import (
     rule,
     scw_tenancy,
     two_applications,
+    with_identities,
 )
 
 OTHER_ORGANIZATION = "0a000000-0000-4000-8000-000000000002"
@@ -74,11 +76,17 @@ def whole[T](query: ListQuery[T], name: str, objects: Sequence[Json]) -> Complet
 
 
 def check(
-    policies: Sequence[Json], groups: Sequence[Json] = GROUPS, tenancy: Tenancy | None = None
+    policies: Sequence[Json],
+    groups: Sequence[Json] = GROUPS,
+    tenancy: Tenancy | None = None,
+    user_id: str | None = None,
 ) -> tuple[Finding, ...]:
-    """The rules on the whole organization; no text of an answer may be in a finding or in
+    """The rules on the whole organization, read with the key of the plan application or, with
+    ``user_id``, of that administrator; no text of an answer may be in a finding or in
     ``repr`` (W-N6), only the sets of our own lists."""
     tenancy = tenancy or scw_tenancy()
+    reader = reader_of(tenancy, None if user_id else APPLICATION, user_id)
+    assert reader is not None
     shown: list[object] = []
 
     def judged() -> tuple[Finding, ...]:
@@ -100,7 +108,7 @@ def check(
             read[one] = listed.objects
             shown.extend([one.policy, *listed.objects])
         shown.extend([*read_groups.objects, read_groups, read_policies])
-        return check_policies(TOOL_PROFILE_OF_PLAN, tenancy, APPLICATION, read)
+        return check_policies(TOOL_PROFILE_OF_PLAN, tenancy, reader, read)
 
     found = judged()
     said = repr(shown) + "".join(repr(one) + one.model_dump_json() for one in found)
@@ -341,6 +349,88 @@ def test_the_sets_spread_over_two_rules_are_not_complete() -> None:
 def test_the_read_sets_in_the_project_are_not_the_read_sets() -> None:
     found = check(iam_policies(plan=[project_rule(*PLAN_READ_SETS)]))
     assert places(found) == [("003", APP_0), ("004", APP_0)]
+
+
+# --- the sets of the administrator whose key reads: 006 ------------------------------------------
+
+ALL_006 = ("006", ADMIN_0)
+
+
+def test_only_an_administrator_or_a_plan_application_reads() -> None:
+    tenancy = scw_tenancy()
+    for application_id, user_id, place in (
+        (APPLICATION, None, APP_0),
+        (None, ADMIN, ADMIN_0),
+        (None, OPERATORS[0], None),
+        (ADMIN, None, None),
+        (None, APPLICATION, None),
+        (APPLICATION, ADMIN, None),
+        (OTHER_APPLICATION, None, None),
+        (None, None, None),
+    ):
+        found = reader_of(tenancy, application_id, user_id)
+        expected = None if place is None else f"identities.scaleway.{place}"
+        assert (None if found is None else found.place) == expected
+
+
+@pytest.mark.parametrize("missing", ADMIN_SETS)
+def test_each_missing_set_of_the_administrator_blocks_and_is_named(missing: str) -> None:
+    rest = [name for name in ADMIN_SETS if name != missing]
+    policies = iam_policies(admin=[rule(*rest)])
+    (one,) = check(policies, user_id=ADMIN)
+    assert places([one]) == [ALL_006]
+    assert f"does not have: {missing}." in one.message
+    assert "owner of the organization" in one.message
+    assert check(policies) == ()  # read with the plan key, the same policy is no matter of -006
+
+
+def test_the_sets_of_the_administrator_may_come_from_several_rules_and_policies() -> None:
+    # The owner writes this policy by hand; two rules give the same rights as one.
+    halves = [rule(*ADMIN_SETS[:2]), rule(*ADMIN_SETS[2:])]
+    assert check(iam_policies(admin=halves), user_id=ADMIN) == ()
+    extra = policy(30, halves[1], group_id=iam_id(4))
+    groups = [*GROUPS, group(4, user_ids=[ADMIN])]
+    assert check([*iam_policies(admin=halves[:1]), extra], groups, user_id=ADMIN) == ()
+    assert places(check([*iam_policies(admin=halves[:1]), extra], user_id=ADMIN)) != []
+
+
+@pytest.mark.parametrize(
+    ("change", "other"),
+    [
+        ({"deny": True}, "005"),
+        ({"condition": "request.ip"}, "005"),
+        ({"project_ids": [PROJECT], "organization_id": None}, "002"),
+        ({"organization_id": OTHER_ORGANIZATION}, "002"),
+    ],
+    ids=["deny", "condition", "project", "other-organization"],
+)
+def test_a_rule_that_does_not_give_the_whole_organization_does_not_count(
+    change: dict[str, object], other: str
+) -> None:
+    rules = [rule(*ADMIN_SETS[:4]), rule(ADMIN_SETS[4], **change)]
+    found = check(iam_policies(admin=rules), user_id=ADMIN)
+    assert sorted(places(found)) == sorted([ALL_006, (other, ADMIN_0)])
+    # The same through a group alone: both findings, so the user sees the rule to delete.
+    alone = [policy(30, *rules, group_id=iam_id(4))]
+    found = check(alone, [group(4, user_ids=[ADMIN])], user_id=ADMIN)
+    assert sorted(places(found)) == sorted([ALL_006, (other, ADMIN_0)])
+
+
+def test_only_the_administrator_who_reads_needs_the_sets() -> None:
+    # Neither a second administrator nor the plan application, whose rule -004 judges its own run.
+    first, second = ADMIN, iam_id(77)
+    identities = scw_tenancy().project.identities.scaleway
+    assert identities is not None
+    entry = identities.bootstrap_admins[0]
+    tenancy = with_identities(
+        bootstrap_admins=(entry, entry.model_copy(update={"user_id": second}))
+    )
+    policies = iam_policies(plan=PLAN_RULES[:1])
+    assert check(policies, tenancy=tenancy, user_id=first) == ()
+    found = check(policies, tenancy=tenancy, user_id=second)
+    assert places(found) == [("006", "bootstrap_admins[1].user_id")]
+    assert f"does not have: {', '.join(ADMIN_SETS)}." in found[0].message
+    assert places(check(policies, tenancy=tenancy)) == [("004", APP_0)]
 
 
 # --- deny and condition: 005 (D4) ----------------------------------------------------------------

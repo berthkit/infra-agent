@@ -1,12 +1,14 @@
 """A manual probe of the Scaleway guard's reads on a sandbox key (plan Z1.2.5b, W-B12; plan
 Z1.2.5n, W-N17; plan Z1.2.5q; plan Z1.2.5p, D18, W-S8).
 
-Run by a human with a plan key of at most one hour, never in CI (pytest does not collect it).
-It takes the path of ``ScalewayAccountGuard`` without its AWS part: the rules on the
-environment, the profile, ``online_key_identity``, ``online_org_projects``,
-``online_iam_keys_users``, ``online_iam_policies`` and ``online_audit_alerts``, and ends before
-the organization is read when anything was found. It calls nothing in AWS, changes nothing at
-Scaleway (GET only) and does not count ``GUARD-INCOMPLETE-001``.
+Run by a human with a key of at most one hour, never in CI (pytest does not collect it). With
+``--env`` it is the plan key on that environment; without it the bootstrap stage, on the plan key
+or on the key of an administrator (then ``GUARD-BOOTSTRAP-001`` is among the findings). It takes
+the path of ``ScalewayAccountGuard`` without its AWS part: the rules on the environment, the
+profile, ``online_key_identity``, ``online_org_projects``, ``online_iam_keys_users``,
+``online_iam_policies`` and ``online_audit_alerts``, and ends before the organization is read when
+anything was found. It calls nothing in AWS, changes nothing at Scaleway (GET only) and does not
+count ``GUARD-INCOMPLETE-001``.
 
 It prints the findings and numbers: projects, pages, the bytes of the largest page, whether
 both anchors are on the list, the keys (all, active, without a date), the people by their type
@@ -15,7 +17,7 @@ rules and custom alerts, to compare with the owner's console. Never a name or an
 an answer, the key or the path of the configuration file. The exit code is that of the findings.
 
     uv run python tests/sandbox/scw_guard_probe.py --repo <client repository> \\
-        --project <id> --env <id> --scw-profile <profile>
+        --project <id> [--env <id>] --scw-profile <profile>
 """
 
 import argparse
@@ -28,7 +30,7 @@ from infra.adapters.fs.paths import RepoRoot
 from infra.adapters.fs.tenancy import load_tenancy
 from infra.adapters.scaleway.files import ScwConfigReader
 from infra.adapters.scaleway.http import ScwHttpApi
-from infra.app.scw_guard import online_key_identity
+from infra.app.scw_guard import check_bootstrap_run, online_key_identity
 from infra.app.scw_organization import (
     online_audit_alerts,
     online_iam_keys_users,
@@ -43,7 +45,7 @@ from infra.domain.guard.scw_identity import ScwRequest, ScwResponse
 from infra.domain.guard.scw_keys import ApplicationsPage, KeysCheck, KeysPage, UserAnswer
 from infra.domain.guard.scw_lists import ReadCounter, ends_reads
 from infra.domain.guard.scw_organization import ProjectsPage
-from infra.domain.guard.scw_policies import GroupsPage, PoliciesPage, RulesPage
+from infra.domain.guard.scw_policies import GroupsPage, PoliciesPage, RulesPage, reader_of
 from infra.domain.guard.scw_profile import IsolatedScwProfile, check_profile, choose_file
 from infra.domain.results import Finding
 from infra.domain.tenancy.check import Tenancy
@@ -131,8 +133,9 @@ def _print_lists(pages: dict[str, list[bytes]]) -> None:
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--repo", type=Path, required=True)
-    for name in ("--project", "--env", "--scw-profile"):
+    for name in ("--project", "--scw-profile"):
         parser.add_argument(name, required=True)
+    parser.add_argument("--env", help="without it: the bootstrap stage")
     args = parser.parse_args(argv)
 
     tenancy = load_tenancy(RepoRoot.resolve(args.repo), args.project)
@@ -141,22 +144,23 @@ def main(argv: list[str]) -> int:
     if isinstance(profile, list):
         found = profile
     else:
-        identity = online_key_identity(api, profile, tenancy)
+        identity = online_key_identity(api, profile, tenancy, args.env is None)
         found = list(identity.findings)
         if not found:
             counter = ReadCounter()
             projects = online_org_projects(api, profile, tenancy, counter)
-            found = list(projects)
+            reader = reader_of(tenancy, identity.application_id, identity.user_id)
+            found = [*check_bootstrap_run(reader), *projects]
             print("organization (ListProjects):")
             _print_numbers(api.pages.get("ListProjects", []), profile)
-            application = identity.application_id
-            if application is not None and not ends_reads(projects):
-                keys = online_iam_keys_users(api, profile, tenancy, counter, application)
+            if reader is not None and not ends_reads(projects):
+                keys = online_iam_keys_users(api, profile, tenancy, counter, reader)
                 found += keys.findings
                 print("keys and people:")
                 _print_keys(api.pages, keys)
+                print(f"  proof of no application: {keys.no_application}")
                 if not ends_reads(keys.findings):
-                    policies = online_iam_policies(api, profile, tenancy, counter, application)
+                    policies = online_iam_policies(api, profile, tenancy, counter, reader)
                     found += policies
                     if not ends_reads(policies):
                         found += online_audit_alerts(api, profile, tenancy, counter)

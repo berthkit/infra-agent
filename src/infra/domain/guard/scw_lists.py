@@ -57,6 +57,12 @@ from infra.domain.results import Finding, Location
 
 LIST_TOO_LONG: Final = "GUARD-API-005"
 LIST_PARTIAL: Final = "GUARD-API-006"
+# What gives the key the whole organization, whoever holds it.
+WHOLE: Final = (
+    "the policy of the key's holder must cover the whole organization: the second rule of a"
+    " plan application is fixed with the bootstrap, the policy of a bootstrap administrator by"
+    " the owner of the organization."
+)
 
 
 class ListPage[T](ScwAnswer):

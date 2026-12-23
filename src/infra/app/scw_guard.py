@@ -3,12 +3,12 @@
 A Scaleway stage has two identities: the plan role of the project's backend account in AWS
 (state and decision log, ADR-023) and the profile of the EU provider. The order:
 
-1. the offline phases of the EU provider: on the environment stage the profile
+1. the offline phases of the EU provider: the profile
    (``check_profile``, check ``scw-profile``; plan Z1.2.5k, K3), from the configuration file at
    the paths of ``config_paths``, ``config.yml`` only next to a missing ``config.yaml`` (K4);
    then the rules on infra's environment (``scw_env_findings``, check ``scw-env``; plan
    Z1.2.5j, J6, J7). Both run on every Scaleway stage, also when the backend account itself is
-   missing (W-Q6); the bootstrap stage reads no profile (part o checks the administrator's);
+   missing (W-Q6);
 2. the offline phase of the AWS guard on the backend account, read once
    (``offline_aws_check`` with ``backend`` and ``SCW_TLS``: one ``GUARD-TLS-001`` and one
    ``GUARD-TLS-002`` for the stage; J1, J2); every finding of all phases at once;
@@ -16,15 +16,18 @@ A Scaleway stage has two identities: the plan role of the project's backend acco
 4. otherwise ``guard_aws`` on the backend account with that offline result; its
    ``tool_env`` alone never leaves this guard, because it holds the backend's identity only,
    not the stage's (FA19);
-5. inside that block, on the environment stage only, the phases of ``ONLINE`` in its order,
-   with the profile's secret in ``X-Auth-Token``, when the profile passed and nothing so far
-   stops; N1 does not count there (W-N5), or they could never run before part f. An exception
-   of a phase leaves through the block of ``guard_aws``, so its files are removed (W-N6).
+5. inside that block the phases of ``ONLINE`` in its order, on the bootstrap stage those of
+   ``BOOTSTRAP_ONLINE`` (below), with the profile's secret in ``X-Auth-Token``, when the
+   profile passed and nothing so far stops; N1 does not count there (W-N5), or they could
+   never run before part f. An exception of a phase leaves through the block of
+   ``guard_aws``, so its files are removed (W-N6).
    One rule ends the list (plan Z1.2.5r, D1): a phase that may not start returns ``None``. The
    first lines of each phase say when it may, for these reasons:
 
    - the organization is read only after a key without any finding, a warning included: a key
      that is not the plan key could read somebody else's organization;
+   - ``reader``, the holder of ``project.yaml`` whose key reads, must be known: without one the
+     phase gives ``GUARD-IDENTITY-001``, so its check is never skipped in silence;
    - each of its lists is read also after a finding of the one before, so the user sees them
      all at once, unless that finding ends the reads (``ends_reads``);
    - a phase that did not run leaves no finding, so the text of tofu's profile needs the proof
@@ -41,8 +44,22 @@ So until part f no file with the secret is ever written and nothing is handed ou
 file's block is inside the block of ``guard_aws``: the directory with the secret goes first,
 also when an exception leaves, and ``cleanup_findings`` has the warnings of both. ``run`` is
 the only place in ``app/`` that calls ``ScwConfigStore`` and it never calls a port of the
-backend's guard (B38c). The bootstrap stage gets no environment, not even the backend's
-(D8, part o). ``GuardOutcome.scaleway`` is the profile's ``ScwGuardData`` only when the
+backend's guard (B38c). Every stage gets both identities or no environment at all.
+
+The bootstrap stage runs in one of two ways, and the bearer of the profile's key says in which
+(``check_bootstrap_run``); no flag does. Only the first phase knows the difference, and
+``scw_required`` says which checks each way makes:
+
+- on the plan key: every later bootstrap, the same checks as on an environment;
+- on the key of a bootstrap administrator: the first bootstrap, which creates the plan
+  applications. It always has ``GUARD-BOOTSTRAP-001``, the approval AWS asks for in the same
+  case; there the caller declares the exception, here the reads find it. The backend's part
+  still runs with ``infra-plan``, so the bootstrap in AWS comes first. The file with the secret
+  of the administrator needs, besides everything above, that finding in the result and the
+  proof that no application exists (``no_application``); without one of them
+  ``GUARD-ENFORCE-001``. No command asks for the approval yet, so ``body_gate`` stops every body.
+
+``GuardOutcome.scaleway`` is the profile's ``ScwGuardData`` only when the
 profile passed and no offline phase stopped (K5); its online fields describe the key, so they
 are filled when the key's phase found nothing, also next to a finding of the organization
 (D15, W-V7; plan Z1.2.5b, W-B13). The profile itself, with its secret, goes to
@@ -64,7 +81,12 @@ from infra.app.scw_organization import (
 )
 from infra.domain.context import Context
 from infra.domain.guard.aws_env import backend_stage
-from infra.domain.guard.aws_rules import GuardData, tool_env_allowed
+from infra.domain.guard.aws_rules import (
+    BOOTSTRAP,
+    GuardData,
+    bootstrap_finding,
+    tool_env_allowed,
+)
 from infra.domain.guard.enforce import STOPPING, enforce_finding
 from infra.domain.guard.platform import stage_platform
 from infra.domain.guard.scw_env import SCW_TLS, config_paths, scw_env_findings
@@ -78,6 +100,7 @@ from infra.domain.guard.scw_identity import (
 )
 from infra.domain.guard.scw_keys import ListedKey
 from infra.domain.guard.scw_lists import ReadCounter, ends_reads
+from infra.domain.guard.scw_policies import Holder, reader_of
 from infra.domain.guard.scw_profile import (
     IsolatedScwProfile,
     ScwGuardData,
@@ -103,15 +126,23 @@ def _stops(findings: list[Finding]) -> bool:
 
 
 def online_key_identity(
-    api: ScwApi, profile: IsolatedScwProfile, tenancy: Tenancy
+    api: ScwApi, profile: IsolatedScwProfile, tenancy: Tenancy, bootstrap: bool
 ) -> ScwIdentityCheck:
     """The ``profile-key-identity`` phase: both reads with the profile's secret, the second
-    only when the first does not stop them (D13), then the rules of D9 and D14."""
+    only when the first does not stop them (D13), then the rules of D9 and D14, on the bootstrap
+    stage with ``bootstrap``."""
     key = api.get(api_key_request(profile.access_key), profile.secret_key)
     project = None
     if not stops_reads(key):
         project = api.get(project_request(profile.project_id), profile.secret_key)
-    return check_key_identity(profile, tenancy, key, project)
+    return check_key_identity(profile, tenancy, key, project, bootstrap=bootstrap)
+
+
+def check_bootstrap_run(reader: Holder | None) -> tuple[Finding, ...]:
+    """Check ``bootstrap-eu``: an administrator's key makes this the bootstrap exception."""
+    if reader is None or not reader.issues_keys:
+        return ()
+    return (bootstrap_finding(),)
 
 
 @dataclass(repr=False, eq=False)
@@ -129,9 +160,10 @@ class _Phases:
     last: tuple[Finding, ...] = field(default=(), init=False)  # the findings of the phase before
     counter: ReadCounter = field(default_factory=ReadCounter, init=False)
     key_clean: bool = field(default=False, init=False)
-    application_id: str | None = field(default=None, init=False)
+    reader: Holder | None = field(default=None, init=False)  # whose key reads
     # Every active key of the organization, for part c; ``None``: no proof, never "no keys".
     active_keys: tuple[ListedKey, ...] | None = field(default=None, init=False)
+    no_application: bool = field(default=False, init=False)  # the proof of the first bootstrap
     organization_read: bool = field(default=False, init=False)
     config: ScwToolConfig | None = field(default=None, init=False)
 
@@ -142,46 +174,61 @@ class _Phases:
 type _Phase = Callable[[_Phases], tuple[Finding, ...] | None]
 
 
-def _key_identity(now: _Phases) -> tuple[Finding, ...] | None:
-    online = online_key_identity(now.api, now.key, now.tenancy)
-    now.key_clean, now.application_id = not online.findings, online.application_id
+def _read_key(now: _Phases, bootstrap: bool) -> tuple[Finding, ...]:
+    online = online_key_identity(now.api, now.key, now.tenancy, bootstrap)
+    now.key_clean = not online.findings
+    now.reader = reader_of(now.tenancy, online.application_id, online.user_id)
     if now.key_clean and now.scaleway is not None:
         now.scaleway = replace(
             now.scaleway,
             application_id=online.application_id,
             key_lifetime_s=online.key_lifetime_s,
             expires_in_s=online.expires_in_s,
+            user_id=now.reader.identifier if now.reader and now.reader.issues_keys else None,
         )
     return online.findings
+
+
+def _key_identity(now: _Phases) -> tuple[Finding, ...] | None:
+    return _read_key(now, False)
+
+
+def _bootstrap_key_identity(now: _Phases) -> tuple[Finding, ...] | None:
+    findings = _read_key(now, True)
+    return (*findings, *check_bootstrap_run(now.reader)) if now.key_clean else findings
 
 
 def _org_projects(now: _Phases) -> tuple[Finding, ...] | None:
     if not now.key_clean:
         return None
-    if not now.application_id:  # the key's phase excludes it; explicit, not a missing proof only
+    if now.reader is None:  # the key's phase excludes it; explicit, not a missing proof only
         return (not_plan_key(),)
     return online_org_projects(now.api, now.key, now.tenancy, now.counter)
 
 
 def _iam_keys_users(now: _Phases) -> tuple[Finding, ...] | None:
-    if ends_reads(now.last) or not now.application_id:
+    if ends_reads(now.last):
         return None
-    checked = online_iam_keys_users(now.api, now.key, now.tenancy, now.counter, now.application_id)
-    now.active_keys = checked.active
+    if now.reader is None:
+        return (not_plan_key(),)
+    checked = online_iam_keys_users(now.api, now.key, now.tenancy, now.counter, now.reader)
+    now.active_keys, now.no_application = checked.active, checked.no_application
     return checked.findings
 
 
 def _iam_policies(now: _Phases) -> tuple[Finding, ...] | None:
-    # Without the key's application ``check_policies`` skips the read sets of the plan role and
-    # finds nothing, though the lists then prove nothing. Today ``_iam_keys_users`` stops first.
-    if ends_reads(now.last) or now.application_id is None:
+    if ends_reads(now.last):
         return None
-    return online_iam_policies(now.api, now.key, now.tenancy, now.counter, now.application_id)
+    if now.reader is None:  # ``check_policies`` would judge nobody's read sets and find nothing
+        return (not_plan_key(),)
+    return online_iam_policies(now.api, now.key, now.tenancy, now.counter, now.reader)
 
 
 def _audit_alerts(now: _Phases) -> tuple[Finding, ...] | None:
     if ends_reads(now.last):
         return None
+    if now.reader is None:
+        return (not_plan_key(),)
     findings = online_audit_alerts(now.api, now.key, now.tenancy, now.counter)
     now.organization_read = True
     return findings
@@ -190,6 +237,9 @@ def _audit_alerts(now: _Phases) -> tuple[Finding, ...] | None:
 def _tofu_env(now: _Phases) -> tuple[Finding, ...] | None:
     if not now.organization_read or not tool_env_allowed(now.found):
         return None
+    approved = any(finding.code == BOOTSTRAP for finding in now.found)
+    if now.reader is None or (now.reader.issues_keys and not (approved and now.no_application)):
+        return (enforce_finding(),)
     now.config = tool_config(now.key)
     return ()
 
@@ -202,6 +252,8 @@ ONLINE: Final[tuple[_Phase, ...]] = (
     _audit_alerts,
     _tofu_env,
 )
+# One list for both stages but for the phase of the key: a later part adds its phase once.
+BOOTSTRAP_ONLINE: Final[tuple[_Phase, ...]] = (_bootstrap_key_identity, *ONLINE[1:])
 
 
 def _run_phases(phases: tuple[_Phase, ...], now: _Phases) -> None:
@@ -228,8 +280,6 @@ class ScalewayAccountGuard:
         self, context: Context, tenancy: Tenancy, environ: Mapping[str, str], windows: bool
     ) -> ScwProfileCheck:
         """The ``scw-profile`` phase (K3, K4); no findings where it does not run."""
-        if context.environment is None:
-            return ScwProfileCheck(())  # the bootstrap stage: part o (W-P10)
         if context.scw_profile is None:
             return ScwProfileCheck((no_profile_finding(),))
         paths = config_paths(environ, windows)
@@ -298,11 +348,11 @@ class ScalewayAccountGuard:
             result = guarded.result
             found = [*result.findings, *eu]  # without N1 (DM1, W-N5)
             scaleway = checked.data
-            profile_key = checked.profile if context.environment is not None else None
+            profile_key = checked.profile
             config: ScwToolConfig | None = None
             if profile_key is not None and not _stops(found):
                 now = _Phases(self.api, tenancy, profile_key, scaleway, found)
-                _run_phases(ONLINE, now)
+                _run_phases(BOOTSTRAP_ONLINE if context.environment is None else ONLINE, now)
                 scaleway, config = now.scaleway, now.config
             found.extend(block)
             backend_env, worker = guarded.tool_env, guarded.worker

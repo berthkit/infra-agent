@@ -20,9 +20,11 @@ from infra.domain.guard.scw_keys import (
     check_keys,
     check_user,
     keys_query,
+    no_application,
     people,
 )
 from infra.domain.guard.scw_lists import CompleteList, PartialList, add_page
+from infra.domain.guard.scw_policies import reader_of
 from infra.domain.results import Finding
 from infra.domain.tenancy.check import Tenancy
 from scw_guard_fixtures import (
@@ -34,6 +36,7 @@ from scw_guard_fixtures import (
     DATE,
     EXPIRES,
     IAM_MARK,
+    OF_ADMIN,
     OPERATORS,
     ORGANIZATION,
     OTHER_APPLICATION,
@@ -49,6 +52,7 @@ from scw_guard_fixtures import (
     scw_tenancy,
     two_applications,
     user_body,
+    with_identities,
 )
 
 OTHER_ORGANIZATION = "0a000000-0000-4000-8000-000000000002"
@@ -81,10 +85,14 @@ def check(
     tenancy: Tenancy | None = None,
     pages: Sequence[ScwResponse] | None = None,
     own: Json | None = None,
+    user_id: str | None = None,
 ) -> KeysCheck:
-    """The rules on the profile's key and ``keys`` on one page, or on ``pages``."""
+    """The rules on the profile's key and ``keys`` on one page, or on ``pages``, read by the plan
+    application or, with ``user_id``, by that administrator."""
     query = keys_query(ORGANIZATION)
-    listed = [own or listed_key(), *keys]
+    listed = [own or listed_key(0, **(OF_ADMIN if user_id else {})), *keys]
+    reader = reader_of(tenancy or scw_tenancy(), None if user_id else APPLICATION, user_id)
+    assert reader is not None
     step: Any = PartialList()
     for page in pages or [answer(list_body("api_keys", listed))]:
         step = add_page(step, page, query)
@@ -92,7 +100,7 @@ def check(
     if isinstance(step, Finding):
         return KeysCheck((step,), None)
     assert isinstance(step, CompleteList)
-    result = check_keys(TOOL_PROFILE_OF_PLAN, tenancy or scw_tenancy(), APPLICATION, step)
+    result = check_keys(TOOL_PROFILE_OF_PLAN, tenancy or scw_tenancy(), reader, step)
     assert_no_values(result, result.findings)
     return result
 
@@ -381,7 +389,12 @@ def test_the_result_does_not_depend_on_the_order_of_the_keys() -> None:
 # --- the applications (D4, D15; W-B3) ------------------------------------------------------------
 
 
-def applications(*objects: Json, tenancy: Tenancy | None = None) -> list[tuple[str, str]]:
+def applications(
+    *objects: Json, tenancy: Tenancy | None = None, user_id: str | None = None
+) -> list[tuple[str, str]]:
+    tenancy = tenancy or scw_tenancy()
+    reader = reader_of(tenancy, None if user_id else APPLICATION, user_id)
+    assert reader is not None
     step = add_page(
         PartialList[ApplicationAnswer](),
         answer(list_body("applications", objects)),
@@ -390,12 +403,15 @@ def applications(*objects: Json, tenancy: Tenancy | None = None) -> list[tuple[s
     if isinstance(step, Finding):
         return places([step])
     assert isinstance(step, CompleteList)
-    found = check_applications(tenancy or scw_tenancy(), APPLICATION, step)
+    found = check_applications(tenancy, reader, step)
     assert_no_values(step, step.objects, found)
     if found and found[0].code == "GUARD-ORG-002":
         said = found[0].message
         assert f"has {sum(one != OURS for one in objects)} IAM application(s)" in said
         assert said.index("Delete") < said.index("application_id of its operator")  # S3
+        # In the first bootstrap both ways out of an interrupted apply, else neither.
+        assert ("go on with the plan key" in said) == (user_id is not None)
+        assert ("without a working policy" in said) == (user_id is not None)
     return places(found)
 
 
@@ -423,6 +439,96 @@ def test_a_list_without_the_application_of_the_key_is_api_006() -> None:
 @pytest.mark.parametrize("changes", [{"organization_id": OTHER_ORGANIZATION}, {"id": 7}])
 def test_an_application_outside_the_question_is_api_003(changes: dict[str, object]) -> None:
     assert applications(OURS, {**OURS, "id": iam_id(1), **changes}) == [("API-003", APPLICATIONS)]
+
+
+# --- the first bootstrap: the key of an administrator reads -------------------------------------
+
+EXISTS = ("BOOTSTRAP-002", KEYS)
+
+
+def test_the_key_of_the_administrator_alone_passes_when_it_reads() -> None:
+    result = check(user_id=ADMIN)
+    assert (result.findings, active(result)) == ((), [ACCESS_KEY])
+    operator = of_user(1, OPERATORS[0], expires_at="2026-12-11T10:30:00Z")
+    assert check(operator, user_id=ADMIN).findings == ()
+
+
+@pytest.mark.parametrize("number", [1, 2])
+def test_only_the_one_key_that_reads_is_excused(number: int) -> None:
+    # A secret of another key in the profile: the API knows the secret, the guard ``access_key``.
+    # A second administrator's key counts the same, and so does the plan key's run beside one.
+    identities = scw_tenancy().project.identities.scaleway
+    assert identities is not None
+    entry = identities.bootstrap_admins[0]
+    admins = (entry, entry.model_copy(update={"user_id": STRANGER}))
+    tenancy = with_identities(bootstrap_admins=admins)
+    more = [of_user(n, (ADMIN, STRANGER)[n - 1]) for n in range(1, number + 1)]
+    expected = [("IDENTITY-011", f"bootstrap_admins[{n}].user_id") for n in range(number)]
+    for user_id in (ADMIN, None):
+        assert places(check(*more, tenancy=tenancy, user_id=user_id).findings) == expected
+
+
+@pytest.mark.parametrize(
+    ("changes", "found"),
+    [
+        ({}, [EXISTS]),
+        ({"application_id": STRANGE_APPLICATION}, [EXISTS, *FOREIGN]),
+        ({"user_id": ADMIN}, [EXISTS, *FOREIGN]),  # two bearers
+        ({"expires_at": "2026-12-11T10:04:59Z"}, []),
+        ({"application_id": STRANGE_APPLICATION, "expires_at": DATE}, [EXISTS, *FOREIGN]),
+    ],
+    ids=["plan", "stranger", "both", "expired", "undated"],
+)
+def test_an_active_key_of_an_application_is_no_first_bootstrap(
+    changes: dict[str, object], found: list[tuple[str, str]]
+) -> None:
+    result = check(listed_key(1, **changes), user_id=ADMIN)
+    assert sorted(places(result.findings)) == sorted(found)
+    assert no_application(result.active, CompleteList((), 1, 0)) == (not found)
+    # Read by the plan application, a key of it is one of its own.
+    assert EXISTS not in places(check(listed_key(2, **changes)).findings)
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"application_id": APPLICATION, "user_id": None},
+        {"user_id": OPERATORS[0]},
+        {"user_id": None},
+        {"application_id": APPLICATION},
+        {"expires_at": "2026-12-11T10:05:00Z"},
+    ],
+)
+def test_the_administrators_own_entry_must_be_as_it_was_read(changes: dict[str, object]) -> None:
+    result = check(own=listed_key(0, **{**OF_ADMIN, **changes}), user_id=ADMIN)
+    assert (places(result.findings), result.active) == ([("API-003", KEYS)], None)
+
+
+def test_an_application_is_no_first_bootstrap_and_none_is_no_missing_anchor() -> None:
+    assert applications(user_id=ADMIN) == []
+    exists, strange = ("BOOTSTRAP-002", APPLICATIONS), ("ORG-002", APPLICATIONS)
+    assert applications(OURS, user_id=ADMIN) == [exists]
+    assert applications(application(STRANGER), user_id=ADMIN) == [strange]
+    assert applications(OURS, application(STRANGER), user_id=ADMIN) == [strange, exists]
+
+
+def test_the_block_of_an_existing_application_names_two_different_ways_out() -> None:
+    # The second one only after an interrupted apply: deleting the applications is no way back to
+    # the run of an administrator.
+    said = check(listed_key(1), user_id=ADMIN).findings[0].message
+    assert said.index("plan key") < said.index("interrupted")
+    assert "delete the key of the administrator" in said
+
+
+def test_the_proof_of_no_application_needs_both_whole_lists() -> None:
+    nothing = CompleteList[ApplicationAnswer]((), 1, 0)
+    one = CompleteList((ApplicationAnswer(id=APPLICATION, organization_id=ORGANIZATION),), 1, 0)
+    lost = transport_finding("ListApplications")
+    keys = check(user_id=ADMIN).active
+    assert no_application(keys, nothing)
+    assert not no_application(None, nothing)
+    assert not no_application(keys, one)
+    assert not no_application(keys, lost)
 
 
 # --- the people (D5, D14; W-B4, W-B7) ------------------------------------------------------------

@@ -231,6 +231,8 @@ IAM_MARK = "name-of-an-iam-object-marker"
 OPERATORS = ("0c000000-0000-4000-8000-000000000002", "0c000000-0000-4000-8000-000000000001")
 ADMIN = "0c000000-0000-4000-8000-000000000003"
 Json = dict[str, Any]
+# The bearer of an administrator's key, for ``key_body`` and ``listed_key``.
+OF_ADMIN: dict[str, object] = {"application_id": None, "user_id": ADMIN}
 
 
 def iam_id(number: int) -> str:
@@ -372,17 +374,24 @@ def user_body(identifier: str, **changes: object) -> bytes:
     return json.dumps({k: v for k, v in fields.items() if v is not ...}).encode()
 
 
-def two_applications() -> Tenancy:
-    """The second operator has a plan application too (model_copy skips the validation)."""
+def with_identities(**changes: object) -> Tenancy:
+    """``scw_tenancy`` with other lists in identities.scaleway (model_copy skips the checks)."""
     tenancy = scw_tenancy()
     identities = tenancy.project.identities.scaleway
     assert identities is not None
-    first, second = identities.operators
-    second = second.model_copy(update={"application_id": OTHER_APPLICATION})
-    scaleway = identities.model_copy(update={"operators": (first, second)})
+    scaleway = identities.model_copy(update=changes)
     changed = tenancy.project.identities.model_copy(update={"scaleway": scaleway})
     project = tenancy.project.model_copy(update={"identities": changed})
     return Tenancy(tenancy.client, project, tenancy.project_dir)
+
+
+def two_applications() -> Tenancy:
+    """The second operator has a plan application too."""
+    identities = scw_tenancy().project.identities.scaleway
+    assert identities is not None
+    first, second = identities.operators
+    second = second.model_copy(update={"application_id": OTHER_APPLICATION})
+    return with_identities(operators=(first, second))
 
 
 class ScwApiStub:
@@ -447,6 +456,18 @@ class ScwApiStub:
             return answer(list_body("custom_alert_rules", self.alerts))
         (rules,) = (one["rules"] for one in self.policies if one["id"] in request.path)
         return answer(list_body("rules", rules))
+
+
+def first_bootstrap(**changes: Any) -> ScwApiStub:
+    """The clean organization of the first bootstrap, read with an administrator's key: that key
+    and no other, no application and no policy that the bootstrap creates."""
+    given: dict[str, Any] = {
+        "key": answer(key_body(**OF_ADMIN)),
+        "keys": [listed_key(0, **OF_ADMIN)],
+        "applications": [],
+        "policies": [*iam_policies()[:2], iam_policies()[4]],
+    }
+    return ScwApiStub(**{**given, **changes})
 
 
 # --- the generated profile of tofu (plan Z1.2.5i) ----------------------------------------------
