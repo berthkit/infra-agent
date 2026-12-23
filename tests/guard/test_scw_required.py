@@ -9,6 +9,7 @@ import pytest
 
 from infra.domain.guard import scw_required
 from infra.domain.guard.scw_required import (
+    BOOTSTRAP_RUNS,
     DONE,
     INCOMPLETE,
     REQUIRED,
@@ -19,7 +20,8 @@ from infra.domain.guard.scw_required import (
 # (check, part of Z1.2.5 that builds it): human decisions 2026-12-03 and 2026-12-07;
 # scw-env and scw-profile moved from a to j with the split after the size threshold, and
 # scw-profile on to k with the split of j (plan Z1.2.5j); 2026-12-14: b split into b, p, n, o,
-# and audit-alerts moved from n to q; o, c, d, e and f are still to come.
+# and audit-alerts moved from n to q; 2026-12-23: identity-changes; c, d, t, e and f are still
+# to come.
 EXPECTED_REQUIRED = (
     ("scw-env", "j"),
     ("scw-profile", "k"),
@@ -32,6 +34,7 @@ EXPECTED_REQUIRED = (
     ("bootstrap-eu", "o"),
     ("key-creations", "c"),
     ("creation-baseline", "d"),
+    ("identity-changes", "t"),
     ("project-buckets", "e"),  # W-R19: e, not "e or b"
     ("canaries", "e"),
     ("approvals", "f"),
@@ -47,20 +50,32 @@ EXPECTED_DONE: frozenset[str] = frozenset(
         "iam-keys-users",
         "iam-policies",
         "audit-alerts",
+        "bootstrap-eu",
         "tofu-env",
     }
 )
+# ADR-029: on the key of an administrator only the reads of Object Storage may be off.
+MAY_BE_OFF = frozenset({"key-pair", "project-buckets", "canaries"})
 
 
 def test_the_required_checks_and_their_owners_are_pinned() -> None:
     assert REQUIRED == EXPECTED_REQUIRED
-    assert len(REQUIRED) == 15
-    assert len({check for check, _ in REQUIRED}) == 15
+    assert len(REQUIRED) == 16
+    assert len({check for check, _ in REQUIRED}) == 16
 
 
 def test_done_is_pinned_and_a_subset_of_required() -> None:
     assert DONE == EXPECTED_DONE
     assert {check for check, _ in REQUIRED} >= DONE
+
+
+def test_every_done_check_says_in_which_bootstrap_run_it_runs() -> None:
+    # A check enters DONE together with its row; no row in advance.
+    assert set(BOOTSTRAP_RUNS) == DONE
+    assert {one.plan for one in BOOTSTRAP_RUNS.values()} == {"runs"}
+    off = {check for check, one in BOOTSTRAP_RUNS.items() if one.admin != "runs"}
+    assert off <= MAY_BE_OFF
+    assert off == set()  # today
 
 
 def test_n1_blocks_while_a_check_is_missing() -> None:

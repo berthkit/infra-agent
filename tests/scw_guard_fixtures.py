@@ -458,6 +458,18 @@ class ScwApiStub:
         return answer(list_body("rules", rules))
 
 
+def first_bootstrap(**changes: Any) -> ScwApiStub:
+    """The clean organization of the first bootstrap, read with an administrator's key: that key
+    and no other, no application and no policy that the bootstrap creates."""
+    given: dict[str, Any] = {
+        "key": answer(key_body(**OF_ADMIN)),
+        "keys": [listed_key(0, **OF_ADMIN)],
+        "applications": [],
+        "policies": [*iam_policies()[:2], iam_policies()[4]],
+    }
+    return ScwApiStub(**{**given, **changes})
+
+
 # --- the generated profile of tofu (plan Z1.2.5i) ----------------------------------------------
 
 # The profile of ``scw_config()`` after ``check_profile``.

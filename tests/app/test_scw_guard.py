@@ -33,11 +33,12 @@ from infra.app.scw_guard import ScalewayAccountGuard
 from infra.cli.exit_codes import exit_code_for
 from infra.domain.catalog.models import Platform
 from infra.domain.context import Context
-from infra.domain.guard.aws_rules import GuardData
+from infra.domain.guard.aws_rules import GuardData, bootstrap_finding
+from infra.domain.guard.enforce import enforce_finding
 from infra.domain.guard.scw_identity import ScwIdentityCheck, transport_finding
-from infra.domain.guard.scw_policies import PLAN_READ_SETS, reader_of
+from infra.domain.guard.scw_policies import ADMIN_SETS, PLAN_READ_SETS, reader_of
 from infra.domain.guard.scw_profile import ScwGuardData
-from infra.domain.guard.scw_required import DONE
+from infra.domain.guard.scw_required import BOOTSTRAP_RUNS, DONE
 from infra.domain.guard.scw_tool_profile import tool_config
 from infra.domain.results import Blocked, Failed, Finding, LeftBehind, Location
 from infra.domain.tenancy.check import Tenancy
@@ -53,6 +54,7 @@ from scw_guard_fixtures import (
     GROUPS,
     IAM_MARK,
     KEY_QUERY,
+    OF_ADMIN,
     OPERATOR_RULES,
     OPERATORS,
     ORGANIZATION,
@@ -78,6 +80,8 @@ from scw_guard_fixtures import (
     backend_files,
     bootstrap_context,
     eu_context,
+    first_bootstrap,
+    group,
     iam_id,
     iam_policies,
     key_body,
@@ -86,11 +90,13 @@ from scw_guard_fixtures import (
     listed_key,
     policy,
     project_body,
+    project_rule,
     projects_body,
     rule,
     scw_config,
     scw_tenancy,
     user_body,
+    with_identities,
     without_scaleway_identities,
 )
 
@@ -279,9 +285,10 @@ CHECKS = {
     "iam-policies": "online_iam_policies",
     "audit-alerts": "online_audit_alerts",
     "tofu-env": "tool_config",
+    "bootstrap-eu": "check_bootstrap_run",
 }
-# Checks of the environment stage only: part o checks the administrator's profile (W-P10).
-ENVIRONMENT_ONLY = frozenset({"scw-profile"})
+# What runs on an environment; the bootstrap stage has its own table, BOOTSTRAP_RUNS.
+ON_ENVIRONMENT = DONE - {"bootstrap-eu"}
 # Checks called only when no finding of the earlier phases stops, N1 not counted (plan
 # Z1.2.5m, DM1, W-H2): the online phase, on the environment stage only, after it the projects,
 # the keys, the policies and the alerts of the organization (plan Z1.2.5b, D6; plan Z1.2.5p, D6;
@@ -311,7 +318,7 @@ def spies(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     ("ctx", "tenancy", "environ", "facts_of", "stopped"),
     [
         pytest.param(eu_context(), scw_tenancy, HOME, "infra-plan", False, id="env"),
-        pytest.param(bootstrap_context(), scw_tenancy, HOME, "infra-plan", True, id="bootstrap"),
+        pytest.param(bootstrap_context(), scw_tenancy, HOME, "admin", True, id="bootstrap-block"),
         pytest.param(
             eu_context(),
             scw_tenancy,
@@ -333,13 +340,10 @@ def test_every_done_check_is_called(
     stopped: bool,
 ) -> None:
     assert set(CHECKS) == DONE
-    assert {"scw-profile"} == ENVIRONMENT_ONLY
-    assert DONE - {"scw-env", "scw-profile"} == AFTER_THE_OTHERS
+    assert ON_ENVIRONMENT - {"scw-env", "scw-profile"} == AFTER_THE_OTHERS
     called = spies(monkeypatch)
     run(ctx, tenancy(), Store(), Source(backend_facts(facts_of)), environ)
-    expected = DONE if ctx.environment is not None else DONE - ENVIRONMENT_ONLY
-    if stopped:
-        expected -= AFTER_THE_OTHERS
+    expected = ON_ENVIRONMENT - AFTER_THE_OTHERS if stopped else ON_ENVIRONMENT
     assert sorted(called) == sorted(expected)
 
 
@@ -447,12 +451,12 @@ def test_a_profile_finding_starts_nothing_and_comes_with_the_others(
     assert outcome.scaleway is None
 
 
-def test_the_bootstrap_stage_reads_no_profile() -> None:
-    # W-P10: no --scw-profile is fine there, and the file is never opened.
-    files = ScwFiles()
+def test_the_bootstrap_stage_needs_a_profile_too() -> None:
+    files, api, source = ScwFiles(), first_bootstrap(), Source(backend_facts())
     ctx = eu_context(environment=None, stage="bootstrap", scw_profile=None)
-    outcome = run(ctx, scw_tenancy(), Store(), Source(backend_facts()), HOME, files)
-    assert (codes(outcome), files.paths, outcome.scaleway) == (["GUARD-INCOMPLETE-001"], [], None)
+    outcome = run(ctx, scw_tenancy(), Store(), source, HOME, files, api)
+    assert sorted(codes(outcome)) == ["GUARD-INCOMPLETE-001", "GUARD-PROFILE-001"]
+    assert (files.paths, source.requests, api.calls, outcome.scaleway) == ([], [], [], None)
 
 
 def test_the_organization_of_both_phases_is_reported_apart() -> None:
@@ -549,19 +553,19 @@ def test_the_online_phases_read_the_key_and_the_organization_inside_the_aws_bloc
             None,
             id="aws-offline-block",
         ),
-        pytest.param(bootstrap_context(), scw_tenancy, HOME, "infra-plan", None, id="bootstrap"),
+        pytest.param(bootstrap_context(), scw_tenancy, HOME, "admin", OFFLINE_DATA, id="bootstrap"),
         pytest.param(eu_context(), without_backend, HOME, "infra-plan", None, id="no-backend"),
     ],
 )
-def test_no_scaleway_request_after_a_stopping_finding_or_off_the_environment_stage(
+def test_no_scaleway_request_after_a_stopping_finding(
     ctx: Context,
     tenancy: Callable[[], Tenancy],
     environ: Mapping[str, str],
     role: str,
     scaleway: ScwGuardData | None,
 ) -> None:
-    # W2, W-R2: none after a block of the AWS phase, also with N1 beside it (W-N5), without a
-    # backend account or on the bootstrap stage; W-V7: GuardOutcome.scaleway per case.
+    # W2, W-R2: none after a block of the AWS phase, also with N1 beside it (W-N5), on both kinds
+    # of stage, or without a backend account; W-V7: GuardOutcome.scaleway per case.
     api = ScwApiStub()
     outcome = run(ctx, tenancy(), Store(), Source(backend_facts(role)), environ, api=api)
     assert "GUARD-INCOMPLETE-001" in codes(outcome)
@@ -606,7 +610,7 @@ def test_a_finding_of_the_online_phase_comes_with_n1(
     # the organization (``reads`` counts every request).
     called, store = spies(monkeypatch), Store()
     outcome = run(eu_context(), scw_tenancy(), store, Source(backend_facts()), api=api)
-    assert sorted(called) == sorted(DONE - OF_ORGANIZATION - {"tofu-env"})
+    assert sorted(called) == sorted(ON_ENVIRONMENT - OF_ORGANIZATION - {"tofu-env"})
     assert sorted(codes(outcome)) == sorted([*found, "GUARD-INCOMPLETE-001"])
     assert (len(api.calls), outcome.scaleway, store.closed) == (reads, OFFLINE_DATA, True)
     assert OTHER_APPLICATION not in repr(outcome) and SECRET_KEY not in repr(outcome)
@@ -647,7 +651,9 @@ def test_a_finding_of_the_organization_stops_tofu(
     called, scw_store, api = spies(monkeypatch), ScwStore(), ScwApiStub(projects=pages)
     source = Source(backend_facts())
     outcome = run(eu_context(), scw_tenancy(), Store(), source, api=api, scw_store=scw_store)
-    assert sorted(called) == sorted(DONE - {"tofu-env"} - (AFTER_PROJECTS if ends else set()))
+    assert sorted(called) == sorted(
+        ON_ENVIRONMENT - {"tofu-env"} - (AFTER_PROJECTS if ends else set())
+    )
     assert sorted(codes(outcome)) == sorted([found] if lifted else [found, "GUARD-INCOMPLETE-001"])
     reads = 2 + len(pages) + (0 if ends else 11)
     assert (len(api.calls), outcome.scaleway) == (reads, ONLINE_DATA)
@@ -745,7 +751,7 @@ def test_a_finding_of_the_keys_or_the_people_stops_tofu(
     source = Source(backend_facts())
     outcome = run(eu_context(), scw_tenancy(), Store(), source, api=api, scw_store=scw_store)
     after = {"iam-policies", "audit-alerts"} if ends else set()
-    assert sorted(called) == sorted(DONE - {"tofu-env"} - after)
+    assert sorted(called) == sorted(ON_ENVIRONMENT - {"tofu-env"} - after)
     assert sorted(codes(outcome)) == sorted([*found, *([] if lifted else ["GUARD-INCOMPLETE-001"])])
     assert (len(api.calls), outcome.scaleway) == (3 + reads + (0 if ends else 6), ONLINE_DATA)
     assert (scw_store.materialized, outcome.tool_env, outcome.worker) == ([], None, None)
@@ -837,7 +843,9 @@ def test_a_finding_of_the_policies_or_the_alerts_stops_tofu(
     source = Source(backend_facts())
     outcome = run(eu_context(), scw_tenancy(), Store(), source, api=api, scw_store=scw_store)
     ends = reads < 6 and found[0] in ("GUARD-API-001", "GUARD-API-004")
-    assert sorted(called) == sorted(DONE - {"tofu-env"} - ({"audit-alerts"} if ends else set()))
+    assert sorted(called) == sorted(
+        ON_ENVIRONMENT - {"tofu-env"} - ({"audit-alerts"} if ends else set())
+    )
     assert sorted(codes(outcome)) == sorted([*found, *([] if lifted else ["GUARD-INCOMPLETE-001"])])
     assert (len(api.calls), outcome.scaleway) == (8 + reads, ONLINE_DATA)
     assert (scw_store.materialized, outcome.tool_env, outcome.worker) == ([], None, None)
@@ -927,14 +935,18 @@ UNFIT = Finding(source="guard", severity="blocked", code="GUARD-TEMP-001", messa
 
 
 def guarded[T](
-    body: Callable[[GuardedSession], T], store: Store, scw_store: ScwConfigStore
+    body: Callable[[GuardedSession], T],
+    store: Store,
+    scw_store: ScwConfigStore,
+    api: ScwApiStub | None = None,
+    ctx: Context | None = None,
 ) -> GuardedRun[T]:
-    """The clean environment stage through ``run_guarded``."""
+    """The clean environment stage, or ``ctx`` with ``api``, through ``run_guarded``."""
     ports = AwsGuardPorts(backend_files(), store, Source(backend_facts()))
     guards: dict[Platform, AccountGuard] = {
-        "scaleway": ScalewayAccountGuard(ports, ScwFiles(), ScwApiStub(), scw_store)
+        "scaleway": ScalewayAccountGuard(ports, ScwFiles(), api or ScwApiStub(), scw_store)
     }
-    return run_guarded(eu_context(), scw_tenancy(), HOME, guards, body, windows=False)
+    return run_guarded(ctx or eu_context(), scw_tenancy(), HOME, guards, body, windows=False)
 
 
 @pytest.mark.parametrize("lifted", [True, False], ids=["every-check-done", "control-with-n1"])
@@ -984,7 +996,6 @@ def test_the_body_gets_the_stages_environment_only_without_n1(
         pytest.param(
             eu_context(), {**HOME, "ALL_PROXY": MARK}, "infra-plan", None, "GUARD-TLS-002", id="tls"
         ),
-        pytest.param(bootstrap_context(), HOME, "infra-plan", None, None, id="bootstrap"),
     ],
 )
 def test_without_n1_a_result_that_stops_tofu_still_writes_nothing(
@@ -993,15 +1004,14 @@ def test_without_n1_a_result_that_stops_tofu_still_writes_nothing(
     environ: Mapping[str, str],
     role: str,
     api: ScwApiStub | None,
-    found: str | None,
+    found: str,
 ) -> None:
-    # W-I13: no call of the store at all, not only no tool_env; D8: the bootstrap stage gets
-    # nothing, not even the backend's environment (bootstrap-eu holds N1 until part o).
+    # W-I13: no call of the store at all, not only no tool_env.
     lift_n1(monkeypatch)
     called, scw_store = spies(monkeypatch), ScwStore()
     source = Source(backend_facts(role))
     outcome = run(ctx, scw_tenancy(), Store(), source, environ, api=api, scw_store=scw_store)
-    assert codes(outcome) == ([] if found is None else [found])
+    assert codes(outcome) == [found]
     assert (scw_store.materialized, scw_store.asked, "tofu-env" in called) == ([], [], False)
     assert (outcome.tool_env, outcome.worker) == (None, None)
 
@@ -1143,19 +1153,6 @@ def test_a_phase_that_did_not_run_gives_no_environment(
     assert (scw_store.materialized, outcome.tool_env, outcome.worker) == ([], None, None)
 
 
-def test_a_profile_on_the_bootstrap_stage_sends_no_request(monkeypatch: pytest.MonkeyPatch) -> None:
-    # Part o reads the administrator's profile there: its secret never goes to these phases.
-    real = ScalewayAccountGuard._profile
-    monkeypatch.setattr(
-        ScalewayAccountGuard, "_profile", lambda guard, _, *rest: real(guard, eu_context(), *rest)
-    )
-    files, api = ScwFiles(), ScwApiStub()
-    source = Source(backend_facts())
-    outcome = run(bootstrap_context(), scw_tenancy(), Store(), source, files=files, api=api)
-    assert files.paths == [PRIMARY, FALLBACK]  # the replaced method did read a profile
-    assert (codes(outcome), api.calls) == (["GUARD-INCOMPLETE-001"], [])
-
-
 def test_a_directory_of_the_backend_left_behind_comes_with_n1() -> None:
     result = guarded(lambda session: pytest.fail("the body ran"), Store((AWS_LEFT,)), ScwStore())
     assert [f.code for f in result.findings] == ["GUARD-INCOMPLETE-001", "GUARD-CLEANUP-001"]
@@ -1210,7 +1207,24 @@ def test_tofus_profile_needs_the_proof_that_the_organization_was_read() -> None:
     now = phases_of()
     assert (scw_guard._tofu_env(now), now.config) == (None, None)
     now.organization_read = True
+    now.reader = reader_of(scw_tenancy(), APPLICATION, None)
     assert (scw_guard._tofu_env(now), now.config) == ((), tool_config(TOOL_PROFILE_OF_PLAN))
+
+
+def test_the_profile_of_an_administrator_needs_both_proofs_of_the_first_bootstrap() -> None:
+    # Fail closed: a missing proof is a finding, not a quiet end; nor does nobody's key pass.
+    for found, nobody, user_id, passes in (
+        ([bootstrap_finding()], True, ADMIN, True),
+        ([bootstrap_finding()], False, ADMIN, False),
+        ([], True, ADMIN, False),
+        ([], True, None, False),
+    ):
+        now = phases_of(*found)
+        now.organization_read, now.no_application = True, nobody
+        now.reader = reader_of(scw_tenancy(), None, user_id)
+        answered = scw_guard._tofu_env(now)
+        assert answered == (() if passes else (enforce_finding(),))
+        assert (now.config is not None) == passes
 
 
 @pytest.mark.parametrize(
@@ -1266,3 +1280,221 @@ def test_the_shared_object_shows_no_field() -> None:
     # dataclasses that differ, whatever their ``repr``.
     assert scw_guard._Phases.__repr__ is object.__repr__
     assert scw_guard._Phases.__eq__ is object.__eq__
+
+
+# --- the two runs of the bootstrap stage: on an administrator's key and on the plan key ---------
+
+ADMIN_DATA = ScwGuardData("plan", ORGANIZATION, PROJECT, None, 3300, 3000, ADMIN)
+APPROVAL, N1 = "GUARD-BOOTSTRAP-001", "GUARD-INCOMPLETE-001"
+BOTH_RUNS = pytest.mark.parametrize("admin", [True, False], ids=["administrator", "plan-key"])
+
+
+def bootstrap(
+    api: ScwApiStub, scw_store: ScwStore | None = None, tenancy: Tenancy | None = None
+) -> GuardOutcome:
+    source = Source(backend_facts())
+    ctx, tenancy = bootstrap_context(), tenancy or scw_tenancy()
+    return run(ctx, tenancy, Store(), source, api=api, scw_store=scw_store)
+
+
+def test_the_lists_of_both_stages_differ_in_the_phase_of_the_key_only() -> None:
+    # A later part adds its phase in one place.
+    assert scw_guard.BOOTSTRAP_ONLINE[1:] == scw_guard.ONLINE[1:]
+    assert scw_guard.BOOTSTRAP_ONLINE[0] is not scw_guard.ONLINE[0]
+
+
+@BOTH_RUNS
+def test_a_bootstrap_run_makes_exactly_the_checks_of_the_matrix_in_order(
+    monkeypatch: pytest.MonkeyPatch, admin: bool
+) -> None:
+    called = spies(monkeypatch)
+    outcome = bootstrap(first_bootstrap() if admin else ScwApiStub())
+    order = [*ORDER[:3], "bootstrap-eu", *ORDER[3:]]
+    runs = {c for c, r in BOOTSTRAP_RUNS.items() if (r.admin if admin else r.plan) == "runs"}
+    assert called == [check for check in order if check in runs]
+    assert set(order) == runs
+    assert sorted(codes(outcome)) == ([APPROVAL, N1] if admin else [N1])
+
+
+def test_the_requests_of_both_bootstrap_runs() -> None:
+    # The same closed list as on an environment; only the policies that exist differ.
+    environment, plan, admin = ScwApiStub(), ScwApiStub(), first_bootstrap()
+    run(eu_context(), scw_tenancy(), Store(), Source(backend_facts()), api=environment)
+    assert (bootstrap(plan).scaleway, plan.calls) == (ONLINE_DATA, environment.calls)
+    assert bootstrap(admin).scaleway == ADMIN_DATA
+    created = [f"/iam/v1alpha1/rules?policy_id={iam_id(n)}" for n in (19, 20)]
+    assert admin.calls == [
+        one for one in environment.calls if not one[1].startswith(tuple(created))
+    ]
+    assert set(admin.secrets) == {SECRET_KEY}
+
+
+@BOTH_RUNS
+def test_a_bootstrap_run_hands_out_the_stages_environment_only_without_n1(
+    monkeypatch: pytest.MonkeyPatch, admin: bool
+) -> None:
+    # Under N1 the helper ``run`` checks that the store is never asked.
+    def api() -> ScwApiStub:
+        return first_bootstrap() if admin else ScwApiStub()
+
+    assert bootstrap(api()).tool_env is None
+    lift_n1(monkeypatch)
+    scw_store = ScwStore()
+    outcome = bootstrap(api(), scw_store)
+    assert codes(outcome) == ([APPROVAL] if admin else [])
+    assert scw_store.materialized == [tool_config(TOOL_PROFILE_OF_PLAN)]
+    assert scw_store.asked == [(TOOL_ENV, "infra")]
+    assert (outcome.tool_env, outcome.worker is not None) == (SCW_TOOL_ENV, True)
+    # The approval, which no command asks for yet, still holds every body back.
+    ran: list[GuardedSession] = []
+    result = guarded(ran.append, Store(), ScwStore(), api(), bootstrap_context())
+    assert (exit_code_for(result.findings), result.ran, len(ran)) == (
+        (3, False, 0) if admin else (0, True, 1)
+    )
+
+
+def test_the_first_bootstrap_does_not_read_project_yaml_as_a_proof() -> None:
+    # An application_id there, of an application deleted since, and none at all are the same.
+    identities = scw_tenancy().project.identities.scaleway
+    assert identities is not None
+    bare = [one.model_copy(update={"application_id": None}) for one in identities.operators]
+    for tenancy in (scw_tenancy(), with_identities(operators=tuple(bare))):
+        outcome = bootstrap(first_bootstrap(), tenancy=tenancy)
+        assert (sorted(codes(outcome)), outcome.scaleway) == ([APPROVAL, N1], ADMIN_DATA)
+
+
+OWN = listed_key(0, **OF_ADMIN)
+POLICIES = [*iam_policies()[:2], iam_policies()[4]]
+IAM_READER = [*OPERATOR_RULES, rule("IAMReadOnly")]
+PAGES = [
+    answer(list_body("applications", [application(STRANGER)], 2)),
+    answer(list_body("applications", [application(APPLICATION)], 2)),
+]
+EMPTY_WITH_ONE = list_body("applications", [application(APPLICATION)], 0)
+BY_GROUP = policy(30, rule(*ADMIN_SETS), rule("IAMManager", deny=True), group_id=iam_id(4))
+NO_FIRST_BOOTSTRAP = [
+    pytest.param({"applications": [application(APPLICATION)]}, ["BOOTSTRAP-002"], id="exists"),
+    pytest.param({"applications": [application(STRANGER)]}, ["ORG-002"], id="foreign"),
+    pytest.param(
+        {"lists": {"ListApplications": PAGES}}, ["BOOTSTRAP-002", "ORG-002"], id="second-page"
+    ),
+    pytest.param(
+        {"lists": {"ListApplications": answer(b"", 403)}}, ["API-002"], id="applications-403"
+    ),
+    pytest.param(
+        {"lists": {"ListApplications": answer(b'{"total_count": 0}')}}, ["API-003"], id="no-field"
+    ),
+    pytest.param(
+        {"lists": {"ListApplications": answer(EMPTY_WITH_ONE)}}, ["API-003"], id="zero-with-one"
+    ),
+    # Whose secret the profile may hold beside the access_key of the administrator: each other
+    # key shows itself on the lists.
+    pytest.param({"keys": [OWN, listed_key(1)]}, ["BOOTSTRAP-002"], id="key-of-the-application"),
+    pytest.param({"keys": [OWN, listed_key(1, **OF_ADMIN)]}, ["IDENTITY-011"], id="second-key"),
+    pytest.param(
+        {"keys": [OWN, listed_key(1, **{**OF_ADMIN, "user_id": STRANGER})]}, ["ORG-003"], id="alien"
+    ),
+    *(
+        pytest.param(
+            {
+                "keys": [OWN, listed_key(1, **{**OF_ADMIN, "user_id": one})],
+                "policies": [*POLICIES, policy(31, *IAM_READER, user_id=one)],
+            },
+            ["POLICY-001"],
+            id=f"key-of-{name}",
+        )
+        for name, one in zip(("an-operator", "a-person-of-apply"), OPERATORS, strict=True)
+    ),
+    pytest.param({"keys": []}, ["API-006"], id="no-own-key"),
+    # What makes the empty list a proof.
+    *(
+        pytest.param(
+            {"policies": [policy(21, rule(*(s for s in ADMIN_SETS if s != name)), user_id=ADMIN)]},
+            ["POLICY-006"],
+            id=f"without-{name}",
+        )
+        for name in ADMIN_SETS
+    ),
+    pytest.param(
+        {"policies": [BY_GROUP], "groups": [group(4, user_ids=[ADMIN])]}, ["POLICY-005"], id="deny"
+    ),
+    pytest.param(
+        {"policies": [policy(21, project_rule(*ADMIN_SETS), user_id=ADMIN)]},
+        ["POLICY-002", "POLICY-006"],
+        id="project-scope",
+    ),
+    pytest.param({"alerts": []}, ["ALERT-001", "ALERT-001"], id="no-alerts"),
+    pytest.param({"projects": [answer(projects_body([PROJECT]))]}, ["API-006"], id="projects"),
+    pytest.param(
+        {"users": {ADMIN: answer(user_body(ADMIN, mfa=False))}}, ["MFA-003"], id="without-mfa"
+    ),
+]
+
+
+@pytest.mark.parametrize(("change", "found"), NO_FIRST_BOOTSTRAP)
+def test_any_finding_beside_the_approval_blocks_the_administrators_run(
+    monkeypatch: pytest.MonkeyPatch, change: dict[str, Any], found: list[str]
+) -> None:
+    lift_n1(monkeypatch)
+    scw_store, api = ScwStore(), first_bootstrap(**change)
+    outcome = bootstrap(api, scw_store)
+    expected = sorted([APPROVAL, *(f"GUARD-{code}" for code in found)])
+    assert sorted(codes(outcome)) == expected
+    assert exit_code_for(outcome.findings) in (1, 2)  # never 3, which asks for an approval
+    assert (outcome.scaleway, outcome.tool_env, outcome.worker) == (ADMIN_DATA, None, None)
+    assert (scw_store.materialized, scw_store.asked) == ([], [])
+    for value in (STRANGER, access_key(1), SECRET_KEY, IAM_MARK):
+        assert value not in repr(outcome)
+
+
+@pytest.mark.parametrize("given", [transport_finding("GetUser"), answer(b"", 401)])
+@BOTH_RUNS
+def test_no_answer_or_a_refused_key_ends_the_reads_of_a_bootstrap_run(
+    monkeypatch: pytest.MonkeyPatch, admin: bool, given: Any
+) -> None:
+    lift_n1(monkeypatch)
+    build: Callable[..., ScwApiStub] = first_bootstrap if admin else ScwApiStub
+    whole = build()
+    bootstrap(whole)
+    operations = list(dict.fromkeys(operation for operation, _ in whole.calls))
+    for number, operation in enumerate(operations):
+        api, scw_store = build(lists={operation: given}), ScwStore()
+        if operation == "ListProjects":
+            api = build(projects=[given])
+        outcome = bootstrap(api, scw_store)
+        assert list(dict.fromkeys(one for one, _ in api.calls)) == operations[: number + 1]
+        code = "GUARD-API-001" if isinstance(given, Finding) else "GUARD-API-004"
+        assert code in codes(outcome)
+        assert (outcome.tool_env, scw_store.materialized) == (None, [])
+
+
+def test_an_administrators_key_reads_no_organization_on_an_environment() -> None:
+    api = first_bootstrap()
+    outcome = run(eu_context(), scw_tenancy(), Store(), Source(backend_facts()), api=api)
+    assert codes(outcome) == ["GUARD-IDENTITY-001", N1]
+    assert [operation for operation, _ in api.calls] == ["GetAPIKey", "GetProject"]
+    assert outcome.scaleway == OFFLINE_DATA
+
+
+def test_the_plan_key_with_the_secret_of_an_administrator_gets_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # An access_key is no secret: the run looks like one on the plan key, needs no approval, and
+    # tofu would get the rights of the administrator. His own key on the list gives it away.
+    lift_n1(monkeypatch)
+    scw_store = ScwStore()
+    api = ScwApiStub(keys=[listed_key(), listed_key(1, **OF_ADMIN)])
+    outcome = bootstrap(api, scw_store)
+    assert codes(outcome) == ["GUARD-IDENTITY-011"]
+    assert (outcome.tool_env, outcome.worker, scw_store.materialized) == (None, None, [])
+
+
+def test_a_run_of_an_administrator_without_its_approval_is_a_bug_in_infra(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    lift_n1(monkeypatch)
+    monkeypatch.setattr(scw_guard, "check_bootstrap_run", lambda *_: ())
+    scw_store = ScwStore()
+    outcome = bootstrap(first_bootstrap(), scw_store)
+    assert (codes(outcome), outcome.tool_env) == (["GUARD-ENFORCE-001"], None)
+    assert scw_store.materialized == []

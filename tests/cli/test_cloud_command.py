@@ -64,6 +64,7 @@ from scw_guard_fixtures import (
     ADMIN,
     ALERT_MARK,
     ANSWER_SECRET,
+    APPLICATION,
     IAM_MARK,
     KEY_QUERY,
     OPERATORS,
@@ -80,11 +81,14 @@ from scw_guard_fixtures import (
     access_key,
     alert,
     answer,
+    application,
     backend_facts,
     backend_profile,
+    first_bootstrap,
     iam_id,
     iam_policies,
     key_body,
+    lift_n1,
     listed_key,
     projects_body,
     rule,
@@ -602,6 +606,7 @@ def test_a_profile_finding_of_a_scaleway_stage_without_a_value(
 
 # --- the online phase of a Scaleway stage (plan Z1.2.5m, W1, W-X2, W-N6) ----------------------
 
+N1 = "GUARD-INCOMPLETE-001"
 PROFILE_SECRET = "-".join(["5ec2e7ee", "5ec2", "4000", "8000", "00000000beef"])
 ONLINE = [
     pytest.param(
@@ -624,9 +629,12 @@ def scw_online_run(
     api: ScwApiStub,
     store: Store,
     json_mode: bool,
+    stage: tuple[str, ...] = ("--env", "eu"),
 ) -> tuple[int, str]:
-    monkeypatch.chdir(scw_repo)
-    monkeypatch.setenv("PWD", str(scw_repo))
+    """``stage`` empty: the bootstrap stage, from its directory."""
+    cwd = scw_repo if stage else scw_repo / "projects" / "shop" / "bootstrap"
+    monkeypatch.chdir(cwd)
+    monkeypatch.setenv("PWD", str(cwd))
     files = ScwFiles(**{"config.yaml": scw_config({**PLAN_FIELDS, "secret_key": PROFILE_SECRET})})
     body = Body()
 
@@ -637,7 +645,7 @@ def scw_online_run(
     source = Source(backend_facts())
     app = cloud_app(body, lambda: AwsGuardPorts(BackendFiles(), store, source), guards)
     mode = ["--json"] if json_mode else []
-    args = [*mode, "plan", "--project", "shop", "--env", "eu", "--aws-profile", "dev"]
+    args = [*mode, "plan", "--project", "shop", *stage, "--aws-profile", "dev"]
     code = main([*args, "--scw-profile", "plan"], app=app)
     out, err = capsys.readouterr()
     assert body.sessions == []
@@ -771,6 +779,35 @@ def test_the_missing_alerts_are_reported_without_a_value(
         assert codes(json.loads(output)) == expected
     else:
         assert output.count("GUARD-ALERT-001") == 2
+
+
+@pytest.mark.parametrize("json_mode", [True, False], ids=["json", "text"])
+@pytest.mark.parametrize("lifted", [False, True], ids=["n1", "every-check-done"])
+@pytest.mark.parametrize("exists", [False, True], ids=["first-bootstrap", "application-exists"])
+def test_a_bootstrap_on_the_key_of_an_administrator(
+    scw_repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    exists: bool,
+    lifted: bool,
+    json_mode: bool,
+) -> None:
+    # Exit code 3 only when the approval is all that is missing; a block beside it is 2. No body
+    # either way (``scw_online_run``), and neither the administrator nor an answer is shown.
+    if lifted:
+        lift_n1(monkeypatch)
+    api = first_bootstrap(applications=[application(APPLICATION)] if exists else [])
+    code, output = scw_online_run(scw_repo, monkeypatch, capsys, api, Store(), json_mode, ())
+    blocks = [*(["GUARD-BOOTSTRAP-002"] if exists else []), *([] if lifted else [N1])]
+    assert (code, set(api.secrets)) == (2 if blocks else 3, {PROFILE_SECRET})
+    for value in (PROFILE_SECRET, ACCESS_KEY, ANSWER_SECRET, ADMIN, APPLICATION, IAM_MARK):
+        assert value not in output
+    if json_mode:
+        envelope = json.loads(output)
+        assert sorted(codes(envelope)) == sorted(["GUARD-BOOTSTRAP-001", *blocks])
+        assert envelope["data"] is None
+    else:
+        assert all(one in output for one in ["GUARD-BOOTSTRAP-001", *blocks])
 
 
 def test_an_exception_of_the_online_phase_cleans_up_without_a_value(
