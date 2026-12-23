@@ -12,7 +12,7 @@ The leaf fields are walked here on their own, not taken from the code under test
 
 import datetime as dt
 import re
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Mapping
 from importlib.metadata import version as installed_version
 from pathlib import Path
 from typing import Annotated, Any, get_args, get_origin
@@ -520,40 +520,71 @@ SERVERLESS: AwsService = "aurora-postgresql-serverless-v2"
 EQUIVALENT_FACTS = {
     "bucket": {
         "bucket-encryption-opt-in",
+        "bucket-limits",
         "bucket-multi-az-by-region",
         "bucket-no-event-notifications",
         "bucket-no-replication",
+        "bucket-policy-allow-only",
         "bucket-private-access-by-vpc",
         "bucket-request-logs-without-identity",
     },
     "ecs": {
         "container-amd64-only",
         "container-http-only",
+        "container-logs-and-audit",
+        "container-namespace-access",
         "container-network-filtering",
         "container-no-disk-encryption",
+        "container-no-fixed-egress",
         "container-no-rollback",
+        "container-no-workload-identity",
+        "container-secrets-as-values",
+        "container-single",
         "container-size-limit",
         "container-stateless",
+        "kapsule-audit-logs-dedicated",
         "kapsule-control-plane-one-zone",
         "kapsule-kubernetes-api",
+        "kapsule-no-udp-load-balancer",
         "kapsule-node-pools",
         "kapsule-public-addresses",
+        "kapsule-static-api-key",
         "kapsule-user-updates",
         "kapsule-volumes-one-zone",
     },
-    "network": {"network-acl-between-networks", "network-gateway-zonal", "network-no-flow-logs"},
+    "network": {
+        "network-acl-between-networks",
+        "network-gateway-limits",
+        "network-gateway-zonal",
+        "network-no-flow-logs",
+        "network-no-public-access-block",
+        "network-peering-one-region",
+        "network-quotas",
+        "network-security-group-rules",
+        "network-security-groups-instances-only",
+    },
     "postgres": {
         "postgres-aws-extensions",
+        "postgres-connections",
         "postgres-daily-backups",
         "postgres-fixed-compute",
         "postgres-ha-one-data-centre",
+        "postgres-iops-limit",
+        "postgres-logs",
         "postgres-migration",
+        "postgres-no-deletion-protection",
+        "postgres-no-point-in-time-restore",
         "postgres-no-private-filter",
+        "postgres-node-limit",
+        "postgres-password-only",
         "postgres-platform-key",
+        "postgres-public-by-default",
+        "postgres-read-replicas",
         "postgres-storage-limit",
         "postgres-versions",
     },
     SERVERLESS: {
+        "serverless-sql-api-key-password",
         "serverless-sql-backups",
         "serverless-sql-extensions",
         "serverless-sql-idle",
@@ -570,23 +601,36 @@ SCALEWAY_DIFFERENCES |= {
 # Plan Z2.7b.1b: the parameters each fact concerns; every other fact concerns none of them.
 CONCERNS = {
     "bucket-encryption-opt-in": ("encryption",),
+    "bucket-limits": ("limits",),
     "bucket-multi-az-by-region": ("high-availability",),
     "bucket-no-replication": ("backups",),
     "bucket-private-access-by-vpc": ("private-network",),
     "container-network-filtering": ("private-network",),
     "container-no-disk-encryption": ("encryption",),
+    "container-no-fixed-egress": ("private-network",),
     "container-size-limit": ("limits", "size"),
     "kapsule-control-plane-one-zone": ("high-availability",),
     "kapsule-node-pools": ("size",),
     "kapsule-public-addresses": ("private-network",),
     "network-acl-between-networks": ("private-network",),
+    "network-gateway-limits": ("limits",),
     "network-gateway-zonal": ("high-availability",),
+    "network-no-public-access-block": ("private-network",),
+    "network-quotas": ("limits",),
+    "network-security-group-rules": ("private-network",),
+    "network-security-groups-instances-only": ("private-network",),
     "postgres-aws-extensions": ("versions",),
+    "postgres-connections": ("limits",),
     "postgres-daily-backups": ("backups",),
     "postgres-fixed-compute": ("size",),
     "postgres-ha-one-data-centre": ("high-availability",),
+    "postgres-iops-limit": ("limits",),
+    "postgres-no-point-in-time-restore": ("backups",),
     "postgres-no-private-filter": ("private-network",),
+    "postgres-node-limit": ("size",),
     "postgres-platform-key": ("encryption",),
+    "postgres-public-by-default": ("private-network",),
+    "postgres-read-replicas": ("limits",),
     "postgres-storage-limit": ("limits",),
     "postgres-versions": ("versions",),
     "serverless-sql-backups": ("backups",),
@@ -622,7 +666,7 @@ def test_every_boundary_names_its_adr() -> None:
 
 def test_every_difference_is_in_the_docs() -> None:
     """Review r1, condition 11: the table of docs/catalog.md has every identifier with the
-    same kind and scope."""
+    same kind and scope, and a fact with its text word for word, without the number of the ADR."""
     text = DOCS.read_text(encoding="utf-8")
     section = text.split("## Platform differences", 1)[1].split("\n## ", 1)[0]
     rows = re.findall(
@@ -630,6 +674,9 @@ def test_every_difference_is_in_the_docs() -> None:
     )
     assert {key: (kind, scope) for key, kind, scope in rows} == SCALEWAY_DIFFERENCES
     assert len(rows) == len(SCALEWAY_DIFFERENCES)
+    texts = re.findall(r"^\| `([a-z0-9-]+)` \| fact \| [^|]+ \| ([^|]+) \|", section, re.M)
+    facts = [(k, d) for k, d in CATALOGS["scaleway"].differences.items() if d.kind == "fact"]
+    assert texts == [(key, re.sub(r" \(ADR-[0-9]{3}\)", "", fact.text)) for key, fact in facts]
 
 
 def test_each_source_of_scaleway_names_what_it_says() -> None:
@@ -637,7 +684,7 @@ def test_each_source_of_scaleway_names_what_it_says() -> None:
     titles = {key: source.title for key, source in CATALOGS["scaleway"].sources.items()}
     for key, words in {
         "scw-s3-api": ("all available", "PublicAccessBlock", "Logging"),
-        "scw-audit-trail": ("Object Storage", "Not integrated yet"),
+        "scw-audit-trail": ("Object Storage", "Container Registry", "Not integrated yet"),
         "scw-bucket-ops": ("PutBucketTagging", "without limits"),
         "scw-lifecycle": ("Expiration", "NoncurrentVersionExpiration"),
         "tf-scw-bucket": ("2.92.1", "never return", "noncurrent_days", "map"),
@@ -648,6 +695,7 @@ def test_each_source_of_scaleway_names_what_it_says() -> None:
         "scw-k8s-service": ("within 30 days",),
         "aws-fargate-storage": ("1.4.0 or later",),
         "aws-fargate-network": ("up to 5 security groups",),
+        "aws-vpc-peering": ("can be in different regions",),
     }.items():
         for word in words:
             assert word in titles[key], (key, word)
@@ -673,12 +721,12 @@ OPTIONS: dict[AwsService, list[tuple[str | None, ...]]] = {
 # The state of every parameter of every option, in the order of PARAMETERS (condition S34):
 # d differs, a absent, n not-assessed, s same, - does not apply.
 STATES = {
-    ("s3", "object-storage"): "-dddd-n",
-    ("rds-postgresql", "managed-postgres"): "ndddddd",
-    ("aurora-postgresql", "managed-postgres"): "ndddddd",
+    ("s3", "object-storage"): "-dddd-d",
+    ("rds-postgresql", "managed-postgres"): "ddddddd",
+    ("aurora-postgresql", "managed-postgres"): "ddddddd",
     (SERVERLESS, "managed-postgres"): "ddddddd",
     (SERVERLESS, "serverless-sql"): "dndnddd",
-    ("vpc", "vpc"): "-d--d-n",
+    ("vpc", "vpc"): "-d--d-d",
     ("ecs", "serverless-containers"): "dn-ad-d",
     ("ecs", "kapsule"): "dd-nd-n",
 }
@@ -793,7 +841,7 @@ def test_every_equivalent_has_dated_sources() -> None:
     version, so the day it was read is all it has."""
     for key in _equivalent_sources() - {"scw-s3-api"}:
         source = CATALOGS["scaleway"].sources[key]
-        assert source.read == dt.date(2026, 12, 22), key
+        assert source.read in {dt.date(2026, 12, 22), dt.date(2026, 12, 23)}, key
         pattern = PINNED_REF if key.startswith("scw-") else r"^https://docs\.aws\.amazon\.com/\S+$"
         assert re.fullmatch(pattern, source.ref), key
 
@@ -819,12 +867,17 @@ def test_the_links_of_the_sources() -> None:
     assert [ref for ref in links if re.search(r"""["'<>@`\s]""", ref)] == []
 
 
+# What belongs to the work on the tool and not in a text a reader sees.
+INTERNAL = r"\bZ\d+\.\d+|\bdemo\b|docs/0|pilot"
+
+
 def test_the_texts_of_the_axis_equivalent() -> None:
-    """Conditions 7 and 15: no character of HTML or of a table, no price."""
+    """Conditions 7 and 15: no character of HTML or of a table, no price, no name of a task."""
     catalog = CATALOGS["scaleway"]
-    changed = {"no-policy-change-alarm", "no-stolen-key-read-detection"}
-    texts = [catalog.differences[k].text for k in changed.union(*EQUIVALENT_FACTS.values())]
-    texts += [catalog.sources[k].title for k in _equivalent_sources()]
+    facts = [d for d in catalog.differences.values() if isinstance(d, DifferenceFact)]
+    texts = [fact.text for fact in facts]
+    named = _equivalent_sources().union(*(fact.sources for fact in facts))
+    texts += [catalog.sources[key].title for key in named]
     texts += [o.note for e in EQUIVALENTS.values() for o in e.options if o.note is not None]
     texts += [state.reason for _, _, state in _states() if state.reason is not None]
     profile = [entry.text for _, _, entry in _aspects() if isinstance(entry, AspectEffect)]
@@ -835,10 +888,14 @@ def test_the_texts_of_the_axis_equivalent() -> None:
     for text in texts:
         assert not re.search(r"""[<>&"|`]""", text), text
         assert not re.search(r"\b(EUR|USD|euros?)\b|[$]|[0-9] per (hour|month)", text), text
+        assert not re.search(INTERNAL, text, re.I), text
+    for text in ("Z1.4.8 tests them", "for a Demo", "docs/03-plan", "a pilot"):
+        assert re.search(INTERNAL, text, re.I), text
 
 
 # Texts on protection, word for word (conditions 1-3, S18): a change says more or less than the
-# source, so it changes this table too.
+# source, so it changes this table too. Every protective fact is here: a sentence turned round can
+# keep its key words, so words pin only the facts that protect nothing.
 PINNED_TEXTS = {
     "bucket-request-logs-without-identity": (
         "According to the documentation, Cockpit logs each request to a bucket with the operation, "
@@ -877,19 +934,265 @@ PINNED_TEXTS = {
         "A container has at most 6 vCPU and 12,228 MB of memory, and a request lasts at most 60 "
         "minutes. A Linux task on Fargate has at most 32 vCPU and 244 GB of memory."
     ),
+    "bucket-multi-az-by-region": (
+        "The class Standard Multi-AZ keeps data in three Availability Zones of a region, but the "
+        "availability of storage classes varies by region. S3 Standard keeps data in at least "
+        "three Availability Zones."
+    ),
+    "bucket-no-replication": (
+        "Versioning and object lock are available, but the list of all available S3 requests has "
+        "none for the replication of a bucket. Amazon S3 can replicate objects to another bucket "
+        "or region automatically."
+    ),
+    "bucket-private-access-by-vpc": (
+        "Private access, enabled on a VPC for chosen Private Networks, covers every bucket of the "
+        "region and restricts nothing at the bucket: a client of the public endpoint still uses "
+        "the internet. A bucket policy can limit access to a VPC, not one Private Network. On AWS "
+        "it can also name one VPC endpoint."
+    ),
+    "container-network-filtering": (
+        "A container joins one Private Network. Its private endpoint, when enabled, takes traffic "
+        "from resources on the Private Networks of the same VPC, and its public endpoint has to be "
+        "disabled separately. The API has no field for filter rules. A Fargate task can take up to "
+        "5 security groups."
+    ),
+    "container-stateless": (
+        "A container has no persistent local storage, and Block Storage cannot be attached to it. "
+        "Tasks of Amazon ECS can use persistent Amazon EFS volumes."
+    ),
+    "kapsule-control-plane-one-zone": (
+        "Node pools can run in several zones, but the control plane is reached through a Load "
+        "Balancer in the primary zone of the region: when that zone fails, the control plane "
+        "cannot be reached, even for a cluster that spans several zones."
+    ),
+    "kapsule-public-addresses": (
+        "New clusters are in a Private Network, but by default the nodes also have public IP "
+        "addresses for outgoing traffic. Nodes without them are an option that needs a Public "
+        "Gateway. A control plane without a public IP address is not possible."
+    ),
+    "kapsule-user-updates": (
+        "Scaleway manages the control plane and provides the images of the nodes. The user is "
+        "expected to apply patches and security updates to the cluster regularly and advised to "
+        "replace each node within 30 days. AWS maintains the infrastructure under Fargate tasks."
+    ),
+    "kapsule-volumes-one-zone": (
+        "According to the documentation, a persistent volume is limited to its Availability Zone, "
+        "and an application must replicate its data between volumes in different zones. An Amazon "
+        "EFS file system can be accessed from several zones of a region."
+    ),
+    "network-acl-between-networks": (
+        "The network ACL of a VPC has stateless rules and filters only between Private Networks. "
+        "It has no rules at first, so that traffic flows freely. For traffic inside one Private "
+        "Network the documentation names security groups, for Instances only."
+    ),
+    "network-gateway-zonal": (
+        "A Public Gateway belongs to one zone and does not serve other zones when that zone fails. "
+        "Several gateways can share a Private Network, but which one a resource uses depends on "
+        "its operating system, and the pages differ on it. AWS also has NAT gateways that expand "
+        "across zones."
+    ),
+    "network-no-flow-logs": (
+        "The documentation does not describe flow logs of a VPC, and in Cockpit the VPC and "
+        "Domains and DNS have no logs. Amazon VPC has flow logs of the traffic of network "
+        "interfaces."
+    ),
+    "postgres-daily-backups": (
+        "Automatic backups run once a day and are kept for 7 days by default; both are settings. A "
+        "manual snapshot expires after 7 days by default too, while manual snapshots of RDS and "
+        "Aurora do not expire."
+    ),
+    "postgres-ha-one-data-centre": (
+        "Both nodes of a high-availability cluster are in the same data centre, in separate racks."
+        " RDS Multi-AZ keeps the standby in a different Availability Zone, and Aurora keeps copies"
+        " of the data across three."
+    ),
+    "postgres-no-private-filter": (
+        "Access to a database on a Private Network cannot be limited by address. The list of "
+        "allowed IPs applies only to the public endpoint, and by default it allows any address."
+    ),
+    "public-access-by-policy": (
+        "The list of all available S3 requests and the settings of a bucket have none to block "
+        "public access. The bucket stays private by a bucket policy without the principal *, which "
+        "a person applies from the package (ADR-029)."
+    ),
+    "serverless-sql-backups": (
+        "A backup runs automatically once a day and is kept for 7 days. The documentation does not"
+        " describe a longer retention or a restore to any point in time, which Aurora offers "
+        "within its retention period."
+    ),
+    "serverless-sql-one-region": (
+        "The list of regions in the SDK of the platform holds only fr-par (Paris) for Serverless "
+        "SQL Databases."
+    ),
+    "serverless-sql-public-access": (
+        "Access can be limited by address with a condition of an IAM policy, and the condition "
+        "supports only public IP addresses."
+    ),
+    "bucket-policy-allow-only": (
+        "According to the documentation, a policy of version 2023-04-17 only allows: Deny "
+        "statements are useless, and an unlisted principal loses access. IAM must allow the "
+        "request too. A principal is a user or an application of Scaleway, or *. On AWS, IAM and "
+        "bucket policies of one account add up."
+    ),
+    "container-no-fixed-egress": (
+        "According to the documentation, it is not possible to guarantee static IP addresses for a "
+        "container, and an external service has to allow all IP prefixes of Scaleway instead. A "
+        "task of Amazon ECS can use the fixed address of a NAT gateway."
+    ),
+    "container-no-rollback": (
+        "Versions and automatic rollback are not supported. After a failed deployment the previous "
+        "container serves requests for up to 24 hours; then no requests are served until a "
+        "deployment succeeds. Amazon ECS has an option that rolls a failed deployment back "
+        "automatically."
+    ),
+    "container-no-workload-identity": (
+        "The API has no field that gives the code of a container an identity, so access to other "
+        "services needs an API key. An API key does not expire by default; a maximum duration of "
+        "the organization applies to new keys only. A task role of Amazon ECS gives credentials to "
+        "the containers of a task."
+    ),
+    "container-secrets-as-values": (
+        "According to the documentation, secrets are environment variables with a value entered "
+        "for the container or its namespace, not linked with Secret Manager yet. Amazon ECS can "
+        "reference secrets in AWS Secrets Manager."
+    ),
+    "container-namespace-access": (
+        "A private container is called with an IAM API key in a header, and a condition of the "
+        "policy names a namespace, not one container. Creating a namespace also creates an IAM "
+        "application with full access to Container Registry and to Messaging and Queuing."
+    ),
+    "container-logs-and-audit": (
+        "The logs of a container go to Cockpit and are kept for 7 days by default, a setting from "
+        "1 to 1825 days. According to the documentation, Serverless Containers is integrated with "
+        "Audit Trail, but Container Registry is not yet."
+    ),
+    "kapsule-audit-logs-dedicated": (
+        "The audit logs of the Kubernetes API are only available for a cluster with a dedicated "
+        "control plane, and a downgrade to a shared one disables them."
+    ),
+    "kapsule-static-api-key": (
+        "To read secrets from Secret Manager in a cluster, the documentation stores an API key of "
+        "Scaleway in a secret of the cluster. An API key does not expire by default; a maximum "
+        "duration of the organization applies to new keys only."
+    ),
+    "postgres-no-point-in-time-restore": (
+        "The public API has no operation that restores a database to a point in time: it returns "
+        "to a backup or snapshot that is still kept, by default one per day. RDS and Aurora "
+        "restore to any point in time within the retention period."
+    ),
+    "postgres-migration": (  # it protects nothing here, but it says how the source is reached
+        "Data comes in with a dump and restore, with downtime, or with logical replication into "
+        "PostgreSQL 16 or higher. The replication reaches the source database through a public "
+        "interface, even when the target has a private endpoint."
+    ),
+    "postgres-public-by-default": (
+        "According to the OpenTofu provider, an instance gets a public endpoint when no Private "
+        "Network is given, and a clone or a restore from a snapshot first gets one too. By default "
+        "it allows any address."
+    ),
+    "postgres-password-only": (
+        "A user of a database has a name and a password. The public API has no field for a login "
+        "with IAM or Kerberos, for an automatic rotation of the password or for a link to Secret "
+        "Manager. RDS and Aurora also have a login with IAM."
+    ),
+    "postgres-no-deletion-protection": (
+        "The public API has no field that protects an instance against deletion. According to the "
+        "documentation, backups and snapshots remain after the instance is deleted, until they "
+        "expire or are deleted too. RDS refuses to delete an instance, and Aurora a cluster, with "
+        "deletion protection turned on."
+    ),
+    "postgres-logs": (
+        "According to the documentation, the parameter log_statement is set to none, and the "
+        "extension pgaudit can record more. Logs are in Cockpit and are kept for 7 days by "
+        "default, a setting from 1 to 1825 days."
+    ),
+    "serverless-sql-api-key-password": (
+        "The login of a database is the identifier of an IAM user or application and the password "
+        "is its secret API key."
+    ),
+    "network-security-groups-instances-only": (
+        "Security groups are for Instances and belong to one zone. An Instance detached from its "
+        "group returns to the default group of the zone, which is stateless when Scaleway creates "
+        "it. On AWS a security group can also protect a database of RDS."
+    ),
+    "network-security-group-rules": (
+        "A rule of a security group names a range of IP addresses; the API has no field for "
+        "another security group, as AWS has. A Private Network interface takes one stateful group, "
+        "which is set with the API or the CLI, not in the console."
+    ),
+    "network-no-public-access-block": (
+        "The public API of VPC has no setting that blocks access from the internet, and a database "
+        "can have a public and a private endpoint at once. AWS has VPC Block Public Access for the "
+        "VPCs of an account."
+    ),
+    "network-peering-one-region": (
+        "Two VPCs can only be peered in the same region. AWS also peers VPCs across regions."
+    ),
 }
 
 
 def test_the_texts_on_protection_say_what_the_source_says() -> None:
     differences = CATALOGS["scaleway"].differences
     for key, words in {
-        "bucket-multi-az-by-region": ("in three Availability Zones", "at least three"),
-        "container-network-filtering": ("one Private Network", "up to 5 security groups"),
-        "container-no-rollback": ("up to 24 hours",),
-        "kapsule-control-plane-one-zone": ("in the primary zone", "cannot be reached"),
-        "kapsule-public-addresses": ("by default", "public IP address is not possible"),
-        "kapsule-user-updates": ("expected to apply patches and security updates", "30 days"),
-        "kapsule-volumes-one-zone": ("limited to its Availability Zone", "must replicate"),
+        "bucket-tags-map": ("at most 10 per bucket", "50 tags"),
+        "bucket-limits": (
+            "at most 5 TB",
+            "1,000 parts",
+            "100 buckets",
+            "3,000 GET or HEAD",
+            "1,000 other",
+            "48.8 TiB",
+            "10,000 parts and 10,000 buckets",
+        ),
+        "container-single": ("one image", "no field for a second one"),
+        "kapsule-no-udp-load-balancer": ("does not support UDP",),
+        "postgres-storage-limit": (
+            "15 TB",
+            "17 September 2026 (fr-par) gives 10,000 GB",
+            "64 TiB",
+            "256 TiB",
+        ),
+        "postgres-iops-limit": ("5,000 or 15,000 IOPS",),
+        "postgres-node-limit": (
+            "17 September 2026",
+            "48 vCPU and 256 GB",
+            "of memory and requires high availability",
+            "32 vCPU and 128 GB",
+            "192 vCPU and 1,536 GiB",
+        ),
+        "postgres-connections": (
+            "100 by default, from 50 to 10,000",
+            "needs a restart",
+            "17 September 2026",
+            "up to 5,000",
+        ),
+        "postgres-read-replicas": (
+            "at most 3 read replicas",
+            "promoted by hand",
+            "15 read replicas",
+            "15 Aurora Replicas",
+        ),
+        "postgres-versions": (
+            "14 (end of life on 12 November 2026)",
+            "15, 16 and 17",
+            "not 18",
+            "17 September 2026",
+        ),
+        "network-gateway-limits": (
+            "10 Gbps",
+            "100,000 packets",
+            "only IPv4",
+            "100 Gbps and 10 million",
+        ),
+        "network-quotas": (
+            "100 Private Networks",
+            "255",
+            "512 Instances",
+            "50 DNS requests",
+            "200 subnets",
+            "per network interface, 1,024 packets",
+            "No limit of custom routes is given.",
+        ),
     }.items():
         assert [word for word in words if word not in differences[key].text] == [], key
     assert {key: differences[key].text for key in PINNED_TEXTS} == PINNED_TEXTS
@@ -899,44 +1202,160 @@ def test_the_texts_on_protection_say_what_the_source_says() -> None:
         assert {"scw-bucket-logs", "scw-log-retention"} <= set(entry.sources)
 
 
+def _protective(concerns: Mapping[str, tuple[str, ...]], outside: Mapping[str, str]) -> set[str]:
+    """The facts about a parameter of a protective aspect, or with such an aspect by name."""
+    parameters = frozenset().union(*PROTECTION_PARAMETERS.values())
+    found = {key for key, concerned in concerns.items() if parameters & set(concerned)}
+    return found | {key for key, place in outside.items() if place in PROTECTION_PARAMETERS}
+
+
+def test_every_protective_fact_is_pinned_word_for_word() -> None:
+    """The tables CONCERNS and OUTSIDE equal the catalogue in tests of their own."""
+    hit = _protective({"a": ("backups", "size"), "b": ("limits",)}, {"c": "security", "d": "tags"})
+    assert hit == {"a", "c"}
+    assert _protective(CONCERNS, OUTSIDE) - set(PINNED_TEXTS) == set()
+
+
 # The effects of a profile in the order of its aspects (n neutral, l loss, u unknown). There is no
 # gain: a gain needs a reason with a source here, and no fact about the aspect (S22).
 PROFILES = {
     (SERVERLESS, "managed-postgres"): "nnnllll",
     (SERVERLESS, "serverless-sql"): "llnnlll",
-    ("ecs", "serverless-containers"): "lnnnllu",
-    ("ecs", "kapsule"): "nllllll",
+    ("ecs", "serverless-containers"): "lnnnlll",
+    ("ecs", "kapsule"): "lllllll",
 }
-FIT = "container-amd64-only, container-http-only, container-stateless"
+FIT = (
+    "container-amd64-only, container-http-only, container-no-fixed-egress, container-single, "
+    "container-size-limit, container-stateless"
+)
 LESS = "availability, durability, outside-infra, security"
 # Aspects, conditions and weaker of each option chosen from several (S21, S29, P4).
 RECOMMENDED = [
-    [SERVERLESS, "fewest-changes", "managed-postgres", "compatibility, migration", "-", "-"],
-    [SERVERLESS, "most-managed", "serverless-sql", "operations, scaling", "-", LESS],
+    [
+        SERVERLESS,
+        "fewest-changes",
+        "managed-postgres",
+        "compatibility, migration",
+        "postgres-node-limit",
+        "-",
+    ],
+    [
+        SERVERLESS,
+        "most-managed",
+        "serverless-sql",
+        "operations, scaling",
+        "serverless-sql-scaling",
+        LESS,
+    ],
     ["ecs", "fewest-changes", "serverless-containers", "migration", FIT, "-"],
     ["ecs", "most-managed", "serverless-containers", "operations, scaling", FIT, "-"],
 ]
 # Every fact outside the parameters: its protective aspect, or why it protects nothing. A new one
 # joins one of them (S36 and condition 5 of the security review of part b).
 OUTSIDE = {
+    "bucket-policy-allow-only": "security",
     "bucket-request-logs-without-identity": "security",
+    "container-logs-and-audit": "security",
+    "container-namespace-access": "security",
+    "container-no-rollback": "availability",
+    "container-no-workload-identity": "security",
+    "container-secrets-as-values": "security",
     "container-stateless": "durability",
+    "kapsule-audit-logs-dedicated": "security",
+    "kapsule-static-api-key": "security",
     "kapsule-user-updates": "security",
     "kapsule-volumes-one-zone": "durability",
     "network-no-flow-logs": "security",
+    "network-peering-one-region": "availability",
     "no-policy-change-alarm": "security",
     "no-stolen-key-read-detection": "security",
+    "postgres-logs": "security",
+    "postgres-no-deletion-protection": "durability",
+    "postgres-password-only": "security",
     "public-access-by-policy": "security",
+    "serverless-sql-api-key-password": "security",
     "serverless-sql-one-region": "availability",
     "bucket-no-event-notifications": "notifications",
     "bucket-tags-map": "tags",
     "container-amd64-only": "architecture of the image",
     "container-http-only": "protocol",
-    "container-no-rollback": "deployment",
+    "container-single": "deployment",
     "kapsule-kubernetes-api": "deployment",
+    "kapsule-no-udp-load-balancer": "protocol",
     "postgres-migration": "migration",
     "serverless-sql-migration": "migration",
     "serverless-sql-session-features": "features of a session",
+}
+# The text of every aspect that is not protective, word for word: a reader sees it next to a
+# recommendation, and a sentence turned round can keep its key words.
+PROFILE_TEXTS = {
+    ("managed-postgres", "compatibility"): (
+        "For strict compatibility with all features of PostgreSQL the documentation names this "
+        "service instead of Serverless SQL Databases. Features of AWS alone, such as its "
+        "extensions, are listed with the differences."
+    ),
+    ("managed-postgres", "migration"): (
+        "Data comes in with a dump and restore, or without downtime with logical replication "
+        "into PostgreSQL 16 or higher."
+    ),
+    ("managed-postgres", "operations"): (
+        "A managed service: Scaleway provisions the database and handles its high availability "
+        "and automated backups."
+    ),
+    ("managed-postgres", "scaling"): (
+        "The node type is changed by hand, with several seconds of unavailability. Aurora "
+        "serverless scales and pauses by itself."
+    ),
+    ("serverless-sql", "compatibility"): (
+        "Temporary tables and PREPARE TRANSACTION are not supported. LISTEN, NOTIFY and advisory "
+        "locks work without a guarantee, so code that relies on them has to change."
+    ),
+    ("serverless-sql", "migration"): (
+        "Subscriptions cannot be created, so logical replication cannot bring the data in. The "
+        "methods described use pg_dump and pg_restore and suit databases below about 100 GB."
+    ),
+    ("serverless-sql", "operations"): (
+        "A fully managed database that scales its storage and compute; backups run automatically "
+        "every day."
+    ),
+    ("serverless-sql", "scaling"): (
+        "Compute follows the load by itself and stops when no query comes, as Aurora serverless "
+        "does. The maximum is lower: 15 vCPU with 4 GB of memory each."
+    ),
+    ("serverless-containers", "compatibility"): (
+        "The service must be one container of at most 6 vCPU and 12,228 MB, handle requests over "
+        "HTTP, HTTP/2, WebSockets or gRPC, need no persistent local storage and no fixed "
+        "outgoing address, and have an image for linux/amd64."
+    ),
+    ("serverless-containers", "migration"): (
+        "The task definition is not used: its values, such as the port and memory, have to be "
+        "entered again as settings of the container. An image that meets the conditions is used "
+        "as it is, from Container Registry in the same project or from a public registry. There "
+        "is no server to provision."
+    ),
+    ("serverless-containers", "operations"): (
+        "There are no servers to provision, scale or maintain, as with Fargate."
+    ),
+    ("serverless-containers", "scaling"): (
+        "The platform starts and stops instances of the container with the load. Amazon ECS "
+        "changes the number of tasks automatically by scaling policies."
+    ),
+    ("kapsule", "compatibility"): (
+        "A Load Balancer service takes TCP traffic but not UDP. A cluster may have ARM nodes, "
+        "and a stateful application can use persistent volumes."
+    ),
+    ("kapsule", "migration"): (
+        "The task definition has to be written again for Kubernetes, and a cluster with its node "
+        "pools has to be created first."
+    ),
+    ("kapsule", "operations"): (
+        "Scaleway manages the control plane, but the user applies the patches and updates of the "
+        "cluster and replaces its nodes. Fargate has no servers to maintain."
+    ),
+    ("kapsule", "scaling"): (
+        "The user chooses the type and number of the nodes of a pool, or the minimum and maximum "
+        "for its autoscaling. Fargate has no servers to choose or scale."
+    ),
 }
 
 
@@ -962,14 +1381,7 @@ def test_the_profiles_and_the_recommendations() -> None:
                 assert row[2:] == [equivalent.options[0].id, "-", "-", "-"], service
     assert (effects, chosen) == (PROFILES, RECOMMENDED)
     texts = {(o.id, aspect): e.text for o, aspect, e in _aspects() if isinstance(e, AspectEffect)}
-    for key, words in {
-        ("managed-postgres", "compatibility"): "are listed with the differences",
-        ("managed-postgres", "migration"): "PostgreSQL 16 or higher",
-        ("serverless-sql", "migration"): "below about 100 GB",
-        ("serverless-sql", "scaling"): "15 vCPU with 4 GB of memory each",
-        ("serverless-containers", "migration"): "have to be entered again",
-    }.items():
-        assert words in texts[key], key
+    assert texts == PROFILE_TEXTS
     table = DOCS.read_text(encoding="utf-8").split("| AWS service | Priority |", 1)[1]
     rows = table.split("\n\n", 1)[0].replace("`", "").replace("\u2013", "-").splitlines()[2:]
     assert [row.strip("| ").split(" | ") for row in rows] == chosen
@@ -988,35 +1400,43 @@ def test_every_fact_outside_the_parameters_has_its_place() -> None:
             assert set(entry.differences) & facts == belong, (option.id, aspect)
 
 
+# The rows about logs, by name. The one about the audit logs of a cluster is not here: they are its
+# subject.
+LOG_ROWS = (
+    "bucket-request-logs-without-identity",
+    "container-logs-and-audit",
+    "network-no-flow-logs",
+    "no-policy-change-alarm",
+    "no-stolen-key-read-detection",
+    "postgres-logs",
+)
+
+
 def test_the_prose_of_the_docs() -> None:
     """Conditions 1 and 14: the rows about logs promise and deny no more than the catalogue; the
     number of entries and the rule of full are the ones of the data."""
     docs = DOCS.read_text(encoding="utf-8")
     assert f"({len(SCALEWAY_DIFFERENCES)} entries)" in docs
     assert "of the scope `platform`; every [parameter](#parameters) is `same`;" in docs
-    for key in list(PINNED_TEXTS)[:3]:
+    for key in LOG_ROWS:
         (row,) = re.findall(rf"^\| `{key}` .*$", docs, re.M)
-        words = r"audit(?! trail)|immutable|complete|cannot be detected|access logs|later"
-        assert not re.search(words, row.replace("scw-audit-trail", ""), re.I), key
-    # Encryption of a database is an option: the row and the title say no more than the text.
-    assert (
-        "| `postgres-platform-key` | fact | `postgres` | encryption at rest is an option, "
-        "activated for an instance and never disabled again, with a key Scaleway manages; the "
-        "documentation does not describe your own key; no encryption of logical backups | "
-        "`scw-rdb-concepts` |"
-    ) in docs
+        # pgaudit is the name of an extension, not a promise of audit logs.
+        words = r"(?<!pg)audit(?! trail)|immutable|complete|cannot be detected|access logs|later"
+        row = row.replace(f"`{key}`", "").replace("scw-audit-trail", "")
+        assert not re.search(words, row, re.I), key
     # Condition Bb2 and the reasons of the parameters that do not apply.
     for sentence in (
         "It does not say what `infra` sets,",
-        "for `s3` the size of an object, the number of buckets and the rate of requests; for the "
-        "databases the storage and the connections; for `vpc` the numbers of networks, routes and "
-        "rules of a network ACL; for `ecs` the vCPU and memory of a task and the duration of a "
-        "request.",
+        "for `s3` the size of an object, the parts of an upload, the number of buckets and the "
+        "rate of requests;",
+        "for the databases the storage and its IOPS, the connections and the read replicas;",
+        "for `vpc` the numbers of networks, routes, rules of a network ACL and resources in a "
+        "network, the throughput and packets of the gateway and the DNS requests;",
+        "for `ecs` the vCPU and memory of a task and the duration of a request.",
         "| `s3`: a bucket has no size to choose; `vpc`: a network has no class |",
         "| `vpc`: holds no data; `ecs`: the data of a service lie in other services |",
         "| encryption at rest and its key | `vpc`: holds no data |",
         "| `s3`, `vpc`, `ecs`: no engine with versions to choose |",
-        "| `ecs` | no encryption at rest of the filesystem of a container |",
         "`milestone` and `parameters` equal to `null` |",
         # Conditions S27, S37 and Ac7.
         "are an assessment of the authors of the catalogue**: they weigh only the aspects below, "
@@ -1031,13 +1451,15 @@ def test_the_prose_of_the_docs() -> None:
         "When the first option has `loss` or `unknown` and another one has `neutral`, the "
         "catalogue does not load.",
         "`conditions` are facts a service must fit before the recommendation holds",
+        "`durability` covers `backups`, the durability of data, such as local storage and volumes, "
+        "and the protection of an instance against deletion;",
         "with a `loss` of `compatibility` cannot be recommended for `fewest-changes` without them",
-        "| nodes have public IP addresses by default, for outgoing traffic; the control plane "
-        "always has one |",
     ):
         assert sentence in docs, sentence
+    # Encryption of a database is an option: the title says no more than the text.
     assert CATALOGS["scaleway"].sources["scw-rdb-concepts"].title == (
         "Scaleway Managed Databases concepts: allowed IPs only for public endpoints, open to any "
         "address by default; encryption at rest an option activated per instance, never disabled "
-        "again, with a key Scaleway manages; no encryption of logical backups"
+        "again, with a key Scaleway manages; no encryption of logical backups; Block Storage with "
+        "5,000 and 15,000 IOPS"
     )
