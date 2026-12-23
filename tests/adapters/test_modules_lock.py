@@ -9,6 +9,7 @@ from collections.abc import Mapping
 from pathlib import Path
 
 import pytest
+from ruamel.yaml import YAML
 
 import infra
 from infra.adapters import modules_lock
@@ -120,6 +121,29 @@ def test_the_reader_takes_the_file_of_the_package() -> None:
     assert load_modules_lock() == parse_modules_lock(packaged)
     assert all(package.repository == REPOSITORY for package in load_modules_lock().values())
     assert load_modules_lock() is load_modules_lock()
+
+
+def test_a_lock_in_the_working_directory_is_not_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Security S2, W11: a client repository cannot bring its own packages.
+    packaged = parse_modules_lock((SRC / LOCK_FILE).read_bytes())
+    planted = VALID.replace(DIGEST, "sha256:" + "cd" * 32).encode()
+    for place in (tmp_path, tmp_path / "infra", tmp_path / "src" / "infra"):
+        place.mkdir(parents=True, exist_ok=True)
+        (place / LOCK_FILE).write_bytes(planted)
+    monkeypatch.chdir(tmp_path)
+    assert load_modules_lock() == packaged != parse_modules_lock(planted)
+
+
+def test_an_interruption_is_not_a_broken_lock(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Security S7: Ctrl+C passes the reader.
+    def interrupted(*_: object) -> None:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(YAML, "load", interrupted)
+    with pytest.raises(KeyboardInterrupt):
+        parse_modules_lock(VALID.encode())
 
 
 def test_a_missing_file_is_an_error_and_is_not_remembered(monkeypatch: pytest.MonkeyPatch) -> None:
