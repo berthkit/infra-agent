@@ -1047,9 +1047,9 @@ PINNED_TEXTS = {
     ),
     "container-no-workload-identity": (
         "The API has no field that gives the code of a container an identity, so access to other "
-        "services needs an API key. An API key does not expire by default, unless the organization "
-        "sets a maximum duration. A task role of Amazon ECS gives credentials to the containers of "
-        "a task."
+        "services needs an API key. An API key does not expire by default; a maximum duration of "
+        "the organization applies to new keys only. A task role of Amazon ECS gives credentials to "
+        "the containers of a task."
     ),
     "container-secrets-as-values": (
         "According to the documentation, secrets are environment variables with a value entered "
@@ -1072,8 +1072,8 @@ PINNED_TEXTS = {
     ),
     "kapsule-static-api-key": (
         "To read secrets from Secret Manager in a cluster, the documentation stores an API key of "
-        "Scaleway in a secret of the cluster. An API key does not expire by default, unless the "
-        "organization sets a maximum duration."
+        "Scaleway in a secret of the cluster. An API key does not expire by default; a maximum "
+        "duration of the organization applies to new keys only."
     ),
     "postgres-no-point-in-time-restore": (
         "The public API has no operation that restores a database to a point in time: it returns "

@@ -728,7 +728,7 @@ differences:
     kind: "fact"
     scope: "ecs"
     concerns: []
-    text: "The API has no field that gives the code of a container an identity, so access to other services needs an API key. An API key does not expire by default, unless the organization sets a maximum duration. A task role of Amazon ECS gives credentials to the containers of a task."
+    text: "The API has no field that gives the code of a container an identity, so access to other services needs an API key. An API key does not expire by default; a maximum duration of the organization applies to new keys only. A task role of Amazon ECS gives credentials to the containers of a task."
     sources: ["aws-ecs-task-role", "scw-api-key-expiry", "scw-container-api"]
   container-secrets-as-values:
     kind: "fact"
@@ -802,7 +802,7 @@ differences:
     kind: "fact"
     scope: "ecs"
     concerns: []
-    text: "To read secrets from Secret Manager in a cluster, the documentation stores an API key of Scaleway in a secret of the cluster. An API key does not expire by default, unless the organization sets a maximum duration."
+    text: "To read secrets from Secret Manager in a cluster, the documentation stores an API key of Scaleway in a secret of the cluster. An API key does not expire by default; a maximum duration of the organization applies to new keys only."
     sources: ["scw-api-key-expiry", "scw-k8s-secrets"]
   kapsule-user-updates:
     kind: "fact"
