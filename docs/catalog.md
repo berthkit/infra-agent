@@ -263,7 +263,7 @@ The section `differences` says what a platform does differently from the others,
 
 A test compares the identifiers, kinds and scopes of the catalogue with the table below, so a new entry changes the file, the test and this page in one pull request.
 
-**The EU provider** (63 entries):
+**The EU provider** (73 entries):
 
 | Identifier | Kind | Scope | Text | Sources |
 | --- | --- | --- | --- | --- |
@@ -312,15 +312,25 @@ A test compares the identifiers, kinds and scopes of the catalogue with the tabl
 | `no-stolen-key-read-detection` | fact | `bucket` | the tool does not detect a read of data with a stolen key: according to the documentation, the request logs (kept for 7 days by default) hold no identity and no access key, and Object Storage is not in Audit Trail | `scw-audit-trail`, `scw-bucket-logs`, `scw-log-retention` |
 | `object-acl-checked-by-policy` | boundary | `bucket` | a public ACL on an object in a private bucket is caught only by the Rego policy on the plan and by the bucket policy | – |
 | `postgres-aws-extensions` | fact | `postgres` | no `aws_commons`, `aws_lambda`, `aws_s3` (RDS and Aurora), `apg_plan_mgmt` or `aws_ml` (Aurora) | `aws-aurora-extensions`, `aws-rds-extensions`, `scw-rdb-extensions` |
-| `postgres-daily-backups` | fact | `postgres` | an automatic backup once a day, kept for 7 days by default (both are settings); the documentation does not describe a restore to any point in time | `aws-aurora-restore`, `aws-rds-restore`, `scw-rdb-backups` |
+| `postgres-connections` | fact | `postgres` | `max_connections` is 100 by default, from 50 to 10,000, and a change needs a restart (recorded API answer) | `aws-aurora-connections`, `aws-aurora-serverless-capacity`, `aws-rds-quotas`, `scw-rdb-engines` |
+| `postgres-daily-backups` | fact | `postgres` | an automatic backup once a day, kept for 7 days by default (both are settings); a manual snapshot also expires after 7 days by default | `aws-aurora-snapshots`, `aws-rds-snapshots`, `scw-rdb-backups`, `scw-rdb-snapshots` |
 | `postgres-fixed-compute` | fact | `postgres` | the node type is changed by hand; the documentation does not describe automatic scaling or pausing | `aws-aurora-pause`, `aws-aurora-serverless`, `scw-rdb-nodes` |
 | `postgres-ha-one-data-centre` | fact | `postgres` | both nodes of a high-availability cluster are in one data centre | `aws-aurora-storage`, `aws-rds-standby`, `scw-rdb-faq` |
+| `postgres-iops-limit` | fact | `postgres` | Block Storage with 5,000 or 15,000 IOPS | `scw-rdb-concepts` |
+| `postgres-logs` | fact | `postgres` | according to the documentation, `log_statement` is set to `none`; logs in Cockpit are kept for 7 days by default (a setting from 1 to 1825) | `scw-log-retention`, `scw-rdb-logs` |
 | `postgres-migration` | fact | `postgres` | dump and restore, or logical replication into PostgreSQL 16 or higher, which reaches the source through a public interface | `scw-rdb-migration`, `scw-rdb-replication` |
+| `postgres-no-deletion-protection` | fact | `postgres` | no field protects an instance against deletion; according to the documentation, backups and snapshots remain until they expire or are deleted | `aws-aurora-deletion`, `aws-rds-deletion`, `scw-rdb-api`, `scw-rdb-backups`, `scw-rdb-snapshots` |
+| `postgres-no-point-in-time-restore` | fact | `postgres` | no operation of the API restores to a point in time, only to a backup or snapshot that is still kept | `aws-aurora-restore`, `aws-rds-restore`, `scw-rdb-api`, `scw-rdb-backups` |
 | `postgres-no-private-filter` | fact | `postgres` | no limit of access by address on a Private Network; the allowed IPs of the public endpoint start with any address | `scw-rdb-concepts`, `scw-rdb-faq` |
+| `postgres-node-limit` | fact | `postgres` | at most 48 vCPU and 256 GB of memory, only with high availability; 32 vCPU and 128 GB in the second generation (recorded API answer) | `aws-aurora-classes`, `aws-rds-classes`, `scw-rdb-node-types` |
+| `postgres-password-only` | fact | `postgres` | a user has a name and a password; no field for a login with IAM or Kerberos, an automatic rotation or Secret Manager | `aws-aurora-iam-login`, `aws-rds-iam-login`, `scw-rdb-api` |
 | `postgres-platform-key` | fact | `postgres` | encryption at rest is an option, activated for an instance and never disabled again, with a key Scaleway manages; the documentation does not describe your own key; no encryption of logical backups | `scw-rdb-concepts` |
-| `postgres-storage-limit` | fact | `postgres` | a volume of at most 15 TB that cannot be made smaller | `aws-aurora-limits`, `aws-rds-storage`, `scw-rdb-volumes` |
-| `postgres-versions` | fact | `postgres` | updates are described for PostgreSQL 16 and 17, without a full list of versions | `aws-aurora-extensions`, `aws-rds-extensions`, `scw-rdb-versions` |
+| `postgres-public-by-default` | fact | `postgres` | a public endpoint when no Private Network is given, and at first after a clone or a restore from a snapshot; it allows any address by default | `scw-rdb-concepts`, `scw-rdb-provider` |
+| `postgres-read-replicas` | fact | `postgres` | at most 3 read replicas, in the region and with the node type of the main node, promoted by hand | `aws-aurora-replicas`, `aws-rds-quotas`, `scw-rdb-api`, `scw-rdb-replicas` |
+| `postgres-storage-limit` | fact | `postgres` | a volume of at most 15 TB by the documentation and 10,000 GB by the recorded API answer; it cannot be made smaller | `aws-aurora-limits`, `aws-rds-storage`, `scw-rdb-node-types`, `scw-rdb-volumes` |
+| `postgres-versions` | fact | `postgres` | PostgreSQL 14 (end of life on 12 November 2026), 15, 16 and 17, not 18 (recorded API answer) | `aws-aurora-extensions`, `aws-rds-extensions`, `scw-rdb-engines`, `scw-rdb-upgrade` |
 | `public-access-by-policy` | fact | `bucket` | the list of S3 requests and the settings of a bucket have none to block public access; the bucket stays private by a bucket policy without `*`, which a person applies from the package | `scw-bucket-settings`, `scw-s3-api` |
+| `serverless-sql-api-key-password` | fact | `aurora-postgresql-serverless-v2` | the login is an IAM identifier and the password its secret API key | `scw-sql-concepts` |
 | `serverless-sql-backups` | fact | `aurora-postgresql-serverless-v2` | a backup once a day kept for 7 days; the documentation does not describe a longer retention or a restore to any point in time | `aws-aurora-restore`, `scw-sql-backups` |
 | `serverless-sql-extensions` | fact | `aurora-postgresql-serverless-v2` | no extensions of AWS, `dblink` or `postgres_fdw`; `pg_cron` needs a minimum of 1 vCPU | `aws-aurora-extensions`, `scw-sql-extensions` |
 | `serverless-sql-idle` | fact | `aurora-postgresql-serverless-v2` | idle after 5 minutes without a query, then a delay of a few seconds; a minimum of 1 vCPU avoids it | `aws-aurora-pause`, `scw-sql-faq`, `scw-sql-overview` |
@@ -354,10 +364,10 @@ A `boundary` is a limit of the tool, so it is shown but lowers no value. A lack 
 | AWS service | Option | Target | Value | Component | Milestone | Facts |
 | --- | --- | --- | --- | --- | --- | --- |
 | `s3` | `object-storage` | Object Storage | partial | `bucket` | `MD.3` | `bucket-encryption-opt-in`, `bucket-limits`, `bucket-multi-az-by-region`, `bucket-no-event-notifications`, `bucket-no-replication`, `bucket-policy-allow-only`, `bucket-private-access-by-vpc`, `bucket-request-logs-without-identity`, `bucket-tags-map`, `no-policy-change-alarm`, `no-stolen-key-read-detection`, `public-access-by-policy` |
-| `rds-postgresql` | `managed-postgres` | Managed Database for PostgreSQL | partial | `postgres` | `MD.6` | `postgres-aws-extensions`, `postgres-daily-backups`, `postgres-ha-one-data-centre`, `postgres-migration`, `postgres-no-private-filter`, `postgres-platform-key`, `postgres-storage-limit`, `postgres-versions` |
-| `aurora-postgresql` | `managed-postgres` | Managed Database for PostgreSQL | partial | `postgres` | `MD.6` | `postgres-aws-extensions`, `postgres-daily-backups`, `postgres-ha-one-data-centre`, `postgres-migration`, `postgres-no-private-filter`, `postgres-platform-key`, `postgres-storage-limit`, `postgres-versions` |
-| `aurora-postgresql-serverless-v2` | `managed-postgres` | Managed Database for PostgreSQL | partial | `postgres` | `MD.6` | `postgres-aws-extensions`, `postgres-daily-backups`, `postgres-fixed-compute`, `postgres-ha-one-data-centre`, `postgres-migration`, `postgres-no-private-filter`, `postgres-platform-key`, `postgres-storage-limit`, `postgres-versions` |
-| `aurora-postgresql-serverless-v2` | `serverless-sql` | Serverless SQL Database | partial | – | – | `serverless-sql-backups`, `serverless-sql-extensions`, `serverless-sql-idle`, `serverless-sql-migration`, `serverless-sql-one-region`, `serverless-sql-public-access`, `serverless-sql-scaling`, `serverless-sql-session-features` |
+| `rds-postgresql` | `managed-postgres` | Managed Database for PostgreSQL | partial | `postgres` | `MD.6` | `postgres-aws-extensions`, `postgres-connections`, `postgres-daily-backups`, `postgres-ha-one-data-centre`, `postgres-iops-limit`, `postgres-logs`, `postgres-migration`, `postgres-no-deletion-protection`, `postgres-no-point-in-time-restore`, `postgres-no-private-filter`, `postgres-node-limit`, `postgres-password-only`, `postgres-platform-key`, `postgres-public-by-default`, `postgres-read-replicas`, `postgres-storage-limit`, `postgres-versions` |
+| `aurora-postgresql` | `managed-postgres` | Managed Database for PostgreSQL | partial | `postgres` | `MD.6` | `postgres-aws-extensions`, `postgres-connections`, `postgres-daily-backups`, `postgres-ha-one-data-centre`, `postgres-iops-limit`, `postgres-logs`, `postgres-migration`, `postgres-no-deletion-protection`, `postgres-no-point-in-time-restore`, `postgres-no-private-filter`, `postgres-node-limit`, `postgres-password-only`, `postgres-platform-key`, `postgres-public-by-default`, `postgres-read-replicas`, `postgres-storage-limit`, `postgres-versions` |
+| `aurora-postgresql-serverless-v2` | `managed-postgres` | Managed Database for PostgreSQL | partial | `postgres` | `MD.6` | `postgres-aws-extensions`, `postgres-connections`, `postgres-daily-backups`, `postgres-fixed-compute`, `postgres-ha-one-data-centre`, `postgres-iops-limit`, `postgres-logs`, `postgres-migration`, `postgres-no-deletion-protection`, `postgres-no-point-in-time-restore`, `postgres-no-private-filter`, `postgres-node-limit`, `postgres-password-only`, `postgres-platform-key`, `postgres-public-by-default`, `postgres-read-replicas`, `postgres-storage-limit`, `postgres-versions` |
+| `aurora-postgresql-serverless-v2` | `serverless-sql` | Serverless SQL Database | partial | – | – | `serverless-sql-api-key-password`, `serverless-sql-backups`, `serverless-sql-extensions`, `serverless-sql-idle`, `serverless-sql-migration`, `serverless-sql-one-region`, `serverless-sql-public-access`, `serverless-sql-scaling`, `serverless-sql-session-features` |
 | `vpc` | `vpc` | VPC, Private Networks and Public Gateway | partial | `network` | `MD.6` | `network-acl-between-networks`, `network-gateway-zonal`, `network-no-flow-logs` |
 | `ecs` | `serverless-containers` | Serverless Containers | partial | – | `M5.9` | `container-amd64-only`, `container-http-only`, `container-logs-and-audit`, `container-namespace-access`, `container-network-filtering`, `container-no-disk-encryption`, `container-no-fixed-egress`, `container-no-rollback`, `container-no-workload-identity`, `container-secrets-as-values`, `container-single`, `container-size-limit`, `container-stateless` |
 | `ecs` | `kapsule` | Kubernetes Kapsule | partial | – | – | `kapsule-audit-logs-dedicated`, `kapsule-control-plane-one-zone`, `kapsule-kubernetes-api`, `kapsule-no-udp-load-balancer`, `kapsule-node-pools`, `kapsule-public-addresses`, `kapsule-static-api-key`, `kapsule-user-updates`, `kapsule-volumes-one-zone` |
@@ -383,15 +393,15 @@ A state says what the platform can give in the place of what AWS gives. It does 
 | `versions` | versions of the engine and its extensions | `s3`, `vpc`, `ecs`: no engine with versions to choose |
 | `limits` | the quantities listed below | – |
 
-`limits` compares only these quantities: for `s3` the size of an object, the parts of an upload, the number of buckets and the rate of requests; for the databases the storage and the connections; for `vpc` the numbers of networks, routes and rules of a network ACL; for `ecs` the vCPU and memory of a task and the duration of a request.
+`limits` compares only these quantities: for `s3` the size of an object, the parts of an upload, the number of buckets and the rate of requests; for the databases the storage and its IOPS, the connections and the read replicas; for `vpc` the numbers of networks, routes and rules of a network ACL; for `ecs` the vCPU and memory of a task and the duration of a request.
 
 **The EU provider** (`–`: the parameter does not apply):
 
 | AWS service | Option | `size` | `high-availability` | `backups` | `encryption` | `private-network` | `versions` | `limits` |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `s3` | `object-storage` | – | differs | differs | differs | differs | – | differs |
-| `rds-postgresql` | `managed-postgres` | not-assessed | differs | differs | differs | differs | differs | differs |
-| `aurora-postgresql` | `managed-postgres` | not-assessed | differs | differs | differs | differs | differs | differs |
+| `rds-postgresql` | `managed-postgres` | differs | differs | differs | differs | differs | differs | differs |
+| `aurora-postgresql` | `managed-postgres` | differs | differs | differs | differs | differs | differs | differs |
 | `aurora-postgresql-serverless-v2` | `managed-postgres` | differs | differs | differs | differs | differs | differs | differs |
 | `aurora-postgresql-serverless-v2` | `serverless-sql` | differs | not-assessed | differs | not-assessed | differs | differs | differs |
 | `vpc` | `vpc` | – | differs | – | – | differs | – | not-assessed |
@@ -406,7 +416,7 @@ A service with several options gives each of them a `profile` and names in `reco
 
 The effect of these aspects is `gain`, `neutral` or `loss` against the AWS service, each with a text and sources. The recommended option has no worse effect than another one on any aspect it names, and of options with equal effects only the first one is recommended. An option `full` is recommended for both priorities. `conditions` are facts a service must fit before the recommendation holds; when it does not, look at the other options. An option with a `loss` of `compatibility` cannot be recommended for `fewest-changes` without them.
 
-The protective aspects are never a `gain` and never a reason. `security` covers the parameters `encryption` and `private-network`, and also logs, public access and security updates; `durability` covers `backups` and the durability of data, such as local storage and volumes; `availability` covers `high-availability` and the regions. `loss` names every fact of the option about these parameters, `neutral` needs every parameter `same` and sources, and anything else is `unknown`. When the first option has `loss` or `unknown` and another one has `neutral`, the catalogue does not load.
+The protective aspects are never a `gain` and never a reason. `security` covers the parameters `encryption` and `private-network`, and also logs, public access and security updates; `durability` covers `backups`, the durability of data, such as local storage and volumes, and the protection of an instance against deletion; `availability` covers `high-availability` and the regions. `loss` names every fact of the option about these parameters, `neutral` needs every parameter `same` and sources, and anything else is `unknown`. When the first option has `loss` or `unknown` and another one has `neutral`, the catalogue does not load.
 
 `weaker` is computed and checked when the catalogue loads: the protective aspects with a loss or an unknown that the **first** option does not have. It says that a loss is another one, not that it is larger, and an empty list does not mean that nothing is lost: the differences of the option show that. `outside-infra` joins it when the tool does not plan to deploy the option but plans another one, which is a limit of the tool and not a fault of the option.
 
@@ -414,8 +424,8 @@ The protective aspects are never a `gain` and never a reason. `security` covers 
 
 | AWS service | Priority | Option | Aspects | Conditions | Weaker |
 | --- | --- | --- | --- | --- | --- |
-| `aurora-postgresql-serverless-v2` | `fewest-changes` | `managed-postgres` | `compatibility`, `migration` | – | – |
-| `aurora-postgresql-serverless-v2` | `most-managed` | `serverless-sql` | `operations`, `scaling` | – | `availability`, `durability`, `outside-infra`, `security` |
+| `aurora-postgresql-serverless-v2` | `fewest-changes` | `managed-postgres` | `compatibility`, `migration` | `postgres-node-limit` | – |
+| `aurora-postgresql-serverless-v2` | `most-managed` | `serverless-sql` | `operations`, `scaling` | `serverless-sql-scaling` | `availability`, `durability`, `outside-infra`, `security` |
 | `ecs` | `fewest-changes` | `serverless-containers` | `migration` | `container-amd64-only`, `container-http-only`, `container-no-fixed-egress`, `container-single`, `container-size-limit`, `container-stateless` | – |
 | `ecs` | `most-managed` | `serverless-containers` | `operations`, `scaling` | `container-amd64-only`, `container-http-only`, `container-no-fixed-egress`, `container-single`, `container-size-limit`, `container-stateless` | – |
 

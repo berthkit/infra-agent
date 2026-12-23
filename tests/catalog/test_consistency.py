@@ -555,16 +555,26 @@ EQUIVALENT_FACTS = {
     "network": {"network-acl-between-networks", "network-gateway-zonal", "network-no-flow-logs"},
     "postgres": {
         "postgres-aws-extensions",
+        "postgres-connections",
         "postgres-daily-backups",
         "postgres-fixed-compute",
         "postgres-ha-one-data-centre",
+        "postgres-iops-limit",
+        "postgres-logs",
         "postgres-migration",
+        "postgres-no-deletion-protection",
+        "postgres-no-point-in-time-restore",
         "postgres-no-private-filter",
+        "postgres-node-limit",
+        "postgres-password-only",
         "postgres-platform-key",
+        "postgres-public-by-default",
+        "postgres-read-replicas",
         "postgres-storage-limit",
         "postgres-versions",
     },
     SERVERLESS: {
+        "serverless-sql-api-key-password",
         "serverless-sql-backups",
         "serverless-sql-extensions",
         "serverless-sql-idle",
@@ -595,11 +605,17 @@ CONCERNS = {
     "network-acl-between-networks": ("private-network",),
     "network-gateway-zonal": ("high-availability",),
     "postgres-aws-extensions": ("versions",),
+    "postgres-connections": ("limits",),
     "postgres-daily-backups": ("backups",),
     "postgres-fixed-compute": ("size",),
     "postgres-ha-one-data-centre": ("high-availability",),
+    "postgres-iops-limit": ("limits",),
+    "postgres-no-point-in-time-restore": ("backups",),
     "postgres-no-private-filter": ("private-network",),
+    "postgres-node-limit": ("size",),
     "postgres-platform-key": ("encryption",),
+    "postgres-public-by-default": ("private-network",),
+    "postgres-read-replicas": ("limits",),
     "postgres-storage-limit": ("limits",),
     "postgres-versions": ("versions",),
     "serverless-sql-backups": ("backups",),
@@ -687,8 +703,8 @@ OPTIONS: dict[AwsService, list[tuple[str | None, ...]]] = {
 # d differs, a absent, n not-assessed, s same, - does not apply.
 STATES = {
     ("s3", "object-storage"): "-dddd-d",
-    ("rds-postgresql", "managed-postgres"): "ndddddd",
-    ("aurora-postgresql", "managed-postgres"): "ndddddd",
+    ("rds-postgresql", "managed-postgres"): "ddddddd",
+    ("aurora-postgresql", "managed-postgres"): "ddddddd",
     (SERVERLESS, "managed-postgres"): "ddddddd",
     (SERVERLESS, "serverless-sql"): "dndnddd",
     ("vpc", "vpc"): "-d--d-n",
@@ -960,9 +976,9 @@ PINNED_TEXTS = {
         "Cockpit, not logs. Amazon VPC has flow logs of the traffic of network interfaces."
     ),
     "postgres-daily-backups": (
-        "Automatic backups run once a day and are kept for 7 days by default; both are settings. "
-        "The documentation does not describe a restore to any point in time, which RDS and Aurora "
-        "offer within the retention period."
+        "Automatic backups run once a day and are kept for 7 days by default; both are settings. A "
+        "manual snapshot expires after 7 days by default too, while manual snapshots of RDS and "
+        "Aurora do not expire."
     ),
     "postgres-ha-one-data-centre": (
         "Both nodes of a high-availability cluster are in the same data centre, in separate racks."
@@ -1036,6 +1052,35 @@ PINNED_TEXTS = {
         "To read secrets from Secret Manager in a cluster, the documentation stores an API key of "
         "Scaleway in a secret of the cluster. An API key does not expire by default."
     ),
+    "postgres-no-point-in-time-restore": (
+        "The public API has no operation that restores a database to a point in time: it returns "
+        "to a backup or snapshot that is still kept, by default one per day. RDS and Aurora "
+        "restore to any point in time within the retention period."
+    ),
+    "postgres-public-by-default": (
+        "According to the OpenTofu provider, an instance gets a public endpoint when no Private "
+        "Network is given, and a clone or a restore from a snapshot first gets one too. By default "
+        "it allows any address."
+    ),
+    "postgres-password-only": (
+        "A user of a database has a name and a password. The public API has no field for a login "
+        "with IAM or Kerberos, for an automatic rotation of the password or for a link to Secret "
+        "Manager. RDS and Aurora also have a login with IAM."
+    ),
+    "postgres-no-deletion-protection": (
+        "The public API has no field that protects an instance against deletion. According to the "
+        "documentation, backups and snapshots remain after the instance is deleted, until they "
+        "expire or are deleted too. RDS refuses to delete an instance, and Aurora a cluster, with "
+        "deletion protection turned on."
+    ),
+    "postgres-logs": (
+        "According to the documentation, the parameter log_statement is set to none. Logs are in "
+        "Cockpit and are kept for 7 days by default, a setting from 1 to 1825 days."
+    ),
+    "serverless-sql-api-key-password": (
+        "The login of a database is the identifier of an IAM user or application and the password "
+        "is its secret API key."
+    ),
 }
 
 
@@ -1054,6 +1099,38 @@ def test_the_texts_on_protection_say_what_the_source_says() -> None:
         ),
         "container-single": ("one image", "no field for a second one"),
         "kapsule-no-udp-load-balancer": ("does not support UDP",),
+        "postgres-storage-limit": (
+            "15 TB",
+            "17 September 2026 (fr-par) gives 10,000 GB",
+            "64 TiB",
+            "256 TiB",
+        ),
+        "postgres-iops-limit": ("5,000 or 15,000 IOPS",),
+        "postgres-node-limit": (
+            "17 September 2026",
+            "48 vCPU and 256 GB",
+            "requires high availability",
+            "32 vCPU and 128 GB",
+            "192 vCPU and 1,536 GiB",
+        ),
+        "postgres-connections": (
+            "100 by default, from 50 to 10,000",
+            "needs a restart",
+            "17 September 2026",
+            "up to 5,000",
+        ),
+        "postgres-read-replicas": (
+            "at most 3 read replicas",
+            "promoted by hand",
+            "15 read replicas",
+            "15 Aurora Replicas",
+        ),
+        "postgres-versions": (
+            "14 (end of life on 12 November 2026)",
+            "15, 16 and 17",
+            "not 18",
+            "17 September 2026",
+        ),
     }.items():
         assert [word for word in words if word not in differences[key].text] == [], key
     assert {key: differences[key].text for key in PINNED_TEXTS} == PINNED_TEXTS
@@ -1092,8 +1169,22 @@ FIT = (
 LESS = "availability, durability, outside-infra, security"
 # Aspects, conditions and weaker of each option chosen from several (S21, S29, P4).
 RECOMMENDED = [
-    [SERVERLESS, "fewest-changes", "managed-postgres", "compatibility, migration", "-", "-"],
-    [SERVERLESS, "most-managed", "serverless-sql", "operations, scaling", "-", LESS],
+    [
+        SERVERLESS,
+        "fewest-changes",
+        "managed-postgres",
+        "compatibility, migration",
+        "postgres-node-limit",
+        "-",
+    ],
+    [
+        SERVERLESS,
+        "most-managed",
+        "serverless-sql",
+        "operations, scaling",
+        "serverless-sql-scaling",
+        LESS,
+    ],
     ["ecs", "fewest-changes", "serverless-containers", "migration", FIT, "-"],
     ["ecs", "most-managed", "serverless-containers", "operations, scaling", FIT, "-"],
 ]
@@ -1115,7 +1206,11 @@ OUTSIDE = {
     "network-no-flow-logs": "security",
     "no-policy-change-alarm": "security",
     "no-stolen-key-read-detection": "security",
+    "postgres-logs": "security",
+    "postgres-no-deletion-protection": "durability",
+    "postgres-password-only": "security",
     "public-access-by-policy": "security",
+    "serverless-sql-api-key-password": "security",
     "serverless-sql-one-region": "availability",
     "bucket-no-event-notifications": "notifications",
     "bucket-tags-map": "tags",
@@ -1191,6 +1286,7 @@ LOG_ROWS = (
     "network-no-flow-logs",
     "no-policy-change-alarm",
     "no-stolen-key-read-detection",
+    "postgres-logs",
 )
 
 
@@ -1217,7 +1313,7 @@ def test_the_prose_of_the_docs() -> None:
         "It does not say what `infra` sets,",
         "for `s3` the size of an object, the parts of an upload, the number of buckets and the "
         "rate of requests;",
-        "for the databases the storage and the connections;",
+        "for the databases the storage and its IOPS, the connections and the read replicas;",
         "for `vpc` the numbers of networks, routes and rules of a network ACL;",
         "for `ecs` the vCPU and memory of a task and the duration of a request.",
         "| `s3`: a bucket has no size to choose; `vpc`: a network has no class |",
@@ -1239,6 +1335,8 @@ def test_the_prose_of_the_docs() -> None:
         "When the first option has `loss` or `unknown` and another one has `neutral`, the "
         "catalogue does not load.",
         "`conditions` are facts a service must fit before the recommendation holds",
+        "`durability` covers `backups`, the durability of data, such as local storage and volumes, "
+        "and the protection of an instance against deletion;",
         "with a `loss` of `compatibility` cannot be recommended for `fewest-changes` without them",
         "| nodes have public IP addresses by default, for outgoing traffic; the control plane "
         "always has one |",
@@ -1247,5 +1345,6 @@ def test_the_prose_of_the_docs() -> None:
     assert CATALOGS["scaleway"].sources["scw-rdb-concepts"].title == (
         "Scaleway Managed Databases concepts: allowed IPs only for public endpoints, open to any "
         "address by default; encryption at rest an option activated per instance, never disabled "
-        "again, with a key Scaleway manages; no encryption of logical backups"
+        "again, with a key Scaleway manages; no encryption of logical backups; Block Storage with "
+        "5,000 and 15,000 IOPS"
     )

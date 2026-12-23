@@ -68,7 +68,7 @@ sources:
     ref: "scaleway/docs-content@11781ff3f1df:pages/managed-databases-for-postgresql-and-mysql/faq.mdx"
     read: 2026-12-22
   scw-rdb-concepts:
-    title: "Scaleway Managed Databases concepts: allowed IPs only for public endpoints, open to any address by default; encryption at rest an option activated per instance, never disabled again, with a key Scaleway manages; no encryption of logical backups"
+    title: "Scaleway Managed Databases concepts: allowed IPs only for public endpoints, open to any address by default; encryption at rest an option activated per instance, never disabled again, with a key Scaleway manages; no encryption of logical backups; Block Storage with 5,000 and 15,000 IOPS"
     ref: "scaleway/docs-content@11781ff3f1df:pages/managed-databases-for-postgresql-and-mysql/concepts.mdx"
     read: 2026-12-22
   scw-rdb-nodes:
@@ -80,12 +80,8 @@ sources:
     ref: "scaleway/docs-content@11781ff3f1df:pages/managed-databases-for-postgresql-and-mysql/how-to/manage-volumes.mdx"
     read: 2026-12-22
   scw-rdb-backups:
-    title: "Scaleway Managed Databases, backups: by default 1 automatic backup per day kept for 7 days; frequency and retention are settings"
+    title: "Scaleway Managed Databases, backups: by default 1 automatic backup per day kept for 7 days; frequency and retention are settings; the deletion of an instance does not delete its backups"
     ref: "scaleway/docs-content@11781ff3f1df:pages/managed-databases-for-postgresql-and-mysql/how-to/manage-backups.mdx"
-    read: 2026-12-22
-  scw-rdb-versions:
-    title: "Scaleway Managed Databases, PostgreSQL version updates: sections for PostgreSQL 16 and 17"
-    ref: "scaleway/docs-content@11781ff3f1df:pages/managed-databases-for-postgresql-and-mysql/reference-content/pg-version-updates.mdx"
     read: 2026-12-22
   scw-rdb-extensions:
     title: "Scaleway Managed Databases, the list of available PostgreSQL extensions"
@@ -398,6 +394,90 @@ sources:
   aws-nlb:
     title: "Elastic Load Balancing, Network Load Balancer: target groups support TCP and UDP"
     ref: "https://docs.aws.amazon.com/elasticloadbalancing/latest/network/introduction.html"
+    read: 2026-12-23
+  scw-rdb-api:
+    title: "Scaleway SDK for Go, the API of Managed Databases: no restore to a point in time, no protection against deletion, no login with IAM or Kerberos, no rotation of a password, no link to Secret Manager; at most 3 read replicas"
+    ref: "scaleway/scaleway-sdk-go@57f41ab2e573:api/rdb/v1/rdb_sdk.go"
+    read: 2026-12-23
+  scw-rdb-node-types:
+    title: "Scaleway API, node types of Managed Databases recorded on 17 September 2026 in fr-par: db-gp-xl with 48 vCPU and 256 GB, high availability required; second generation up to 32 vCPU and 128 GB; volumes up to 10,000 GB"
+    ref: "scaleway/terraform-provider-scaleway@6507b37709b8:internal/services/rdb/testdata/data-source-rdb-node-types-basic.cassette.yaml"
+    read: 2026-12-23
+  scw-rdb-engines:
+    title: "Scaleway API, PostgreSQL versions recorded on 17 September 2026 in fr-par: 14 to 17 enabled, end of life of 14 on 12 November 2026; max_connections 100 by default, from 50 to 10,000, not hot configurable"
+    ref: "scaleway/terraform-provider-scaleway@6507b37709b8:internal/services/rdb/testdata/data-source-rdb-database-engines-basic.cassette.yaml"
+    read: 2026-12-23
+  scw-rdb-provider:
+    title: "Provider scaleway, scaleway_rdb_instance: a public endpoint when no Private Network is given, and at first after a clone or a restore from a snapshot; an instance can have both a public and a private endpoint"
+    ref: "scaleway/terraform-provider-scaleway@6507b37709b8:docs/resources/rdb_instance.md"
+    read: 2026-12-23
+  scw-rdb-snapshots:
+    title: "Scaleway Managed Databases, snapshots: a manual snapshot is kept for 7 days by default; the deletion of an instance does not delete its snapshots"
+    ref: "scaleway/docs-content@dc577c3f7154:pages/managed-databases-for-postgresql-and-mysql/how-to/manage-snapshots.mdx"
+    read: 2026-12-23
+  scw-rdb-replicas:
+    title: "Scaleway Managed Databases, read replicas: the node type and the configuration of the main node; promoted by hand to a standalone instance"
+    ref: "scaleway/docs-content@dc577c3f7154:pages/managed-databases-for-postgresql-and-mysql/how-to/manage-read-replicas.mdx"
+    read: 2026-12-23
+  scw-rdb-logs:
+    title: "Scaleway Managed Databases, shared responsibility: logs in Cockpit; the parameter log_statement is set to none"
+    ref: "scaleway/docs-content@dc577c3f7154:pages/managed-databases-for-postgresql-and-mysql/reference-content/shared-responsibility-model.mdx"
+    read: 2026-12-23
+  scw-rdb-upgrade:
+    title: "Scaleway Managed Databases, upgrade of the engine: mandatory for a version past its end of life"
+    ref: "scaleway/docs-content@dc577c3f7154:pages/managed-databases-for-postgresql-and-mysql/how-to/postgresql-upgrade-version.mdx"
+    read: 2026-12-23
+  scw-sql-concepts:
+    title: "Scaleway Serverless SQL Databases concepts: the login is the identifier of an IAM principal and the password an IAM secret key"
+    ref: "scaleway/docs-content@dc577c3f7154:pages/serverless-sql-databases/concepts.mdx"
+    read: 2026-12-23
+  aws-rds-classes:
+    title: "Amazon RDS instance classes: db.r8g.48xlarge with 192 vCPU and 1,536 GiB"
+    ref: "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.DBInstanceClass.Summary.html"
+    read: 2026-12-23
+  aws-rds-snapshots:
+    title: "Amazon RDS, manual snapshots: they do not expire"
+    ref: "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_CreateSnapshot.html"
+    read: 2026-12-23
+  aws-rds-deletion:
+    title: "Amazon RDS: an instance with deletion protection turned on cannot be deleted"
+    ref: "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_DeleteInstance.html"
+    read: 2026-12-23
+  aws-rds-iam-login:
+    title: "Amazon RDS: IAM database authentication, also for PostgreSQL"
+    ref: "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.IAMDBAuth.html"
+    read: 2026-12-23
+  aws-rds-quotas:
+    title: "Amazon RDS quotas: 15 read replicas per primary instance; max_connections of PostgreSQL by default from the memory of the class, up to 5,000"
+    ref: "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/CHAP_Limits.html"
+    read: 2026-12-23
+  aws-aurora-classes:
+    title: "Amazon Aurora instance classes: db.r8g.48xlarge with 192 vCPU and 1,536 GiB"
+    ref: "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Concepts.DBInstanceClass.Summary.html"
+    read: 2026-12-23
+  aws-aurora-snapshots:
+    title: "Amazon Aurora, manual snapshots of a cluster: they do not expire"
+    ref: "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/USER_CreateSnapshotCluster.html"
+    read: 2026-12-23
+  aws-aurora-deletion:
+    title: "Amazon Aurora: a cluster with deletion protection turned on cannot be deleted"
+    ref: "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/USER_DeleteCluster.html"
+    read: 2026-12-23
+  aws-aurora-iam-login:
+    title: "Amazon Aurora: IAM database authentication, also for Aurora PostgreSQL"
+    ref: "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/UsingWithRDS.IAMDBAuth.html"
+    read: 2026-12-23
+  aws-aurora-connections:
+    title: "Aurora PostgreSQL: max_connections by default from the memory of the class, up to 5,000"
+    ref: "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/AuroraPostgreSQL.Managing.html"
+    read: 2026-12-23
+  aws-aurora-serverless-capacity:
+    title: "Aurora serverless, capacity: max_connections from the memory of the maximum capacity, up to 5,000 for Aurora PostgreSQL"
+    ref: "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2.setting-capacity.html"
+    read: 2026-12-23
+  aws-aurora-replicas:
+    title: "Aurora PostgreSQL replication: up to 15 Aurora Replicas in a cluster"
+    ref: "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/AuroraPostgreSQL.Replication.html"
     read: 2026-12-23
 cost:
   source: "unknown"
@@ -736,12 +816,18 @@ differences:
     concerns: ["versions"]
     text: "The list of extensions has none of aws_commons, aws_lambda and aws_s3, which RDS and Aurora have, nor apg_plan_mgmt and aws_ml, which only Aurora has."
     sources: ["aws-aurora-extensions", "aws-rds-extensions", "scw-rdb-extensions"]
+  postgres-connections:
+    kind: "fact"
+    scope: "postgres"
+    concerns: ["limits"]
+    text: "The setting max_connections is 100 by default, from 50 to 10,000, and a change needs a restart, according to the API answer recorded on 17 September 2026 (fr-par). The default of RDS and Aurora for PostgreSQL grows with the memory, up to 5,000."
+    sources: ["aws-aurora-connections", "aws-aurora-serverless-capacity", "aws-rds-quotas", "scw-rdb-engines"]
   postgres-daily-backups:
     kind: "fact"
     scope: "postgres"
     concerns: ["backups"]
-    text: "Automatic backups run once a day and are kept for 7 days by default; both are settings. The documentation does not describe a restore to any point in time, which RDS and Aurora offer within the retention period."
-    sources: ["aws-aurora-restore", "aws-rds-restore", "scw-rdb-backups"]
+    text: "Automatic backups run once a day and are kept for 7 days by default; both are settings. A manual snapshot expires after 7 days by default too, while manual snapshots of RDS and Aurora do not expire."
+    sources: ["aws-aurora-snapshots", "aws-rds-snapshots", "scw-rdb-backups", "scw-rdb-snapshots"]
   postgres-fixed-compute:
     kind: "fact"
     scope: "postgres"
@@ -754,42 +840,96 @@ differences:
     concerns: ["high-availability"]
     text: "Both nodes of a high-availability cluster are in the same data centre, in separate racks. RDS Multi-AZ keeps the standby in a different Availability Zone, and Aurora keeps copies of the data across three."
     sources: ["aws-aurora-storage", "aws-rds-standby", "scw-rdb-faq"]
+  postgres-iops-limit:
+    kind: "fact"
+    scope: "postgres"
+    concerns: ["limits"]
+    text: "Block Storage of a database has 5,000 or 15,000 IOPS."
+    sources: ["scw-rdb-concepts"]
+  postgres-logs:
+    kind: "fact"
+    scope: "postgres"
+    concerns: []
+    text: "According to the documentation, the parameter log_statement is set to none. Logs are in Cockpit and are kept for 7 days by default, a setting from 1 to 1825 days."
+    sources: ["scw-log-retention", "scw-rdb-logs"]
   postgres-migration:
     kind: "fact"
     scope: "postgres"
     concerns: []
     text: "Data comes in with a dump and restore, with downtime, or with logical replication into PostgreSQL 16 or higher. The replication reaches the source database through a public interface, even when the target has a private endpoint."
     sources: ["scw-rdb-migration", "scw-rdb-replication"]
+  postgres-no-deletion-protection:
+    kind: "fact"
+    scope: "postgres"
+    concerns: []
+    text: "The public API has no field that protects an instance against deletion. According to the documentation, backups and snapshots remain after the instance is deleted, until they expire or are deleted too. RDS refuses to delete an instance, and Aurora a cluster, with deletion protection turned on."
+    sources: ["aws-aurora-deletion", "aws-rds-deletion", "scw-rdb-api", "scw-rdb-backups", "scw-rdb-snapshots"]
+  postgres-no-point-in-time-restore:
+    kind: "fact"
+    scope: "postgres"
+    concerns: ["backups"]
+    text: "The public API has no operation that restores a database to a point in time: it returns to a backup or snapshot that is still kept, by default one per day. RDS and Aurora restore to any point in time within the retention period."
+    sources: ["aws-aurora-restore", "aws-rds-restore", "scw-rdb-api", "scw-rdb-backups"]
   postgres-no-private-filter:
     kind: "fact"
     scope: "postgres"
     concerns: ["private-network"]
     text: "Access to a database on a Private Network cannot be limited by address. The list of allowed IPs applies only to the public endpoint, and by default it allows any address."
     sources: ["scw-rdb-concepts", "scw-rdb-faq"]
+  postgres-node-limit:
+    kind: "fact"
+    scope: "postgres"
+    concerns: ["size"]
+    text: "The largest node type in the API answer recorded on 17 September 2026 (fr-par) has 48 vCPU and 256 GB of memory and requires high availability; the largest of the second generation has 32 vCPU and 128 GB. RDS and Aurora have larger classes, such as db.r8g.48xlarge with 192 vCPU and 1,536 GiB."
+    sources: ["aws-aurora-classes", "aws-rds-classes", "scw-rdb-node-types"]
+  postgres-password-only:
+    kind: "fact"
+    scope: "postgres"
+    concerns: []
+    text: "A user of a database has a name and a password. The public API has no field for a login with IAM or Kerberos, for an automatic rotation of the password or for a link to Secret Manager. RDS and Aurora also have a login with IAM."
+    sources: ["aws-aurora-iam-login", "aws-rds-iam-login", "scw-rdb-api"]
   postgres-platform-key:
     kind: "fact"
     scope: "postgres"
     concerns: ["encryption"]
     text: "Encryption at rest is an option of an instance: it is activated for the instance, also after its creation, and cannot be disabled afterwards. Scaleway manages the key; the documentation does not describe the use of your own key. Encryption of logical backups is not available."
     sources: ["scw-rdb-concepts"]
+  postgres-public-by-default:
+    kind: "fact"
+    scope: "postgres"
+    concerns: ["private-network"]
+    text: "According to the OpenTofu provider, an instance gets a public endpoint when no Private Network is given, and a clone or a restore from a snapshot first gets one too. By default it allows any address."
+    sources: ["scw-rdb-concepts", "scw-rdb-provider"]
+  postgres-read-replicas:
+    kind: "fact"
+    scope: "postgres"
+    concerns: ["limits"]
+    text: "An instance has at most 3 read replicas, in its own region, with the node type and the configuration of the main node. A replica is promoted by hand and becomes a separate instance. RDS allows 15 read replicas of an instance, and an Aurora cluster has up to 15 Aurora Replicas."
+    sources: ["aws-aurora-replicas", "aws-rds-quotas", "scw-rdb-api", "scw-rdb-replicas"]
   postgres-storage-limit:
     kind: "fact"
     scope: "postgres"
     concerns: ["limits"]
-    text: "A volume grows to at most 15 TB and cannot be made smaller. RDS for PostgreSQL has up to 64 TiB with most instance classes, and an Aurora cluster up to 256 TiB by engine version."
-    sources: ["aws-aurora-limits", "aws-rds-storage", "scw-rdb-volumes"]
+    text: "The documentation gives at most 15 TB for a volume, while the API answer recorded on 17 September 2026 (fr-par) gives 10,000 GB. A volume cannot be made smaller. RDS has up to 64 TiB with most instance classes, and Aurora up to 256 TiB by engine version."
+    sources: ["aws-aurora-limits", "aws-rds-storage", "scw-rdb-node-types", "scw-rdb-volumes"]
   postgres-versions:
     kind: "fact"
     scope: "postgres"
     concerns: ["versions"]
-    text: "The documentation describes the updates of PostgreSQL 16 and 17 and gives no full list of the versions on offer. RDS and Aurora also list extensions for PostgreSQL 14, 15 and 18."
-    sources: ["aws-aurora-extensions", "aws-rds-extensions", "scw-rdb-versions"]
+    text: "The API answer recorded on 17 September 2026 (fr-par) lists PostgreSQL 14 (end of life on 12 November 2026), 15, 16 and 17, not 18, which RDS and Aurora have. An upgrade is mandatory when a version reaches its end of life."
+    sources: ["aws-aurora-extensions", "aws-rds-extensions", "scw-rdb-engines", "scw-rdb-upgrade"]
   public-access-by-policy:
     kind: "fact"
     scope: "bucket"
     concerns: []
     text: "The list of all available S3 requests and the settings of a bucket have none to block public access. The bucket stays private by a bucket policy without the principal *, which a person applies from the package (ADR-029)."
     sources: ["scw-bucket-settings", "scw-s3-api"]
+  serverless-sql-api-key-password:
+    kind: "fact"
+    scope: "aurora-postgresql-serverless-v2"
+    concerns: []
+    text: "The login of a database is the identifier of an IAM user or application and the password is its secret API key."
+    sources: ["scw-sql-concepts"]
   serverless-sql-backups:
     kind: "fact"
     scope: "aurora-postgresql-serverless-v2"
@@ -878,11 +1018,11 @@ equivalents:
         value: "partial"
         component: "postgres"
         milestone: "MD.6"
-        differences: ["postgres-aws-extensions", "postgres-daily-backups", "postgres-ha-one-data-centre", "postgres-migration", "postgres-no-private-filter", "postgres-platform-key", "postgres-storage-limit", "postgres-versions"]
+        differences: ["postgres-aws-extensions", "postgres-connections", "postgres-daily-backups", "postgres-ha-one-data-centre", "postgres-iops-limit", "postgres-logs", "postgres-migration", "postgres-no-deletion-protection", "postgres-no-point-in-time-restore", "postgres-no-private-filter", "postgres-node-limit", "postgres-password-only", "postgres-platform-key", "postgres-public-by-default", "postgres-read-replicas", "postgres-storage-limit", "postgres-versions"]
         sources: ["scw-rdb-faq"]
         note: null
         parameters:
-          size: {state: "not-assessed", sources: [], reason: "The classes of instances of the two platforms, with their vCPU and memory, are not compared."}
+          size: {state: "differs", sources: [], reason: null}
           high-availability: {state: "differs", sources: [], reason: null}
           backups: {state: "differs", sources: [], reason: null}
           encryption: {state: "differs", sources: [], reason: null}
@@ -900,11 +1040,11 @@ equivalents:
         value: "partial"
         component: "postgres"
         milestone: "MD.6"
-        differences: ["postgres-aws-extensions", "postgres-daily-backups", "postgres-ha-one-data-centre", "postgres-migration", "postgres-no-private-filter", "postgres-platform-key", "postgres-storage-limit", "postgres-versions"]
+        differences: ["postgres-aws-extensions", "postgres-connections", "postgres-daily-backups", "postgres-ha-one-data-centre", "postgres-iops-limit", "postgres-logs", "postgres-migration", "postgres-no-deletion-protection", "postgres-no-point-in-time-restore", "postgres-no-private-filter", "postgres-node-limit", "postgres-password-only", "postgres-platform-key", "postgres-public-by-default", "postgres-read-replicas", "postgres-storage-limit", "postgres-versions"]
         sources: ["scw-rdb-faq"]
         note: null
         parameters:
-          size: {state: "not-assessed", sources: [], reason: "The classes of instances of the two platforms, with their vCPU and memory, are not compared."}
+          size: {state: "differs", sources: [], reason: null}
           high-availability: {state: "differs", sources: [], reason: null}
           backups: {state: "differs", sources: [], reason: null}
           encryption: {state: "differs", sources: [], reason: null}
@@ -914,15 +1054,15 @@ equivalents:
         profile: null
   aurora-postgresql-serverless-v2:
     recommended:
-      fewest-changes: {option: "managed-postgres", aspects: ["compatibility", "migration"], conditions: [], weaker: []}
-      most-managed: {option: "serverless-sql", aspects: ["operations", "scaling"], conditions: [], weaker: ["availability", "durability", "outside-infra", "security"]}
+      fewest-changes: {option: "managed-postgres", aspects: ["compatibility", "migration"], conditions: ["postgres-node-limit"], weaker: []}
+      most-managed: {option: "serverless-sql", aspects: ["operations", "scaling"], conditions: ["serverless-sql-scaling"], weaker: ["availability", "durability", "outside-infra", "security"]}
     options:
       - id: "managed-postgres"
         target: "Managed Database for PostgreSQL"
         value: "partial"
         component: "postgres"
         milestone: "MD.6"
-        differences: ["postgres-aws-extensions", "postgres-daily-backups", "postgres-fixed-compute", "postgres-ha-one-data-centre", "postgres-migration", "postgres-no-private-filter", "postgres-platform-key", "postgres-storage-limit", "postgres-versions"]
+        differences: ["postgres-aws-extensions", "postgres-connections", "postgres-daily-backups", "postgres-fixed-compute", "postgres-ha-one-data-centre", "postgres-iops-limit", "postgres-logs", "postgres-migration", "postgres-no-deletion-protection", "postgres-no-point-in-time-restore", "postgres-no-private-filter", "postgres-node-limit", "postgres-password-only", "postgres-platform-key", "postgres-public-by-default", "postgres-read-replicas", "postgres-storage-limit", "postgres-versions"]
         sources: ["scw-rdb-faq"]
         note: null
         parameters:
@@ -938,15 +1078,15 @@ equivalents:
           migration: {effect: "neutral", text: "Data comes in with a dump and restore, or without downtime with logical replication into PostgreSQL 16 or higher.", sources: ["scw-rdb-migration", "scw-rdb-replication"]}
           operations: {effect: "neutral", text: "A managed service: Scaleway provisions the database and handles its high availability and automated backups.", sources: ["scw-rdb-faq"]}
           scaling: {effect: "loss", text: "The node type is changed by hand, with several seconds of unavailability. Aurora serverless scales and pauses by itself.", sources: ["aws-aurora-pause", "aws-aurora-serverless", "scw-rdb-nodes"]}
-          security: {effect: "loss", differences: ["postgres-no-private-filter", "postgres-platform-key"], sources: []}
-          durability: {effect: "loss", differences: ["postgres-daily-backups"], sources: []}
+          security: {effect: "loss", differences: ["postgres-logs", "postgres-no-private-filter", "postgres-password-only", "postgres-platform-key", "postgres-public-by-default"], sources: []}
+          durability: {effect: "loss", differences: ["postgres-daily-backups", "postgres-no-deletion-protection", "postgres-no-point-in-time-restore"], sources: []}
           availability: {effect: "loss", differences: ["postgres-ha-one-data-centre"], sources: []}
       - id: "serverless-sql"
         target: "Serverless SQL Database"
         value: "partial"
         component: null
         milestone: null
-        differences: ["serverless-sql-backups", "serverless-sql-extensions", "serverless-sql-idle", "serverless-sql-migration", "serverless-sql-one-region", "serverless-sql-public-access", "serverless-sql-scaling", "serverless-sql-session-features"]
+        differences: ["serverless-sql-api-key-password", "serverless-sql-backups", "serverless-sql-extensions", "serverless-sql-idle", "serverless-sql-migration", "serverless-sql-one-region", "serverless-sql-public-access", "serverless-sql-scaling", "serverless-sql-session-features"]
         sources: ["scw-sql-overview"]
         note: null
         parameters:
@@ -962,7 +1102,7 @@ equivalents:
           migration: {effect: "loss", text: "Subscriptions cannot be created, so logical replication cannot bring the data in. The methods described use pg_dump and pg_restore and suit databases below about 100 GB.", sources: ["scw-sql-differences", "scw-sql-import"]}
           operations: {effect: "neutral", text: "A fully managed database that scales its storage and compute; backups run automatically every day.", sources: ["scw-sql-backups", "scw-sql-overview"]}
           scaling: {effect: "neutral", text: "Compute follows the load by itself and stops when no query comes, as Aurora serverless does. The maximum is lower: 15 vCPU with 4 GB of memory each.", sources: ["aws-aurora-pause", "aws-aurora-serverless", "scw-sql-overview"]}
-          security: {effect: "loss", differences: ["serverless-sql-public-access"], sources: []}
+          security: {effect: "loss", differences: ["serverless-sql-api-key-password", "serverless-sql-public-access"], sources: []}
           durability: {effect: "loss", differences: ["serverless-sql-backups"], sources: []}
           availability: {effect: "loss", differences: ["serverless-sql-one-region"], sources: []}
   vpc:
