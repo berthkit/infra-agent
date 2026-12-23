@@ -263,7 +263,7 @@ The section `differences` says what a platform does differently from the others,
 
 A test compares the identifiers, kinds and scopes of the catalogue with the table below, so a new entry changes the file, the test and this page in one pull request.
 
-**The EU provider** (54 entries):
+**The EU provider** (63 entries):
 
 | Identifier | Kind | Scope | Text | Sources |
 | --- | --- | --- | --- | --- |
@@ -279,17 +279,26 @@ A test compares the identifiers, kinds and scopes of the catalogue with the tabl
 | `bucket-tags-map` | fact | `bucket` | the tags of a bucket are a map of at most 10 tags; the documentation gives no limits of their length or characters | `aws-s3-bucket-tags`, `scw-bucket-ops`, `scw-s3-limits`, `tf-scw-bucket` |
 | `container-amd64-only` | fact | `ecs` | images for `linux/amd64` only | `aws-fargate-tasks`, `scw-container-limits` |
 | `container-http-only` | fact | `ecs` | only requests over HTTP, HTTP/2, WebSockets or gRPC; no long tasks in the background | `scw-container-faq` |
-| `container-network-filtering` | fact | `ecs` | one Private Network, an optional private endpoint and a public one that can be disabled; security groups are for Instances | `aws-fargate-network`, `scw-container-network`, `scw-network-acl` |
+| `container-logs-and-audit` | fact | `ecs` | logs in Cockpit are kept for 7 days by default (a setting from 1 to 1825); Container Registry is not in Audit Trail yet | `scw-audit-trail`, `scw-container-logs`, `scw-log-retention` |
+| `container-namespace-access` | fact | `ecs` | a private container is called with an IAM API key, and a condition names a namespace, not one container; a new namespace creates an IAM application with full access to two services | `scw-container-access`, `scw-container-namespace` |
+| `container-network-filtering` | fact | `ecs` | one Private Network; the private endpoint takes traffic from the Private Networks of the same VPC, the public one has to be disabled separately; no field for filter rules | `aws-fargate-network`, `scw-container-api`, `scw-container-network` |
 | `container-no-disk-encryption` | fact | `ecs` | no encryption at rest of the filesystem of a container | `aws-fargate-storage`, `scw-container-faq` |
-| `container-no-rollback` | fact | `ecs` | no versions and no automatic rollback; the previous container serves for up to 24 hours after a failed deployment | `aws-ecs-rollback`, `scw-container-limits` |
+| `container-no-fixed-egress` | fact | `ecs` | no guarantee of static IP addresses; an external service has to allow all IP prefixes of Scaleway | `aws-ecs-outbound`, `aws-nat-gateway`, `scw-container-faq` |
+| `container-no-rollback` | fact | `ecs` | no versions and no automatic rollback; the previous container serves for up to 24 hours after a failed deployment, then no requests are served until one succeeds | `aws-ecs-rollback`, `scw-container-limits` |
+| `container-no-workload-identity` | fact | `ecs` | no field gives the code an identity; access to other services needs an API key, which does not expire by default | `aws-ecs-task-role`, `scw-api-key-expiry`, `scw-container-api` |
+| `container-secrets-as-values` | fact | `ecs` | secrets are environment variables with an entered value, not linked with Secret Manager yet | `aws-ecs-secrets`, `scw-container-glossary` |
+| `container-single` | fact | `ecs` | one image per container, no field for a second one, such as a sidecar | `aws-ecs-task-definition`, `scw-container-api` |
 | `container-size-limit` | fact | `ecs` | at most 6 vCPU, 12,228 MB of memory and 60 minutes for a request | `aws-fargate-tasks`, `scw-container-limits` |
 | `container-stateless` | fact | `ecs` | no persistent local storage and no Block Storage | `aws-ecs-volumes`, `scw-container-faq` |
 | `dedicated-organization` | boundary | `platform` | the organization is dedicated to the tool: no other IAM applications or API keys, not even of the owner, the client's CI or tools outside `infra` | – |
 | `default-project-unchecked` | boundary | `platform` | the guard does not check the contents of the organization's default project; stages never use it, and validation of the client's files rejects it (`TENANCY-ORGANIZATION-002`) | – |
+| `kapsule-audit-logs-dedicated` | fact | `ecs` | audit logs of the Kubernetes API only with a dedicated control plane; a downgrade to a shared one disables them | `scw-k8s-audit` |
 | `kapsule-control-plane-one-zone` | fact | `ecs` | the control plane is reached through the primary zone of the region, also for a cluster in several zones | `scw-k8s-multi-az` |
 | `kapsule-kubernetes-api` | fact | `ecs` | an application is deployed with the interfaces of Kubernetes, not with a task definition | `aws-ecs-task-definition`, `scw-k8s-service` |
+| `kapsule-no-udp-load-balancer` | fact | `ecs` | the Load Balancer does not support UDP, also for the services of a cluster | `aws-nlb`, `scw-k8s-load-balancer`, `scw-lb-faq` |
 | `kapsule-node-pools` | fact | `ecs` | the user chooses the type and number of the nodes, or the limits of their autoscaling | `aws-fargate`, `scw-k8s-faq` |
 | `kapsule-public-addresses` | fact | `ecs` | nodes have public IP addresses by default, for outgoing traffic; the control plane always has one | `scw-k8s-network` |
+| `kapsule-static-api-key` | fact | `ecs` | the documentation stores an API key in a secret of the cluster to read Secret Manager; an API key does not expire by default | `scw-api-key-expiry`, `scw-k8s-secrets` |
 | `kapsule-user-updates` | fact | `ecs` | the user applies patches and security updates to the cluster and replaces its nodes | `aws-fargate-maintenance`, `scw-k8s-service` |
 | `kapsule-volumes-one-zone` | fact | `ecs` | a persistent volume is limited to one zone; the application replicates the data between zones | `aws-efs-zones`, `scw-k8s-multi-az` |
 | `network-acl-between-networks` | fact | `network` | the network ACL has stateless rules and filters only between Private Networks; security groups are for Instances | `scw-network-acl` |
@@ -350,8 +359,8 @@ A `boundary` is a limit of the tool, so it is shown but lowers no value. A lack 
 | `aurora-postgresql-serverless-v2` | `managed-postgres` | Managed Database for PostgreSQL | partial | `postgres` | `MD.6` | `postgres-aws-extensions`, `postgres-daily-backups`, `postgres-fixed-compute`, `postgres-ha-one-data-centre`, `postgres-migration`, `postgres-no-private-filter`, `postgres-platform-key`, `postgres-storage-limit`, `postgres-versions` |
 | `aurora-postgresql-serverless-v2` | `serverless-sql` | Serverless SQL Database | partial | – | – | `serverless-sql-backups`, `serverless-sql-extensions`, `serverless-sql-idle`, `serverless-sql-migration`, `serverless-sql-one-region`, `serverless-sql-public-access`, `serverless-sql-scaling`, `serverless-sql-session-features` |
 | `vpc` | `vpc` | VPC, Private Networks and Public Gateway | partial | `network` | `MD.6` | `network-acl-between-networks`, `network-gateway-zonal`, `network-no-flow-logs` |
-| `ecs` | `serverless-containers` | Serverless Containers | partial | – | `M5.9` | `container-amd64-only`, `container-http-only`, `container-network-filtering`, `container-no-disk-encryption`, `container-no-rollback`, `container-size-limit`, `container-stateless` |
-| `ecs` | `kapsule` | Kubernetes Kapsule | partial | – | – | `kapsule-control-plane-one-zone`, `kapsule-kubernetes-api`, `kapsule-node-pools`, `kapsule-public-addresses`, `kapsule-user-updates`, `kapsule-volumes-one-zone` |
+| `ecs` | `serverless-containers` | Serverless Containers | partial | – | `M5.9` | `container-amd64-only`, `container-http-only`, `container-logs-and-audit`, `container-namespace-access`, `container-network-filtering`, `container-no-disk-encryption`, `container-no-fixed-egress`, `container-no-rollback`, `container-no-workload-identity`, `container-secrets-as-values`, `container-single`, `container-size-limit`, `container-stateless` |
+| `ecs` | `kapsule` | Kubernetes Kapsule | partial | – | – | `kapsule-audit-logs-dedicated`, `kapsule-control-plane-one-zone`, `kapsule-kubernetes-api`, `kapsule-no-udp-load-balancer`, `kapsule-node-pools`, `kapsule-public-addresses`, `kapsule-static-api-key`, `kapsule-user-updates`, `kapsule-volumes-one-zone` |
 
 ### Parameters
 
@@ -407,8 +416,8 @@ The protective aspects are never a `gain` and never a reason. `security` covers 
 | --- | --- | --- | --- | --- | --- |
 | `aurora-postgresql-serverless-v2` | `fewest-changes` | `managed-postgres` | `compatibility`, `migration` | – | – |
 | `aurora-postgresql-serverless-v2` | `most-managed` | `serverless-sql` | `operations`, `scaling` | – | `availability`, `durability`, `outside-infra`, `security` |
-| `ecs` | `fewest-changes` | `serverless-containers` | `migration` | `container-amd64-only`, `container-http-only`, `container-stateless` | – |
-| `ecs` | `most-managed` | `serverless-containers` | `operations`, `scaling` | `container-amd64-only`, `container-http-only`, `container-stateless` | – |
+| `ecs` | `fewest-changes` | `serverless-containers` | `migration` | `container-amd64-only`, `container-http-only`, `container-no-fixed-egress`, `container-single`, `container-size-limit`, `container-stateless` | – |
+| `ecs` | `most-managed` | `serverless-containers` | `operations`, `scaling` | `container-amd64-only`, `container-http-only`, `container-no-fixed-egress`, `container-single`, `container-size-limit`, `container-stateless` | – |
 
 ## Refreshing the data
 

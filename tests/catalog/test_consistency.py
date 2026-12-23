@@ -531,15 +531,24 @@ EQUIVALENT_FACTS = {
     "ecs": {
         "container-amd64-only",
         "container-http-only",
+        "container-logs-and-audit",
+        "container-namespace-access",
         "container-network-filtering",
         "container-no-disk-encryption",
+        "container-no-fixed-egress",
         "container-no-rollback",
+        "container-no-workload-identity",
+        "container-secrets-as-values",
+        "container-single",
         "container-size-limit",
         "container-stateless",
+        "kapsule-audit-logs-dedicated",
         "kapsule-control-plane-one-zone",
         "kapsule-kubernetes-api",
+        "kapsule-no-udp-load-balancer",
         "kapsule-node-pools",
         "kapsule-public-addresses",
+        "kapsule-static-api-key",
         "kapsule-user-updates",
         "kapsule-volumes-one-zone",
     },
@@ -578,6 +587,7 @@ CONCERNS = {
     "bucket-private-access-by-vpc": ("private-network",),
     "container-network-filtering": ("private-network",),
     "container-no-disk-encryption": ("encryption",),
+    "container-no-fixed-egress": ("private-network",),
     "container-size-limit": ("limits", "size"),
     "kapsule-control-plane-one-zone": ("high-availability",),
     "kapsule-node-pools": ("size",),
@@ -640,7 +650,7 @@ def test_each_source_of_scaleway_names_what_it_says() -> None:
     titles = {key: source.title for key, source in CATALOGS["scaleway"].sources.items()}
     for key, words in {
         "scw-s3-api": ("all available", "PublicAccessBlock", "Logging"),
-        "scw-audit-trail": ("Object Storage", "Not integrated yet"),
+        "scw-audit-trail": ("Object Storage", "Container Registry", "Not integrated yet"),
         "scw-bucket-ops": ("PutBucketTagging", "without limits"),
         "scw-lifecycle": ("Expiration", "NoncurrentVersionExpiration"),
         "tf-scw-bucket": ("2.92.1", "never return", "noncurrent_days", "map"),
@@ -906,9 +916,10 @@ PINNED_TEXTS = {
         "it can also name one VPC endpoint."
     ),
     "container-network-filtering": (
-        "A container joins one Private Network, can have a private endpoint and can disable its "
-        "public one. Security groups are for Instances; other resources have features of their "
-        "own. A Fargate task can take up to 5 security groups."
+        "A container joins one Private Network. Its private endpoint, when enabled, takes traffic "
+        "from resources on the Private Networks of the same VPC, and its public endpoint has to be "
+        "disabled separately. The API has no field for filter rules. A Fargate task can take up to "
+        "5 security groups."
     ),
     "container-stateless": (
         "A container has no persistent local storage, and Block Storage cannot be attached to it. "
@@ -986,13 +997,51 @@ PINNED_TEXTS = {
         "request too. A principal is a user or an application of Scaleway, or *. On AWS, IAM and "
         "bucket policies of one account add up."
     ),
+    "container-no-fixed-egress": (
+        "According to the documentation, it is not possible to guarantee static IP addresses for a "
+        "container, and an external service has to allow all IP prefixes of Scaleway instead. A "
+        "task of Amazon ECS can use the fixed address of a NAT gateway."
+    ),
+    "container-no-rollback": (
+        "Versions and automatic rollback are not supported. After a failed deployment the previous "
+        "container serves requests for up to 24 hours; then no requests are served until a "
+        "deployment succeeds. Amazon ECS has an option that rolls a failed deployment back "
+        "automatically."
+    ),
+    "container-no-workload-identity": (
+        "The API has no field that gives the code of a container an identity, so access to other "
+        "services needs an API key, which does not expire by default. A task role of Amazon ECS "
+        "gives credentials to the containers of a task."
+    ),
+    "container-secrets-as-values": (
+        "According to the documentation, secrets are environment variables with a value entered "
+        "for the container or its namespace, not linked with Secret Manager yet. Amazon ECS can "
+        "reference secrets in AWS Secrets Manager."
+    ),
+    "container-namespace-access": (
+        "A private container is called with an IAM API key in a header, and a condition of the "
+        "policy names a namespace, not one container. Creating a namespace also creates an IAM "
+        "application with full access to Container Registry and to Messaging and Queuing."
+    ),
+    "container-logs-and-audit": (
+        "The logs of a container go to Cockpit and are kept for 7 days by default, a setting from "
+        "1 to 1825 days. According to the documentation, Container Registry is not integrated with "
+        "Audit Trail yet."
+    ),
+    "kapsule-audit-logs-dedicated": (
+        "The audit logs of the Kubernetes API are only available for a cluster with a dedicated "
+        "control plane, and a downgrade to a shared one disables them."
+    ),
+    "kapsule-static-api-key": (
+        "To read secrets from Secret Manager in a cluster, the documentation stores an API key of "
+        "Scaleway in a secret of the cluster. An API key does not expire by default."
+    ),
 }
 
 
 def test_the_texts_on_protection_say_what_the_source_says() -> None:
     differences = CATALOGS["scaleway"].differences
     for key, words in {
-        "container-no-rollback": ("up to 24 hours",),
         "bucket-tags-map": ("at most 10 per bucket", "50 tags"),
         "bucket-limits": (
             "at most 5 TB",
@@ -1003,6 +1052,8 @@ def test_the_texts_on_protection_say_what_the_source_says() -> None:
             "48.8 TiB",
             "10,000 parts and 10,000 buckets",
         ),
+        "container-single": ("one image", "no field for a second one"),
+        "kapsule-no-udp-load-balancer": ("does not support UDP",),
     }.items():
         assert [word for word in words if word not in differences[key].text] == [], key
     assert {key: differences[key].text for key in PINNED_TEXTS} == PINNED_TEXTS
@@ -1031,10 +1082,13 @@ def test_every_protective_fact_is_pinned_word_for_word() -> None:
 PROFILES = {
     (SERVERLESS, "managed-postgres"): "nnnllll",
     (SERVERLESS, "serverless-sql"): "llnnlll",
-    ("ecs", "serverless-containers"): "lnnnllu",
-    ("ecs", "kapsule"): "nllllll",
+    ("ecs", "serverless-containers"): "lnnnlll",
+    ("ecs", "kapsule"): "lllllll",
 }
-FIT = "container-amd64-only, container-http-only, container-stateless"
+FIT = (
+    "container-amd64-only, container-http-only, container-no-fixed-egress, container-single, "
+    "container-size-limit, container-stateless"
+)
 LESS = "availability, durability, outside-infra, security"
 # Aspects, conditions and weaker of each option chosen from several (S21, S29, P4).
 RECOMMENDED = [
@@ -1048,7 +1102,14 @@ RECOMMENDED = [
 OUTSIDE = {
     "bucket-policy-allow-only": "security",
     "bucket-request-logs-without-identity": "security",
+    "container-logs-and-audit": "security",
+    "container-namespace-access": "security",
+    "container-no-rollback": "availability",
+    "container-no-workload-identity": "security",
+    "container-secrets-as-values": "security",
     "container-stateless": "durability",
+    "kapsule-audit-logs-dedicated": "security",
+    "kapsule-static-api-key": "security",
     "kapsule-user-updates": "security",
     "kapsule-volumes-one-zone": "durability",
     "network-no-flow-logs": "security",
@@ -1060,8 +1121,9 @@ OUTSIDE = {
     "bucket-tags-map": "tags",
     "container-amd64-only": "architecture of the image",
     "container-http-only": "protocol",
-    "container-no-rollback": "deployment",
+    "container-single": "deployment",
     "kapsule-kubernetes-api": "deployment",
+    "kapsule-no-udp-load-balancer": "protocol",
     "postgres-migration": "migration",
     "serverless-sql-migration": "migration",
     "serverless-sql-session-features": "features of a session",
@@ -1095,7 +1157,12 @@ def test_the_profiles_and_the_recommendations() -> None:
         ("managed-postgres", "migration"): "PostgreSQL 16 or higher",
         ("serverless-sql", "migration"): "below about 100 GB",
         ("serverless-sql", "scaling"): "15 vCPU with 4 GB of memory each",
-        ("serverless-containers", "migration"): "have to be entered again",
+        ("serverless-containers", "compatibility"): "one container of at most 6 vCPU and 12,228 MB",
+        ("serverless-containers", "migration"): (
+            "have to be entered again as settings of the container. An image that meets the "
+            "conditions is used as it is, from Container Registry in the same project"
+        ),
+        ("kapsule", "compatibility"): "takes TCP traffic but not UDP",
     }.items():
         assert words in texts[key], key
     table = DOCS.read_text(encoding="utf-8").split("| AWS service | Priority |", 1)[1]
@@ -1120,6 +1187,7 @@ def test_every_fact_outside_the_parameters_has_its_place() -> None:
 # subject.
 LOG_ROWS = (
     "bucket-request-logs-without-identity",
+    "container-logs-and-audit",
     "network-no-flow-logs",
     "no-policy-change-alarm",
     "no-stolen-key-read-detection",
