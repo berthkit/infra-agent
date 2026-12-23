@@ -78,6 +78,7 @@ from infra.domain.guard.scw_identity import (
 )
 from infra.domain.guard.scw_keys import ListedKey
 from infra.domain.guard.scw_lists import ReadCounter, ends_reads
+from infra.domain.guard.scw_policies import Holder, reader_of
 from infra.domain.guard.scw_profile import (
     IsolatedScwProfile,
     ScwGuardData,
@@ -129,7 +130,7 @@ class _Phases:
     last: tuple[Finding, ...] = field(default=(), init=False)  # the findings of the phase before
     counter: ReadCounter = field(default_factory=ReadCounter, init=False)
     key_clean: bool = field(default=False, init=False)
-    application_id: str | None = field(default=None, init=False)
+    reader: Holder | None = field(default=None, init=False)  # whose key reads
     # Every active key of the organization, for part c; ``None``: no proof, never "no keys".
     active_keys: tuple[ListedKey, ...] | None = field(default=None, init=False)
     organization_read: bool = field(default=False, init=False)
@@ -144,7 +145,8 @@ type _Phase = Callable[[_Phases], tuple[Finding, ...] | None]
 
 def _key_identity(now: _Phases) -> tuple[Finding, ...] | None:
     online = online_key_identity(now.api, now.key, now.tenancy, False)
-    now.key_clean, now.application_id = not online.findings, online.application_id
+    now.key_clean = not online.findings
+    now.reader = reader_of(now.tenancy, online.application_id, online.user_id)
     if now.key_clean and now.scaleway is not None:
         now.scaleway = replace(
             now.scaleway,
@@ -158,30 +160,36 @@ def _key_identity(now: _Phases) -> tuple[Finding, ...] | None:
 def _org_projects(now: _Phases) -> tuple[Finding, ...] | None:
     if not now.key_clean:
         return None
-    if not now.application_id:  # the key's phase excludes it; explicit, not a missing proof only
+    if now.reader is None:  # the key's phase excludes it; explicit, not a missing proof only
         return (not_plan_key(),)
     return online_org_projects(now.api, now.key, now.tenancy, now.counter)
 
 
 def _iam_keys_users(now: _Phases) -> tuple[Finding, ...] | None:
-    if ends_reads(now.last) or not now.application_id:
+    if ends_reads(now.last):
         return None
-    checked = online_iam_keys_users(now.api, now.key, now.tenancy, now.counter, now.application_id)
+    if now.reader is None:
+        return (not_plan_key(),)
+    checked = online_iam_keys_users(
+        now.api, now.key, now.tenancy, now.counter, now.reader.identifier
+    )
     now.active_keys = checked.active
     return checked.findings
 
 
 def _iam_policies(now: _Phases) -> tuple[Finding, ...] | None:
-    # Without the key's application ``check_policies`` skips the read sets of the plan role and
-    # finds nothing, though the lists then prove nothing. Today ``_iam_keys_users`` stops first.
-    if ends_reads(now.last) or now.application_id is None:
+    if ends_reads(now.last):
         return None
-    return online_iam_policies(now.api, now.key, now.tenancy, now.counter, now.application_id)
+    if now.reader is None:  # ``check_policies`` would judge nobody's read sets and find nothing
+        return (not_plan_key(),)
+    return online_iam_policies(now.api, now.key, now.tenancy, now.counter, now.reader)
 
 
 def _audit_alerts(now: _Phases) -> tuple[Finding, ...] | None:
     if ends_reads(now.last):
         return None
+    if now.reader is None:
+        return (not_plan_key(),)
     findings = online_audit_alerts(now.api, now.key, now.tenancy, now.counter)
     now.organization_read = True
     return findings

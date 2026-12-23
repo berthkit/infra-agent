@@ -65,6 +65,7 @@ from infra.domain.guard.scw_identity import (
 )
 from infra.domain.guard.scw_lists import (
     LIST_PARTIAL,
+    WHOLE,
     CompleteList,
     ListPage,
     ListQuery,
@@ -171,8 +172,7 @@ def _unproven(message: str) -> KeysCheck:
 def _partial(operation: Operation, missing: str) -> Finding:
     message = (
         f"{missing}, so the key of the profile sees only a part of the organization, or the list"
-        " changed. Run the command again; if it repeats, the second rule of the plan"
-        " application's policy must cover the whole organization; fix it with the bootstrap."
+        f" changed. Run the command again; if it repeats, {WHOLE}"
     )
     return list_finding(operation, LIST_PARTIAL, message)
 

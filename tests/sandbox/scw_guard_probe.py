@@ -43,7 +43,7 @@ from infra.domain.guard.scw_identity import ScwRequest, ScwResponse
 from infra.domain.guard.scw_keys import ApplicationsPage, KeysCheck, KeysPage, UserAnswer
 from infra.domain.guard.scw_lists import ReadCounter, ends_reads
 from infra.domain.guard.scw_organization import ProjectsPage
-from infra.domain.guard.scw_policies import GroupsPage, PoliciesPage, RulesPage
+from infra.domain.guard.scw_policies import GroupsPage, PoliciesPage, RulesPage, reader_of
 from infra.domain.guard.scw_profile import IsolatedScwProfile, check_profile, choose_file
 from infra.domain.results import Finding
 from infra.domain.tenancy.check import Tenancy
@@ -149,14 +149,14 @@ def main(argv: list[str]) -> int:
             found = list(projects)
             print("organization (ListProjects):")
             _print_numbers(api.pages.get("ListProjects", []), profile)
-            application = identity.application_id
-            if application is not None and not ends_reads(projects):
-                keys = online_iam_keys_users(api, profile, tenancy, counter, application)
+            reader = reader_of(tenancy, identity.application_id, identity.user_id)
+            if reader is not None and not ends_reads(projects):
+                keys = online_iam_keys_users(api, profile, tenancy, counter, reader.identifier)
                 found += keys.findings
                 print("keys and people:")
                 _print_keys(api.pages, keys)
                 if not ends_reads(keys.findings):
-                    policies = online_iam_policies(api, profile, tenancy, counter, application)
+                    policies = online_iam_policies(api, profile, tenancy, counter, reader)
                     found += policies
                     if not ends_reads(policies):
                         found += online_audit_alerts(api, profile, tenancy, counter)

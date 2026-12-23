@@ -374,17 +374,24 @@ def user_body(identifier: str, **changes: object) -> bytes:
     return json.dumps({k: v for k, v in fields.items() if v is not ...}).encode()
 
 
-def two_applications() -> Tenancy:
-    """The second operator has a plan application too (model_copy skips the validation)."""
+def with_identities(**changes: object) -> Tenancy:
+    """``scw_tenancy`` with other lists in identities.scaleway (model_copy skips the checks)."""
     tenancy = scw_tenancy()
     identities = tenancy.project.identities.scaleway
     assert identities is not None
-    first, second = identities.operators
-    second = second.model_copy(update={"application_id": OTHER_APPLICATION})
-    scaleway = identities.model_copy(update={"operators": (first, second)})
+    scaleway = identities.model_copy(update=changes)
     changed = tenancy.project.identities.model_copy(update={"scaleway": scaleway})
     project = tenancy.project.model_copy(update={"identities": changed})
     return Tenancy(tenancy.client, project, tenancy.project_dir)
+
+
+def two_applications() -> Tenancy:
+    """The second operator has a plan application too."""
+    identities = scw_tenancy().project.identities.scaleway
+    assert identities is not None
+    first, second = identities.operators
+    second = second.model_copy(update={"application_id": OTHER_APPLICATION})
+    return with_identities(operators=(first, second))
 
 
 class ScwApiStub:

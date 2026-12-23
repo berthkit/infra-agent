@@ -34,6 +34,7 @@ from infra.domain.guard.scw_lists import (
 from infra.domain.guard.scw_organization import check_projects, projects_query
 from infra.domain.guard.scw_policies import (
     HeldPolicy,
+    Holder,
     RuleAnswer,
     check_policies,
     groups_query,
@@ -115,12 +116,11 @@ def online_iam_policies(
     profile: IsolatedScwProfile,
     tenancy: Tenancy,
     counter: ReadCounter,
-    application_id: str,
+    reader: Holder,
 ) -> tuple[Finding, ...]:
     """The groups, the policies and the rules of the policies that reach someone of
     ``project.yaml``, then the rules of ``scw_policies``. The first finding of a read ends the
-    phase: on a part of the policies no rule is judged (W-N13). ``application_id`` is the plan
-    application of the key, from the phase before."""
+    phase: on a part of the policies no rule is judged (W-N13). ``reader`` holds the key."""
     groups = read_list(api, profile, counter, groups_query(profile.organization_id))
     if isinstance(groups, Finding):
         return (groups,)
@@ -136,7 +136,7 @@ def online_iam_policies(
         if isinstance(rules, Finding):
             return (rules,)
         read[one] = rules.objects
-    return check_policies(profile, tenancy, application_id, read)
+    return check_policies(profile, tenancy, reader, read)
 
 
 def online_audit_alerts(

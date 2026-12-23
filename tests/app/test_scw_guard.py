@@ -35,7 +35,7 @@ from infra.domain.catalog.models import Platform
 from infra.domain.context import Context
 from infra.domain.guard.aws_rules import GuardData
 from infra.domain.guard.scw_identity import ScwIdentityCheck, transport_finding
-from infra.domain.guard.scw_policies import PLAN_READ_SETS
+from infra.domain.guard.scw_policies import PLAN_READ_SETS, reader_of
 from infra.domain.guard.scw_profile import ScwGuardData
 from infra.domain.guard.scw_required import DONE
 from infra.domain.guard.scw_tool_profile import tool_config
@@ -1214,19 +1214,14 @@ def test_tofus_profile_needs_the_proof_that_the_organization_was_read() -> None:
 
 
 @pytest.mark.parametrize(
-    ("phase", "application_id", "last"),
-    [
-        pytest.param(scw_guard._iam_keys_users, None, (), id="keys-without-the-application"),
-        pytest.param(scw_guard._iam_keys_users, APPLICATION, (READS_ENDED,), id="keys-after-end"),
-        pytest.param(scw_guard._iam_policies, None, (), id="policies-without-the-application"),
-        pytest.param(scw_guard._audit_alerts, APPLICATION, (READS_ENDED,), id="alerts-after-end"),
-    ],
+    "phase", [scw_guard._iam_keys_users, scw_guard._iam_policies, scw_guard._audit_alerts]
 )
 def test_a_phase_that_may_not_start_reads_nothing_and_leaves_no_proof(
-    phase: scw_guard._Phase, application_id: str | None, last: tuple[Finding, ...]
+    phase: scw_guard._Phase,
 ) -> None:
     now, api = phases_of(), ScwApiStub()
-    now.api, now.key_clean, now.application_id, now.last = api, True, application_id, last
+    now.api, now.key_clean, now.last = api, True, (READS_ENDED,)
+    now.reader = reader_of(scw_tenancy(), APPLICATION, None)
     assert (phase(now), api.calls, now.organization_read) == (None, [], False)
     assert now.active_keys is None
 
@@ -1237,16 +1232,17 @@ def test_no_proof_can_be_given_to_the_shared_object() -> None:
     assert given == {"api", "tenancy", "key", "scaleway", "found"}
 
 
-@pytest.mark.parametrize("nobody", [None, ""])
-def test_a_clean_key_without_its_application_is_identity_001_and_reads_nothing(
-    nobody: str | None,
+@pytest.mark.parametrize("phase", scw_guard.ONLINE[1:5])
+def test_a_clean_key_without_its_holder_is_identity_001_and_reads_nothing(
+    phase: scw_guard._Phase,
 ) -> None:
-    # The deferred remark 6 of impl-rv Z1.2.5n.
+    # The deferred remark 6 of impl-rv Z1.2.5n: a finding of every phase, never a silent end.
     now, api = phases_of(), ScwApiStub()
-    now.api, now.key_clean, now.application_id = api, True, nobody
-    found = scw_guard._org_projects(now)
+    now.api, now.key_clean = api, True
+    found = phase(now)
     assert found is not None
     assert ([one.code for one in found], api.calls) == (["GUARD-IDENTITY-001"], [])
+    assert not now.organization_read
 
 
 @pytest.mark.parametrize("stop", [RuntimeError, KeyboardInterrupt])

@@ -22,6 +22,7 @@ from pydantic import Field
 from infra.domain.guard.scw_identity import ProjectAnswer, list_request
 from infra.domain.guard.scw_lists import (
     LIST_PARTIAL,
+    WHOLE,
     CompleteList,
     ListPage,
     ListQuery,
@@ -78,8 +79,7 @@ def check_projects(
         message = (
             "The list of projects has no default project of the organization or no project of"
             " this environment, so the key of the profile sees only a part of the"
-            " organization. The second rule of the plan application's policy must cover the"
-            " whole organization (ADR-029 A2a); fix it with the bootstrap."
+            f" organization: {WHOLE}"
         )
         found.append(list_finding("ListProjects", LIST_PARTIAL, message))
     return tuple(found)
