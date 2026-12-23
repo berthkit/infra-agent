@@ -231,6 +231,8 @@ IAM_MARK = "name-of-an-iam-object-marker"
 OPERATORS = ("0c000000-0000-4000-8000-000000000002", "0c000000-0000-4000-8000-000000000001")
 ADMIN = "0c000000-0000-4000-8000-000000000003"
 Json = dict[str, Any]
+# The bearer of an administrator's key, for ``key_body`` and ``listed_key``.
+OF_ADMIN: dict[str, object] = {"application_id": None, "user_id": ADMIN}
 
 
 def iam_id(number: int) -> str:

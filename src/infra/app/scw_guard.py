@@ -103,7 +103,7 @@ def _stops(findings: list[Finding]) -> bool:
 
 
 def online_key_identity(
-    api: ScwApi, profile: IsolatedScwProfile, tenancy: Tenancy
+    api: ScwApi, profile: IsolatedScwProfile, tenancy: Tenancy, bootstrap: bool
 ) -> ScwIdentityCheck:
     """The ``profile-key-identity`` phase: both reads with the profile's secret, the second
     only when the first does not stop them (D13), then the rules of D9 and D14."""
@@ -111,7 +111,7 @@ def online_key_identity(
     project = None
     if not stops_reads(key):
         project = api.get(project_request(profile.project_id), profile.secret_key)
-    return check_key_identity(profile, tenancy, key, project)
+    return check_key_identity(profile, tenancy, key, project, bootstrap=bootstrap)
 
 
 @dataclass(repr=False, eq=False)
@@ -143,7 +143,7 @@ type _Phase = Callable[[_Phases], tuple[Finding, ...] | None]
 
 
 def _key_identity(now: _Phases) -> tuple[Finding, ...] | None:
-    online = online_key_identity(now.api, now.key, now.tenancy)
+    online = online_key_identity(now.api, now.key, now.tenancy, False)
     now.key_clean, now.application_id = not online.findings, online.application_id
     if now.key_clean and now.scaleway is not None:
         now.scaleway = replace(

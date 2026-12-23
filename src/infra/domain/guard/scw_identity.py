@@ -25,7 +25,10 @@ Rules on the answers, every finding at once:
 - the key (D9): another ``access_key`` than the profile's is ``GUARD-IDENTITY-008`` (W-R6);
   its bearer must be the plan application of one of ``operators`` (``application_id``
   filled, ``user_id`` empty), else ``GUARD-IDENTITY-001``, and ``GUARD-IDENTITY-007`` alone
-  when no operator has an ``application_id`` yet (A6); ``created_at`` or ``expires_at``
+  when no operator has an ``application_id`` yet (A6). On the bootstrap stage, and only there,
+  it may also be a user of ``bootstrap_admins``: the answer says whose run it is, not a flag
+  that could disagree with the key, and no ``application_id`` in ``project.yaml`` is normal
+  there, so ``-007`` never comes; ``created_at`` or ``expires_at``
   missing is ``GUARD-SESSION-004``; a date outside RFC 3339 with an offset, or
   ``expires_at <= created_at``, is ``GUARD-SESSION-005``; ``expires_at - created_at`` over
   3600 s is ``GUARD-SESSION-001`` (P1, no tolerance: ADR-048's 5 s measure an AWS session
@@ -273,6 +276,18 @@ class ScwIdentityCheck:
     application_id: str | None = None
     key_lifetime_s: int | None = None
     expires_in_s: int | None = None
+    user_id: str | None = None  # of a bootstrap administrator, on the bootstrap stage only
+
+
+# The status and the dates are read before or without the bearer, so these texts name both.
+_NEW_KEY: Final = (
+    " Issue a new plan key as the issuer's instructions say; a bootstrap administrator logs in"
+    " again instead (scw login), for less than one hour."
+)
+_FIX_POLICY: Final = (
+    " Fix the policy of a plan application with the bootstrap; the owner of the organization"
+    " fixes the policy of a bootstrap administrator."
+)
 
 
 def _finding(code: str, message: str, operation: str, severity: Severity = "blocked") -> Finding:
@@ -313,23 +328,22 @@ def status_finding(answer: ScwResponse, operation: Operation) -> Finding | None:
     if answer.status == 401:
         message = (
             "The Scaleway API rejected the key of the profile: it expired, was deleted or the"
-            " secret does not match. Issue a new plan key as the issuer's instructions say."
+            " secret does not match."
         )
-        return _finding(API_REJECTED, message, operation)
+        return _finding(API_REJECTED, message + _NEW_KEY, operation)
     if answer.status == 403 and operation in _ORGANIZATION_DENIED:
         message = (
             f"The Scaleway API refused to {_ORGANIZATION_DENIED[operation]} in the scope of the"
-            " organization, in the second rule of its policy. Fix the policy with"
-            " the bootstrap."
+            " organization, in the second rule of its policy."
         )
-        return _finding(API_DENIED, message, operation)
+        return _finding(API_DENIED, message + _FIX_POLICY, operation)
     if answer.status == 403:
         message = (
             "The Scaleway API refused to read the key's or the project's metadata: the plan"
             " application needs the permission sets of the second rule (IAMReadOnly,"
-            " ProjectReadOnly; ADR-029 A2a). Fix its policy with the bootstrap."
+            " ProjectReadOnly; ADR-029 A2a)."
         )
-        return _finding(API_DENIED, message, operation)
+        return _finding(API_DENIED, message + _FIX_POLICY, operation)
     if answer.status == 404 and operation == "GetAPIKey":
         return _unknown_key()
     if answer.status == 404 and operation == "GetProject":
@@ -341,10 +355,9 @@ def status_finding(answer: ScwResponse, operation: Operation) -> Finding | None:
 
 def _unknown_key() -> Finding:
     message = (
-        "The access key of the Scaleway profile does not exist or the answer is about another"
-        " key. Issue a new plan key as the issuer's instructions say and put it in the profile."
+        "The access key of the Scaleway profile does not exist or the answer is about another key."
     )
-    return _finding(KEY_UNKNOWN, message, "GetAPIKey")
+    return _finding(KEY_UNKNOWN, message + _NEW_KEY, "GetAPIKey")
 
 
 def _wrong_project(operation: Operation) -> Finding:
@@ -418,11 +431,15 @@ def answer_date(answer: ScwResponse, operation: Operation) -> int | Finding:
     return response_finding(operation) if moment is None else moment
 
 
-def _bearer(key: ApiKeyAnswer, tenancy: Tenancy) -> Finding | None:
+def _bearer(key: ApiKeyAnswer, tenancy: Tenancy, bootstrap: bool) -> Finding | None:
     identities = tenancy.project.identities.scaleway
     operators = () if identities is None else identities.operators
     allowed = {operator.application_id for operator in operators if operator.application_id}
-    if not allowed:
+    if bootstrap:
+        admins = () if identities is None else identities.bootstrap_admins
+        if not key.application_id and key.user_id in {admin.user_id for admin in admins}:
+            return None
+    elif not allowed:
         message = (
             "No operator in project.yaml has the application_id of a plan key yet. Finish the"
             " steps after the apply of the bootstrap: write the application_id of each"
@@ -431,11 +448,19 @@ def _bearer(key: ApiKeyAnswer, tenancy: Tenancy) -> Finding | None:
         return _finding(NO_APPLICATION, message, "GetAPIKey")
     if key.application_id and not key.user_id and key.application_id in allowed:
         return None
-    return not_plan_key()
+    return not_plan_key(bootstrap=bootstrap)
 
 
-def not_plan_key() -> Finding:
-    """``GUARD-IDENTITY-001``, also for a key that passed without its application (Z1.2.5p, D16)."""
+def not_plan_key(*, bootstrap: bool = False) -> Finding:
+    """``GUARD-IDENTITY-001``, also for a key that passed without its bearer (Z1.2.5p, D16)."""
+    if bootstrap:
+        message = (
+            "The key of the Scaleway profile belongs neither to a bootstrap administrator nor to"
+            " the plan application of an operator in project.yaml. The first bootstrap takes the"
+            " key of a user of bootstrap_admins; every later one the plan key, after the"
+            " application_id of its application is in project.yaml."
+        )
+        return _finding(NOT_PLAN_KEY, message, "GetAPIKey")
     message = (
         "The key of the Scaleway profile does not belong to the plan application of an"
         " operator in project.yaml (it is a user's key or another application's). Use the"
@@ -471,36 +496,36 @@ def _lifetime(key: ApiKeyAnswer, date: int) -> tuple[list[Finding], int | None, 
     dates = key_dates(key.created_at, key.expires_at)
     if dates == KEY_UNDATED:
         message = (
-            "The key of the Scaleway profile has no creation or expiry date. Issue a plan key"
-            " with an expiry of at most one hour, as the issuer's instructions say."
+            "The key of the Scaleway profile has no creation or expiry date, so nothing says that"
+            " it lives at most one hour."
         )
-        return [_finding(KEY_UNDATED, message, "GetAPIKey")], None, None
+        return [_finding(KEY_UNDATED, message + _NEW_KEY, "GetAPIKey")], None, None
     if isinstance(dates, str):
         message = (
             "The creation or expiry date of the key of the Scaleway profile is unreadable"
-            " (not RFC 3339 with a time zone) or the key expires before it was created. Issue"
-            " a new plan key; if it repeats, report it."
+            " (not RFC 3339 with a time zone) or the key expires before it was created. If it"
+            " repeats with a new key, report it."
         )
-        return [_finding(KEY_DATE, message, "GetAPIKey")], None, None
+        return [_finding(KEY_DATE, message + _NEW_KEY, "GetAPIKey")], None, None
     created, expires = dates
     found: list[Finding] = []
     if lives_too_long(dates):
         message = (
-            "The key of the Scaleway profile lives longer than one hour (ADR-029 P1). Issue a"
-            " plan key with some margin below one hour, as the issuer's instructions say:"
-            " its expiry is counted on the issuer's clock and its creation on Scaleway's."
+            "The key of the Scaleway profile lives longer than one hour (ADR-029 P1). Leave a"
+            " margin below one hour: its expiry is counted on the issuer's clock and its creation"
+            " on Scaleway's."
         )
-        found.append(_finding(KEY_TOO_LONG, message, "GetAPIKey"))
+        found.append(_finding(KEY_TOO_LONG, message + _NEW_KEY, "GetAPIKey"))
     if expires <= date + EXPIRY_MARGIN_SECONDS * _NS:
-        message = "The key of the Scaleway profile has expired. Issue a new plan key."
-        found.append(_finding(KEY_EXPIRED, message, "GetAPIKey"))
+        message = "The key of the Scaleway profile has expired."
+        found.append(_finding(KEY_EXPIRED, message + _NEW_KEY, "GetAPIKey"))
     if found:
         return found, None, None
     return [], _ceil_seconds(expires - created), _ceil_seconds(expires - date)
 
 
 def _check_key(
-    answer: ScwResponse | Finding, profile: IsolatedScwProfile, tenancy: Tenancy
+    answer: ScwResponse | Finding, profile: IsolatedScwProfile, tenancy: Tenancy, bootstrap: bool
 ) -> tuple[list[Finding], ApiKeyAnswer | None, int | None, int | None]:
     if isinstance(answer, Finding):
         return [answer], None, None, None
@@ -516,13 +541,14 @@ def _check_key(
         return [response_finding("GetAPIKey")], None, None, None  # W-R7: no value
     if key.access_key != profile.access_key:
         return [_unknown_key()], None, None, None
-    found = [bearer] if (bearer := _bearer(key, tenancy)) is not None else []
+    found = [bearer] if (bearer := _bearer(key, tenancy, bootstrap)) is not None else []
     dated, lifetime, expires_in = _lifetime(key, date)
     found.extend(dated)
     if key.default_project_id != profile.project_id:
         message = (
-            "The default project of the key of the Scaleway profile is not the project of"
-            " this environment in project.yaml. Use the plan key issued for this project."
+            "The default project of the key of the Scaleway profile is not the project of the"
+            " environment in project.yaml. Use the plan key issued for this project; a bootstrap"
+            " administrator gives the project to scw login as project-id."
         )
         found.append(_finding(PROJECT, message, "GetAPIKey"))
     return found, key, lifetime, expires_in
@@ -559,14 +585,18 @@ def check_key_identity(
     tenancy: Tenancy,
     key: ScwResponse | Finding,
     project: ScwResponse | Finding | None,
+    *,
+    bootstrap: bool,
 ) -> ScwIdentityCheck:
     """The rules of D9, D13 and D14 on both answers; ``project`` is ``None`` when the second
     read did not start (``stops_reads``). The organization and the project come from
-    ``project.yaml`` through ``profile`` (checked against it offline), never from an answer."""
-    found, answer, lifetime, expires_in = _check_key(key, profile, tenancy)
+    ``project.yaml`` through ``profile`` (checked against it offline), never from an answer.
+    ``bootstrap``: the stage is ``bootstrap``, where an administrator's key passes too."""
+    found, answer, lifetime, expires_in = _check_key(key, profile, tenancy, bootstrap)
     if project is not None:
         found.extend(_check_project(project, profile))
     unique = tuple(sorted(dict.fromkeys(found), key=Finding.sort_key))
     if unique or answer is None:
         return ScwIdentityCheck(unique)
-    return ScwIdentityCheck((), answer.application_id, lifetime, expires_in)
+    bearers = answer.application_id or None, answer.user_id or None
+    return ScwIdentityCheck((), bearers[0], lifetime, expires_in, bearers[1])

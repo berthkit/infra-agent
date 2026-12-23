@@ -76,7 +76,7 @@ REQUIRED_FIELDS: Final = (
 _BREAKS: Final = ("\x85", "\N{LINE SEPARATOR}", "\N{PARAGRAPH SEPARATOR}")
 _ADVICE: Final = (
     " Fix it as the issuer's instructions say, or point SCW_CONFIG_PATH at a separate file"
-    " that holds only the plan profile."
+    " that holds only this profile."
 )
 
 
@@ -88,8 +88,10 @@ class ScwGuardData:
     profile's key ran and found nothing: the plan application of the key, its lifetime and
     the seconds from the answer's ``Date`` to its expiry, rounded up. They describe the key, so
     a finding of the organization leaves them filled (plan Z1.2.5b, W-B13). ``None`` does not
-    mean "checked": the phase did not run (a block of the AWS phase, the bootstrap stage) or
-    found something. UUIDs and numbers only, never the key or the secret (A5).
+    mean "checked": the phase did not run (a block of the AWS phase) or found something. The
+    key of a bootstrap administrator, on the bootstrap stage only, fills ``user_id`` with the
+    entry of ``project.yaml`` instead of ``application_id``. UUIDs and numbers only, never the
+    key or the secret (A5).
     """
 
     profile: str
@@ -98,6 +100,7 @@ class ScwGuardData:
     application_id: str | None = None
     key_lifetime_s: int | None = None
     expires_in_s: int | None = None
+    user_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -321,13 +324,19 @@ def _chosen(
     return selected
 
 
-def _identity(tenancy: Tenancy, environment: str) -> tuple[str, str] | None:
+def _identity(tenancy: Tenancy, environment: str | None) -> tuple[str, str] | None:
+    """``None`` as the environment is the bootstrap stage, which has the project of the only
+    environment at the EU provider (``TENANCY`` rules: exactly one)."""
     project = tenancy.project
     identities = project.identities.scaleway
-    stage = project.environments.get(environment)
-    if identities is None or stage is None or stage.scaleway is None:
+    blocks = [
+        stage.scaleway
+        for name, stage in project.environments.items()
+        if stage.scaleway is not None and environment in (None, name)
+    ]
+    if identities is None or len(blocks) != 1:
         return None
-    return identities.organization_id, stage.scaleway.project_id
+    return identities.organization_id, blocks[0].project_id
 
 
 def _compare(merged: Mapping[str, str], organization: str, project: str) -> list[Finding]:
@@ -341,18 +350,19 @@ def _compare(merged: Mapping[str, str], organization: str, project: str) -> list
         found.append(_finding(ACCOUNT, message, _where(None, "default_organization_id")))
     if merged.get("default_project_id", project) != project:
         message = (
-            "The Scaleway project of the profile is not the project of this environment in"
-            " project.yaml (environments.<env>.scaleway.project_id). Choose the plan profile"
-            " of this project."
+            "The Scaleway project of the profile is not the project of the environment in"
+            " project.yaml (environments.<env>.scaleway.project_id). Choose the profile of this"
+            " project; a bootstrap administrator gives it to scw login as project-id."
         )
         found.append(_finding(PROJECT, message, _where(None, "default_project_id")))
     return found
 
 
 def check_profile(
-    data: bytes, chosen: ScwProfile, tenancy: Tenancy, environment: str
+    data: bytes, chosen: ScwProfile, tenancy: Tenancy, environment: str | None
 ) -> ScwProfileCheck:
-    """The rules of K1 on the bytes of the configuration file, every finding at once."""
+    """The rules of K1 on the bytes of the configuration file, every finding at once;
+    ``environment`` is ``None`` on the bootstrap stage."""
     identity = _identity(tenancy, environment)
     if identity is None:
         # K8: the tenancy rules require both on a Scaleway stage; a bug in infra otherwise.

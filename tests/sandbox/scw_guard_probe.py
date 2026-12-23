@@ -141,7 +141,7 @@ def main(argv: list[str]) -> int:
     if isinstance(profile, list):
         found = profile
     else:
-        identity = online_key_identity(api, profile, tenancy)
+        identity = online_key_identity(api, profile, tenancy, False)
         found = list(identity.findings)
         if not found:
             counter = ReadCounter()
