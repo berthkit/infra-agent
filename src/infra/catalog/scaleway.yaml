@@ -70,7 +70,7 @@ sources:
   scw-rdb-concepts:
     title: "Scaleway Managed Databases concepts: allowed IPs only for public endpoints, open to any address by default; encryption at rest an option activated per instance, never disabled again, with a key Scaleway manages; no encryption of logical backups; Block Storage with 5,000 and 15,000 IOPS"
     ref: "scaleway/docs-content@11781ff3f1df:pages/managed-databases-for-postgresql-and-mysql/concepts.mdx"
-    read: 2026-12-22
+    read: 2026-12-23
   scw-rdb-nodes:
     title: "Scaleway Managed Databases, nodes: the node type is changed by hand and the instance is unavailable for several seconds"
     ref: "scaleway/docs-content@11781ff3f1df:pages/managed-databases-for-postgresql-and-mysql/how-to/manage-nodes.mdx"
@@ -82,7 +82,7 @@ sources:
   scw-rdb-backups:
     title: "Scaleway Managed Databases, backups: by default 1 automatic backup per day kept for 7 days; frequency and retention are settings; the deletion of an instance does not delete its backups"
     ref: "scaleway/docs-content@11781ff3f1df:pages/managed-databases-for-postgresql-and-mysql/how-to/manage-backups.mdx"
-    read: 2026-12-22
+    read: 2026-12-23
   scw-rdb-extensions:
     title: "Scaleway Managed Databases, the list of available PostgreSQL extensions"
     ref: "scaleway/docs-content@11781ff3f1df:pages/managed-databases-for-postgresql-and-mysql/reference-content/postgresql-extensions.mdx"
@@ -174,11 +174,11 @@ sources:
   scw-gateway-faq:
     title: "Scaleway Public Gateways FAQ: VPC and Private Networks are regional, a Public Gateway belongs to one zone and serves nothing when that zone fails; several gateways on one Private Network, traffic spread with a recent kernel; offers up to 10 Gbps"
     ref: "scaleway/docs-content@11781ff3f1df:pages/public-gateways/faq.mdx"
-    read: 2026-12-22
+    read: 2026-12-23
   scw-cockpit-products:
     title: "Scaleway Cockpit, product integration: VPC has metrics and no logs, Domains and DNS has neither"
     ref: "scaleway/docs-content@11781ff3f1df:pages/cockpit/reference-content/cockpit-product-integration.mdx"
-    read: 2026-12-22
+    read: 2026-12-23
   aws-regional-nat:
     title: "Amazon VPC, regional NAT gateways: expand across Availability Zones by themselves"
     ref: "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateways-regional.html"
@@ -202,7 +202,7 @@ sources:
   scw-bucket-private-access:
     title: "Scaleway VPC, Object Storage private access: enabled on a VPC for chosen Private Networks; every bucket of the region becomes reachable, without a restriction at the bucket; a bucket policy recognizes the VPC only"
     ref: "scaleway/docs-content@11781ff3f1df:pages/vpc/how-to/enable-object-storage-private-access.mdx"
-    read: 2026-12-22
+    read: 2026-12-23
   aws-s3-encryption:
     title: "Amazon S3 encryption: every new object is encrypted at rest by default"
     ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingEncryption.html"
@@ -222,15 +222,15 @@ sources:
   scw-container-limits:
     title: "Scaleway Serverless Containers limitations: 6000 mvCPU, 12228 MB, requests up to 60 minutes, linux/amd64 only, no versioning or automatic rollback; the previous version serves for up to 24 hours after a failed deployment, then none until a successful one"
     ref: "scaleway/docs-content@11781ff3f1df:pages/serverless-containers/concepts/containers-limitations.mdx"
-    read: 2026-12-22
+    read: 2026-12-23
   scw-container-faq:
     title: "Scaleway Serverless Containers FAQ: requests over HTTP, HTTP/2, WebSockets or gRPC; no encryption at rest of the filesystem; no Block Storage; no static IP address, so all prefixes of Scaleway have to be allowed; images from the same Project"
     ref: "scaleway/docs-content@11781ff3f1df:pages/serverless-containers/faq.mdx"
-    read: 2026-12-22
+    read: 2026-12-23
   scw-container-network:
     title: "Scaleway Serverless Containers and Private Networks: one Private Network, a private endpoint for traffic from the Private Networks of the same VPC, a public endpoint that can be disabled"
     ref: "scaleway/docs-content@11781ff3f1df:pages/serverless-containers/network-and-security/containers-private-networks.mdx"
-    read: 2026-12-22
+    read: 2026-12-23
   aws-fargate-tasks:
     title: "Amazon ECS task definitions for Fargate: X86_64 or ARM64, vCPU and memory of a task up to 32 vCPU and 244 GB"
     ref: "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/fargate-tasks-services.html"
@@ -290,7 +290,7 @@ sources:
   aws-ecs-task-definition:
     title: "Amazon ECS task definition: a text file in JSON that describes one or more containers of an application"
     ref: "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task_definitions.html"
-    read: 2026-12-22
+    read: 2026-12-23
   aws-efs-zones:
     title: "Amazon EFS: compute instances in several Availability Zones of a region can access one file system"
     ref: "https://docs.aws.amazon.com/efs/latest/ug/how-it-works.html"

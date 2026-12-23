@@ -666,7 +666,7 @@ def test_every_boundary_names_its_adr() -> None:
 
 def test_every_difference_is_in_the_docs() -> None:
     """Review r1, condition 11: the table of docs/catalog.md has every identifier with the
-    same kind and scope."""
+    same kind and scope, and a fact with its text word for word, without the number of the ADR."""
     text = DOCS.read_text(encoding="utf-8")
     section = text.split("## Platform differences", 1)[1].split("\n## ", 1)[0]
     rows = re.findall(
@@ -674,6 +674,9 @@ def test_every_difference_is_in_the_docs() -> None:
     )
     assert {key: (kind, scope) for key, kind, scope in rows} == SCALEWAY_DIFFERENCES
     assert len(rows) == len(SCALEWAY_DIFFERENCES)
+    texts = re.findall(r"^\| `([a-z0-9-]+)` \| fact \| [^|]+ \| ([^|]+) \|", section, re.M)
+    facts = [(k, d) for k, d in CATALOGS["scaleway"].differences.items() if d.kind == "fact"]
+    assert texts == [(key, re.sub(r" \(ADR-[0-9]{3}\)", "", fact.text)) for key, fact in facts]
 
 
 def test_each_source_of_scaleway_names_what_it_says() -> None:
@@ -692,6 +695,7 @@ def test_each_source_of_scaleway_names_what_it_says() -> None:
         "scw-k8s-service": ("within 30 days",),
         "aws-fargate-storage": ("1.4.0 or later",),
         "aws-fargate-network": ("up to 5 security groups",),
+        "aws-vpc-peering": ("can be in different regions",),
     }.items():
         for word in words:
             assert word in titles[key], (key, word)
@@ -1074,6 +1078,11 @@ PINNED_TEXTS = {
         "to a backup or snapshot that is still kept, by default one per day. RDS and Aurora "
         "restore to any point in time within the retention period."
     ),
+    "postgres-migration": (  # it protects nothing here, but it says how the source is reached
+        "Data comes in with a dump and restore, with downtime, or with logical replication into "
+        "PostgreSQL 16 or higher. The replication reaches the source database through a public "
+        "interface, even when the target has a private endpoint."
+    ),
     "postgres-public-by-default": (
         "According to the OpenTofu provider, an instance gets a public endpoint when no Private "
         "Network is given, and a clone or a restore from a snapshot first gets one too. By default "
@@ -1144,7 +1153,7 @@ def test_the_texts_on_protection_say_what_the_source_says() -> None:
         "postgres-node-limit": (
             "17 September 2026",
             "48 vCPU and 256 GB",
-            "requires high availability",
+            "of memory and requires high availability",
             "32 vCPU and 128 GB",
             "192 vCPU and 1,536 GiB",
         ),
@@ -1179,6 +1188,7 @@ def test_the_texts_on_protection_say_what_the_source_says() -> None:
             "50 DNS requests",
             "200 subnets",
             "per network interface, 1,024 packets",
+            "No limit of custom routes is given.",
         ),
     }.items():
         assert [word for word in words if word not in differences[key].text] == [], key
@@ -1273,6 +1283,77 @@ OUTSIDE = {
     "serverless-sql-migration": "migration",
     "serverless-sql-session-features": "features of a session",
 }
+# The text of every aspect that is not protective, word for word: a reader sees it next to a
+# recommendation, and a sentence turned round can keep its key words.
+PROFILE_TEXTS = {
+    ("managed-postgres", "compatibility"): (
+        "For strict compatibility with all features of PostgreSQL the documentation names this "
+        "service instead of Serverless SQL Databases. Features of AWS alone, such as its "
+        "extensions, are listed with the differences."
+    ),
+    ("managed-postgres", "migration"): (
+        "Data comes in with a dump and restore, or without downtime with logical replication "
+        "into PostgreSQL 16 or higher."
+    ),
+    ("managed-postgres", "operations"): (
+        "A managed service: Scaleway provisions the database and handles its high availability "
+        "and automated backups."
+    ),
+    ("managed-postgres", "scaling"): (
+        "The node type is changed by hand, with several seconds of unavailability. Aurora "
+        "serverless scales and pauses by itself."
+    ),
+    ("serverless-sql", "compatibility"): (
+        "Temporary tables and PREPARE TRANSACTION are not supported. LISTEN, NOTIFY and advisory "
+        "locks work without a guarantee, so code that relies on them has to change."
+    ),
+    ("serverless-sql", "migration"): (
+        "Subscriptions cannot be created, so logical replication cannot bring the data in. The "
+        "methods described use pg_dump and pg_restore and suit databases below about 100 GB."
+    ),
+    ("serverless-sql", "operations"): (
+        "A fully managed database that scales its storage and compute; backups run automatically "
+        "every day."
+    ),
+    ("serverless-sql", "scaling"): (
+        "Compute follows the load by itself and stops when no query comes, as Aurora serverless "
+        "does. The maximum is lower: 15 vCPU with 4 GB of memory each."
+    ),
+    ("serverless-containers", "compatibility"): (
+        "The service must be one container of at most 6 vCPU and 12,228 MB, handle requests over "
+        "HTTP, HTTP/2, WebSockets or gRPC, need no persistent local storage and no fixed "
+        "outgoing address, and have an image for linux/amd64."
+    ),
+    ("serverless-containers", "migration"): (
+        "The task definition is not used: its values, such as the port and memory, have to be "
+        "entered again as settings of the container. An image that meets the conditions is used "
+        "as it is, from Container Registry in the same project or from a public registry. There "
+        "is no server to provision."
+    ),
+    ("serverless-containers", "operations"): (
+        "There are no servers to provision, scale or maintain, as with Fargate."
+    ),
+    ("serverless-containers", "scaling"): (
+        "The platform starts and stops instances of the container with the load. Amazon ECS "
+        "changes the number of tasks automatically by scaling policies."
+    ),
+    ("kapsule", "compatibility"): (
+        "A Load Balancer service takes TCP traffic but not UDP. A cluster may have ARM nodes, "
+        "and a stateful application can use persistent volumes."
+    ),
+    ("kapsule", "migration"): (
+        "The task definition has to be written again for Kubernetes, and a cluster with its node "
+        "pools has to be created first."
+    ),
+    ("kapsule", "operations"): (
+        "Scaleway manages the control plane, but the user applies the patches and updates of the "
+        "cluster and replaces its nodes. Fargate has no servers to maintain."
+    ),
+    ("kapsule", "scaling"): (
+        "The user chooses the type and number of the nodes of a pool, or the minimum and maximum "
+        "for its autoscaling. Fargate has no servers to choose or scale."
+    ),
+}
 
 
 def _aspects() -> Iterator[tuple[EquivalentOption, str, AspectEffect | ProtectionEffect]]:
@@ -1297,19 +1378,7 @@ def test_the_profiles_and_the_recommendations() -> None:
                 assert row[2:] == [equivalent.options[0].id, "-", "-", "-"], service
     assert (effects, chosen) == (PROFILES, RECOMMENDED)
     texts = {(o.id, aspect): e.text for o, aspect, e in _aspects() if isinstance(e, AspectEffect)}
-    for key, words in {
-        ("managed-postgres", "compatibility"): "are listed with the differences",
-        ("managed-postgres", "migration"): "PostgreSQL 16 or higher",
-        ("serverless-sql", "migration"): "below about 100 GB",
-        ("serverless-sql", "scaling"): "15 vCPU with 4 GB of memory each",
-        ("serverless-containers", "compatibility"): "one container of at most 6 vCPU and 12,228 MB",
-        ("serverless-containers", "migration"): (
-            "have to be entered again as settings of the container. An image that meets the "
-            "conditions is used as it is, from Container Registry in the same project"
-        ),
-        ("kapsule", "compatibility"): "takes TCP traffic but not UDP",
-    }.items():
-        assert words in texts[key], key
+    assert texts == PROFILE_TEXTS
     table = DOCS.read_text(encoding="utf-8").split("| AWS service | Priority |", 1)[1]
     rows = table.split("\n\n", 1)[0].replace("`", "").replace("\u2013", "-").splitlines()[2:]
     assert [row.strip("| ").split(" | ") for row in rows] == chosen
@@ -1351,13 +1420,6 @@ def test_the_prose_of_the_docs() -> None:
         words = r"audit(?! trail)|immutable|complete|cannot be detected|access logs|later"
         row = row.replace(f"`{key}`", "").replace("scw-audit-trail", "")
         assert not re.search(words, row, re.I), key
-    # Encryption of a database is an option: the row and the title say no more than the text.
-    assert (
-        "| `postgres-platform-key` | fact | `postgres` | encryption at rest is an option, "
-        "activated for an instance and never disabled again, with a key Scaleway manages; the "
-        "documentation does not describe your own key; no encryption of logical backups | "
-        "`scw-rdb-concepts` |"
-    ) in docs
     # Condition Bb2 and the reasons of the parameters that do not apply.
     for sentence in (
         "It does not say what `infra` sets,",
@@ -1371,7 +1433,6 @@ def test_the_prose_of_the_docs() -> None:
         "| `vpc`: holds no data; `ecs`: the data of a service lie in other services |",
         "| encryption at rest and its key | `vpc`: holds no data |",
         "| `s3`, `vpc`, `ecs`: no engine with versions to choose |",
-        "| `ecs` | no encryption at rest of the filesystem of a container |",
         "`milestone` and `parameters` equal to `null` |",
         # Conditions S27, S37 and Ac7.
         "are an assessment of the authors of the catalogue**: they weigh only the aspects below, "
@@ -1389,10 +1450,9 @@ def test_the_prose_of_the_docs() -> None:
         "`durability` covers `backups`, the durability of data, such as local storage and volumes, "
         "and the protection of an instance against deletion;",
         "with a `loss` of `compatibility` cannot be recommended for `fewest-changes` without them",
-        "| nodes have public IP addresses by default, for outgoing traffic; the control plane "
-        "always has one |",
     ):
         assert sentence in docs, sentence
+    # Encryption of a database is an option: the title says no more than the text.
     assert CATALOGS["scaleway"].sources["scw-rdb-concepts"].title == (
         "Scaleway Managed Databases concepts: allowed IPs only for public endpoints, open to any "
         "address by default; encryption at rest an option activated per instance, never disabled "
