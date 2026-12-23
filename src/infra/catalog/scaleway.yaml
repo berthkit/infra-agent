@@ -36,9 +36,9 @@ sources:
     ref: "scaleway/docs-content@06b218898eb3:pages/object-storage/api-clients/s3-api-support.mdx"
     read: 2026-12-03
   scw-audit-trail:
-    title: "Scaleway Audit Trail, resource integration: Object Storage is Not integrated yet"
-    ref: "scaleway/docs-content@06b218898eb3:pages/audit-trail/reference-content/resource-integration-with-adt.mdx"
-    read: 2026-12-03
+    title: "Scaleway Audit Trail, resource integration: Object Storage and Container Registry are Not integrated yet"
+    ref: "scaleway/docs-content@dc577c3f7154:pages/audit-trail/reference-content/resource-integration-with-adt.mdx"
+    read: 2026-12-23
   scw-bucket-ops:
     title: "Scaleway bucket operations, PutBucketTagging: an example of a tag set, without limits of count, length or characters"
     ref: "scaleway/docs-content@06b218898eb3:pages/object-storage/api-clients/bucket-operations.mdx"
@@ -68,9 +68,9 @@ sources:
     ref: "scaleway/docs-content@11781ff3f1df:pages/managed-databases-for-postgresql-and-mysql/faq.mdx"
     read: 2026-12-22
   scw-rdb-concepts:
-    title: "Scaleway Managed Databases concepts: allowed IPs only for public endpoints, open to any address by default; encryption at rest an option activated per instance, never disabled again, with a key Scaleway manages; no encryption of logical backups"
+    title: "Scaleway Managed Databases concepts: allowed IPs only for public endpoints, open to any address by default; encryption at rest an option activated per instance, never disabled again, with a key Scaleway manages; no encryption of logical backups; Block Storage with 5,000 and 15,000 IOPS"
     ref: "scaleway/docs-content@11781ff3f1df:pages/managed-databases-for-postgresql-and-mysql/concepts.mdx"
-    read: 2026-12-22
+    read: 2026-12-23
   scw-rdb-nodes:
     title: "Scaleway Managed Databases, nodes: the node type is changed by hand and the instance is unavailable for several seconds"
     ref: "scaleway/docs-content@11781ff3f1df:pages/managed-databases-for-postgresql-and-mysql/how-to/manage-nodes.mdx"
@@ -80,13 +80,9 @@ sources:
     ref: "scaleway/docs-content@11781ff3f1df:pages/managed-databases-for-postgresql-and-mysql/how-to/manage-volumes.mdx"
     read: 2026-12-22
   scw-rdb-backups:
-    title: "Scaleway Managed Databases, backups: by default 1 automatic backup per day kept for 7 days; frequency and retention are settings"
+    title: "Scaleway Managed Databases, backups: by default 1 automatic backup per day kept for 7 days; frequency and retention are settings; the deletion of an instance does not delete its backups"
     ref: "scaleway/docs-content@11781ff3f1df:pages/managed-databases-for-postgresql-and-mysql/how-to/manage-backups.mdx"
-    read: 2026-12-22
-  scw-rdb-versions:
-    title: "Scaleway Managed Databases, PostgreSQL version updates: sections for PostgreSQL 16 and 17"
-    ref: "scaleway/docs-content@11781ff3f1df:pages/managed-databases-for-postgresql-and-mysql/reference-content/pg-version-updates.mdx"
-    read: 2026-12-22
+    read: 2026-12-23
   scw-rdb-extensions:
     title: "Scaleway Managed Databases, the list of available PostgreSQL extensions"
     ref: "scaleway/docs-content@11781ff3f1df:pages/managed-databases-for-postgresql-and-mysql/reference-content/postgresql-extensions.mdx"
@@ -176,13 +172,13 @@ sources:
     ref: "scaleway/docs-content@11781ff3f1df:pages/vpc/reference-content/understanding-nacls.mdx"
     read: 2026-12-22
   scw-gateway-faq:
-    title: "Scaleway Public Gateways FAQ: VPC and Private Networks are regional, a Public Gateway belongs to one zone and serves nothing when that zone fails"
+    title: "Scaleway Public Gateways FAQ: VPC and Private Networks are regional, a Public Gateway belongs to one zone and serves nothing when that zone fails; several gateways on one Private Network, traffic spread with a recent kernel; offers up to 10 Gbps"
     ref: "scaleway/docs-content@11781ff3f1df:pages/public-gateways/faq.mdx"
-    read: 2026-12-22
+    read: 2026-12-23
   scw-cockpit-products:
-    title: "Scaleway Cockpit, product integration: VPC has metrics and no logs"
+    title: "Scaleway Cockpit, product integration: VPC has metrics and no logs, Domains and DNS has neither"
     ref: "scaleway/docs-content@11781ff3f1df:pages/cockpit/reference-content/cockpit-product-integration.mdx"
-    read: 2026-12-22
+    read: 2026-12-23
   aws-regional-nat:
     title: "Amazon VPC, regional NAT gateways: expand across Availability Zones by themselves"
     ref: "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateways-regional.html"
@@ -204,9 +200,9 @@ sources:
     ref: "scaleway/docs-content@11781ff3f1df:pages/object-storage/data-protection/object-lock.mdx"
     read: 2026-12-22
   scw-bucket-private-access:
-    title: "Scaleway VPC, Object Storage private access: enabled on a VPC for chosen Private Networks; a bucket policy recognizes the VPC only"
+    title: "Scaleway VPC, Object Storage private access: enabled on a VPC for chosen Private Networks; every bucket of the region becomes reachable, without a restriction at the bucket; a bucket policy recognizes the VPC only"
     ref: "scaleway/docs-content@11781ff3f1df:pages/vpc/how-to/enable-object-storage-private-access.mdx"
-    read: 2026-12-22
+    read: 2026-12-23
   aws-s3-encryption:
     title: "Amazon S3 encryption: every new object is encrypted at rest by default"
     ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingEncryption.html"
@@ -224,17 +220,17 @@ sources:
     ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/example-bucket-policies-vpc-endpoint.html"
     read: 2026-12-22
   scw-container-limits:
-    title: "Scaleway Serverless Containers limitations: 6000 mvCPU, 12228 MB, requests up to 60 minutes, linux/amd64 only, no versioning or automatic rollback"
+    title: "Scaleway Serverless Containers limitations: 6000 mvCPU, 12228 MB, requests up to 60 minutes, linux/amd64 only, no versioning or automatic rollback; the previous version serves for up to 24 hours after a failed deployment, then none until a successful one"
     ref: "scaleway/docs-content@11781ff3f1df:pages/serverless-containers/concepts/containers-limitations.mdx"
-    read: 2026-12-22
+    read: 2026-12-23
   scw-container-faq:
-    title: "Scaleway Serverless Containers FAQ: requests over HTTP, HTTP/2, WebSockets or gRPC; no encryption at rest of the filesystem; no Block Storage"
+    title: "Scaleway Serverless Containers FAQ: requests over HTTP, HTTP/2, WebSockets or gRPC; no encryption at rest of the filesystem; no Block Storage; no static IP address, so all prefixes of Scaleway have to be allowed; images from the same Project"
     ref: "scaleway/docs-content@11781ff3f1df:pages/serverless-containers/faq.mdx"
-    read: 2026-12-22
+    read: 2026-12-23
   scw-container-network:
-    title: "Scaleway Serverless Containers and Private Networks: one Private Network, a private endpoint, a public endpoint that can be disabled"
+    title: "Scaleway Serverless Containers and Private Networks: one Private Network, a private endpoint for traffic from the Private Networks of the same VPC, a public endpoint that can be disabled"
     ref: "scaleway/docs-content@11781ff3f1df:pages/serverless-containers/network-and-security/containers-private-networks.mdx"
-    read: 2026-12-22
+    read: 2026-12-23
   aws-fargate-tasks:
     title: "Amazon ECS task definitions for Fargate: X86_64 or ARM64, vCPU and memory of a task up to 32 vCPU and 244 GB"
     ref: "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/fargate-tasks-services.html"
@@ -292,13 +288,253 @@ sources:
     ref: "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/service-auto-scaling.html"
     read: 2026-12-22
   aws-ecs-task-definition:
-    title: "Amazon ECS task definition: a text file in JSON that describes the containers of an application"
+    title: "Amazon ECS task definition: a text file in JSON that describes one or more containers of an application"
     ref: "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task_definitions.html"
-    read: 2026-12-22
+    read: 2026-12-23
   aws-efs-zones:
     title: "Amazon EFS: compute instances in several Availability Zones of a region can access one file system"
     ref: "https://docs.aws.amazon.com/efs/latest/ug/how-it-works.html"
     read: 2026-12-22
+  scw-s3-limits:
+    title: "Scaleway Object Storage, performance: 10 tags per bucket, objects up to 5 TB, 1,000 parts per upload, 100 buckets per Project by default; per connection 3,000 GET and HEAD and 1,000 other requests per second"
+    ref: "scaleway/docs-content@dc577c3f7154:pages/object-storage/concepts/object-storage-performance.mdx"
+    read: 2026-12-23
+  scw-bucket-policy:
+    title: "Scaleway Object Storage, bucket policies: with the version 2023-04-17 only allowed actions are permitted, so Deny statements are useless; a principal is a user, an application or *"
+    ref: "scaleway/docs-content@dc577c3f7154:pages/object-storage/access-control/bucket-policies.mdx"
+    read: 2026-12-23
+  scw-access-control:
+    title: "Scaleway Object Storage, access control: principals not listed in the bucket policy lose access, and IAM must allow the request too"
+    ref: "scaleway/docs-content@dc577c3f7154:pages/object-storage/access-control/understanding-access-control.mdx"
+    read: 2026-12-23
+  scw-bucket-settings:
+    title: "Scaleway Object Storage, the available settings of a bucket: visibility, tags, versioning, object lock, encryption, bucket policy, CORS, lifecycle rules and website; none that blocks public access"
+    ref: "scaleway/docs-content@dc577c3f7154:pages/object-storage/buckets/manage-bucket-settings.mdx"
+    read: 2026-12-23
+  aws-s3-bucket-tags:
+    title: "Amazon S3 bucket tags: the tag set of a bucket holds as many as 50 tags"
+    ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/CostAllocTagging.html"
+    read: 2026-12-23
+  aws-s3-multipart:
+    title: "Amazon S3 multipart upload limits: objects up to 48.8 TiB, 10,000 parts per upload"
+    ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/qfacts.html"
+    read: 2026-12-23
+  aws-s3-buckets:
+    title: "Amazon S3 bucket quotas: 10,000 general purpose buckets per account by default"
+    ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/BucketRestrictions.html"
+    read: 2026-12-23
+  aws-s3-performance:
+    title: "Amazon S3 performance: requests per second are counted per partitioned prefix"
+    ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/optimizing-performance.html"
+    read: 2026-12-23
+  aws-iam-evaluation:
+    title: "AWS IAM, policy evaluation: within one account the permissions are the union of the identity-based and the resource-based policies"
+    ref: "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html"
+    read: 2026-12-23
+  scw-container-api:
+    title: "Scaleway SDK for Go, the API of Serverless Containers: the type Container has one image, and no field for a second container, an identity or rules of a network filter"
+    ref: "scaleway/scaleway-sdk-go@57f41ab2e573:api/container/v1/container_sdk.go"
+    read: 2026-12-23
+  scw-container-glossary:
+    title: "Scaleway Serverless Containers concepts: secrets are environment variables of a container or its namespace, not linked with Secret Manager yet"
+    ref: "scaleway/docs-content@dc577c3f7154:pages/serverless-containers/concepts/glossary.mdx"
+    read: 2026-12-23
+  scw-container-access:
+    title: "Scaleway Serverless Containers, security: a private container is called with a secret key in the header X-Auth-Token; a condition of a policy refers to the namespace, not to the container itself"
+    ref: "scaleway/docs-content@dc577c3f7154:pages/serverless-containers/network-and-security/secure-a-container.mdx"
+    read: 2026-12-23
+  scw-container-namespace:
+    title: "Scaleway Serverless Containers, migration to the API v1: a new namespace creates an IAM application with ContainerRegistryFullAccess and MessagingAndQueuingFullAccess"
+    ref: "scaleway/docs-content@dc577c3f7154:pages/serverless-containers/deployment/v1-migration-guide.mdx"
+    read: 2026-12-23
+  scw-container-deploy:
+    title: "Scaleway Serverless Containers, deployment: an image from the Container Registry of Scaleway or from an external public registry"
+    ref: "scaleway/docs-content@dc577c3f7154:pages/serverless-containers/deployment/deploy-container.mdx"
+    read: 2026-12-23
+  scw-container-logs:
+    title: "Scaleway Serverless Containers, monitoring: logs in Cockpit with a default retention of 7 days"
+    ref: "scaleway/docs-content@dc577c3f7154:pages/serverless-containers/monitoring/monitor-container.mdx"
+    read: 2026-12-23
+  scw-api-key-expiry:
+    title: "Scaleway IAM, maximum duration of credentials: by default API keys do not expire unless their creator gives an expiration date"
+    ref: "scaleway/docs-content@dc577c3f7154:pages/iam/credentials/set-credentials-maximum-duration.mdx"
+    read: 2026-12-23
+  scw-lb-faq:
+    title: "Scaleway Load Balancer FAQ: every protocol based on TCP is supported, UDP is not"
+    ref: "scaleway/docs-content@dc577c3f7154:pages/load-balancer/faq.mdx"
+    read: 2026-12-23
+  scw-k8s-load-balancer:
+    title: "Scaleway Kubernetes, Load Balancers: each LoadBalancer service of a cluster has a Load Balancer of its own"
+    ref: "scaleway/docs-content@dc577c3f7154:pages/kubernetes/networking/kubernetes-load-balancer.mdx"
+    read: 2026-12-23
+  scw-k8s-audit:
+    title: "Scaleway Kubernetes, audit logs: only for clusters with a dedicated control plane; a downgrade to a mutualized one disables them"
+    ref: "scaleway/docs-content@dc577c3f7154:pages/kubernetes/observability/access-audit-logs.mdx"
+    read: 2026-12-23
+  scw-k8s-secrets:
+    title: "Scaleway Kubernetes, External Secrets: an API key of Scaleway in a secret of the cluster gives access to Secret Manager"
+    ref: "scaleway/docs-content@dc577c3f7154:pages/kubernetes/security/external-secrets-kubernetes.mdx"
+    read: 2026-12-23
+  aws-nat-gateway:
+    title: "Amazon VPC, NAT gateway basics: associated Elastic IP addresses; scales up to 100 Gbps and 10 million packets per second"
+    ref: "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-basics.html"
+    read: 2026-12-23
+  aws-ecs-outbound:
+    title: "Amazon ECS, outbound connections: a task in a private subnet connects through a NAT gateway and appears with the public IP address of the gateway"
+    ref: "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/networking-outbound.html"
+    read: 2026-12-23
+  aws-ecs-task-role:
+    title: "Amazon ECS task IAM role: its permissions are given to the containers of the task"
+    ref: "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task-iam-roles.html"
+    read: 2026-12-23
+  aws-ecs-secrets:
+    title: "Amazon ECS, sensitive data: a task can reference secrets in AWS Secrets Manager"
+    ref: "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/specifying-sensitive-data.html"
+    read: 2026-12-23
+  aws-nlb:
+    title: "Elastic Load Balancing, Network Load Balancer: target groups support TCP and UDP"
+    ref: "https://docs.aws.amazon.com/elasticloadbalancing/latest/network/introduction.html"
+    read: 2026-12-23
+  scw-rdb-api:
+    title: "Scaleway SDK for Go, the API of Managed Databases: no restore to a point in time, no protection against deletion, no login with IAM or Kerberos, no rotation of a password, no link to Secret Manager; at most 3 read replicas"
+    ref: "scaleway/scaleway-sdk-go@57f41ab2e573:api/rdb/v1/rdb_sdk.go"
+    read: 2026-12-23
+  scw-rdb-node-types:
+    title: "Scaleway API, node types of Managed Databases recorded on 17 September 2026 in fr-par: db-gp-xl with 48 vCPU and 256 GB, high availability required; second generation up to 32 vCPU and 128 GB; volumes up to 10,000 GB"
+    ref: "scaleway/terraform-provider-scaleway@6507b37709b8:internal/services/rdb/testdata/data-source-rdb-node-types-basic.cassette.yaml"
+    read: 2026-12-23
+  scw-rdb-engines:
+    title: "Scaleway API, PostgreSQL versions recorded on 17 September 2026 in fr-par: 14 to 17 enabled, end of life of 14 on 12 November 2026; max_connections 100 by default, from 50 to 10,000, not hot configurable"
+    ref: "scaleway/terraform-provider-scaleway@6507b37709b8:internal/services/rdb/testdata/data-source-rdb-database-engines-basic.cassette.yaml"
+    read: 2026-12-23
+  scw-rdb-provider:
+    title: "Provider scaleway, scaleway_rdb_instance: a public endpoint when no Private Network is given, and at first after a clone or a restore from a snapshot; an instance can have both a public and a private endpoint"
+    ref: "scaleway/terraform-provider-scaleway@6507b37709b8:docs/resources/rdb_instance.md"
+    read: 2026-12-23
+  scw-rdb-snapshots:
+    title: "Scaleway Managed Databases, snapshots: a manual snapshot is kept for 7 days by default; the deletion of an instance does not delete its snapshots"
+    ref: "scaleway/docs-content@dc577c3f7154:pages/managed-databases-for-postgresql-and-mysql/how-to/manage-snapshots.mdx"
+    read: 2026-12-23
+  scw-rdb-replicas:
+    title: "Scaleway Managed Databases, read replicas: the node type and the configuration of the main node; promoted by hand to a standalone instance"
+    ref: "scaleway/docs-content@dc577c3f7154:pages/managed-databases-for-postgresql-and-mysql/how-to/manage-read-replicas.mdx"
+    read: 2026-12-23
+  scw-rdb-logs:
+    title: "Scaleway Managed Databases, shared responsibility: logs in Cockpit; the parameter log_statement is set to none"
+    ref: "scaleway/docs-content@dc577c3f7154:pages/managed-databases-for-postgresql-and-mysql/reference-content/shared-responsibility-model.mdx"
+    read: 2026-12-23
+  scw-rdb-upgrade:
+    title: "Scaleway Managed Databases, upgrade of the engine: mandatory for a version past its end of life"
+    ref: "scaleway/docs-content@dc577c3f7154:pages/managed-databases-for-postgresql-and-mysql/how-to/postgresql-upgrade-version.mdx"
+    read: 2026-12-23
+  scw-sql-concepts:
+    title: "Scaleway Serverless SQL Databases concepts: the login is the identifier of an IAM principal and the password an IAM secret key"
+    ref: "scaleway/docs-content@dc577c3f7154:pages/serverless-sql-databases/concepts.mdx"
+    read: 2026-12-23
+  aws-rds-classes:
+    title: "Amazon RDS instance classes: db.r8g.48xlarge with 192 vCPU and 1,536 GiB"
+    ref: "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.DBInstanceClass.Summary.html"
+    read: 2026-12-23
+  aws-rds-snapshots:
+    title: "Amazon RDS, manual snapshots: they do not expire"
+    ref: "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_CreateSnapshot.html"
+    read: 2026-12-23
+  aws-rds-deletion:
+    title: "Amazon RDS: an instance with deletion protection turned on cannot be deleted"
+    ref: "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_DeleteInstance.html"
+    read: 2026-12-23
+  aws-rds-iam-login:
+    title: "Amazon RDS: IAM database authentication, also for PostgreSQL"
+    ref: "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.IAMDBAuth.html"
+    read: 2026-12-23
+  aws-rds-quotas:
+    title: "Amazon RDS quotas: 15 read replicas per primary instance; max_connections of PostgreSQL by default from the memory of the class, up to 5,000"
+    ref: "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/CHAP_Limits.html"
+    read: 2026-12-23
+  aws-aurora-classes:
+    title: "Amazon Aurora instance classes: db.r8g.48xlarge with 192 vCPU and 1,536 GiB"
+    ref: "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Concepts.DBInstanceClass.Summary.html"
+    read: 2026-12-23
+  aws-aurora-snapshots:
+    title: "Amazon Aurora, manual snapshots of a cluster: they do not expire"
+    ref: "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/USER_CreateSnapshotCluster.html"
+    read: 2026-12-23
+  aws-aurora-deletion:
+    title: "Amazon Aurora: a cluster with deletion protection turned on cannot be deleted"
+    ref: "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/USER_DeleteCluster.html"
+    read: 2026-12-23
+  aws-aurora-iam-login:
+    title: "Amazon Aurora: IAM database authentication, also for Aurora PostgreSQL"
+    ref: "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/UsingWithRDS.IAMDBAuth.html"
+    read: 2026-12-23
+  aws-aurora-connections:
+    title: "Aurora PostgreSQL: max_connections by default from the memory of the class, up to 5,000"
+    ref: "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/AuroraPostgreSQL.Managing.html"
+    read: 2026-12-23
+  aws-aurora-serverless-capacity:
+    title: "Aurora serverless, capacity: max_connections from the memory of the maximum capacity, up to 5,000 for Aurora PostgreSQL"
+    ref: "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2.setting-capacity.html"
+    read: 2026-12-23
+  aws-aurora-replicas:
+    title: "Aurora PostgreSQL replication: up to 15 Aurora Replicas in a cluster"
+    ref: "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/AuroraPostgreSQL.Replication.html"
+    read: 2026-12-23
+  scw-security-groups:
+    title: "Scaleway Instances, security groups: for Instances of one Availability Zone; a detached Instance gets the default group of the zone, which Scaleway creates stateless"
+    ref: "scaleway/docs-content@dc577c3f7154:pages/instances/how-to/use-security-groups.mdx"
+    read: 2026-12-23
+  scw-security-group-networks:
+    title: "Scaleway Instances, security groups of Private Network interfaces: one stateful group per interface, set with the API or the CLI, not in the console"
+    ref: "scaleway/docs-content@dc577c3f7154:pages/instances/reference-content/understanding-security-groups-private-network-interfaces.mdx"
+    read: 2026-12-23
+  scw-instance-api:
+    title: "Scaleway SDK for Go, the API of Instances: a rule of a security group has a range of IP addresses and no field for another group"
+    ref: "scaleway/scaleway-sdk-go@57f41ab2e573:api/instance/v1/instance_sdk.go"
+    read: 2026-12-23
+  scw-gateway-limits:
+    title: "Scaleway Public Gateways, limitations: only IPv4; about 100,000 packets per second with any bandwidth"
+    ref: "scaleway/docs-content@dc577c3f7154:pages/public-gateways/reference-content/understanding-public-gateways.mdx"
+    read: 2026-12-23
+  scw-routing:
+    title: "Scaleway VPC, routing: with several default routes the one in use depends on the operating system and configuration of the resource"
+    ref: "scaleway/docs-content@dc577c3f7154:pages/vpc/reference-content/understanding-routing.mdx"
+    read: 2026-12-23
+  scw-quotas:
+    title: "Scaleway organization quotas: 100 Private Networks per VPC, 255 per Organization and 512 Instances in a Private Network"
+    ref: "scaleway/docs-content@dc577c3f7154:pages/organizations-and-projects/organization/organization-quotas.mdx"
+    read: 2026-12-23
+  scw-vpc-dns:
+    title: "Scaleway VPC, DNS: 50 requests per second per resource"
+    ref: "scaleway/docs-content@dc577c3f7154:pages/vpc/reference-content/dns.mdx"
+    read: 2026-12-23
+  scw-vpc-api:
+    title: "Scaleway SDK for Go, the API of VPC: the types VPC and PrivateNetwork have no setting that blocks access from the internet"
+    ref: "scaleway/scaleway-sdk-go@57f41ab2e573:api/vpc/v2/vpc_sdk.go"
+    read: 2026-12-23
+  scw-vpc-peering:
+    title: "Scaleway VPC Peering, limitations: only two VPCs in the same region"
+    ref: "scaleway/docs-content@dc577c3f7154:pages/vpc-peering/reference-content/features-limitations.mdx"
+    read: 2026-12-23
+  aws-rds-security-groups:
+    title: "Amazon RDS: VPC security groups control the access to an instance"
+    ref: "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Overview.RDSSecurityGroups.html"
+    read: 2026-12-23
+  aws-security-group-rules:
+    title: "Amazon VPC, security group rules: a rule can name another security group"
+    ref: "https://docs.aws.amazon.com/vpc/latest/userguide/security-group-rules.html"
+    read: 2026-12-23
+  aws-vpc-quotas:
+    title: "Amazon VPC quotas: 200 subnets per VPC by default; 1,024 packets per second to the DNS per network interface"
+    ref: "https://docs.aws.amazon.com/vpc/latest/userguide/amazon-vpc-limits.html"
+    read: 2026-12-23
+  aws-vpc-block-public:
+    title: "Amazon VPC Block Public Access: prevents public internet access to the VPC resources of an account"
+    ref: "https://docs.aws.amazon.com/vpc/latest/userguide/security-vpc-bpa.html"
+    read: 2026-12-23
+  aws-vpc-peering:
+    title: "Amazon VPC peering: the two VPCs can be in different regions"
+    ref: "https://docs.aws.amazon.com/vpc/latest/peering/what-is-vpc-peering.html"
+    read: 2026-12-23
 cost:
   source: "unknown"
   note: "Infracost prices no resource of this platform: the cost is unknown (exit code 3) until the price adapter of Z2.6.1 (ADR-037)."
@@ -392,6 +628,12 @@ differences:
     concerns: ["encryption"]
     text: "According to the documentation, encryption at rest (SSE-ONE) is enabled for a bucket, and objects uploaded before that remain unencrypted; it can be disabled again. Amazon S3 encrypts every new object by default."
     sources: ["aws-s3-encryption", "scw-sse-one"]
+  bucket-limits:
+    kind: "fact"
+    scope: "bucket"
+    concerns: ["limits"]
+    text: "An object has at most 5 TB and an upload 1,000 parts; a project has 100 buckets by default. A connection carries up to 3,000 GET or HEAD and 1,000 other requests per second. Amazon S3 allows 48.8 TiB, 10,000 parts and 10,000 buckets per account by default, and counts requests per prefix."
+    sources: ["aws-s3-buckets", "aws-s3-multipart", "aws-s3-performance", "scw-s3-limits"]
   bucket-multi-az-by-region:
     kind: "fact"
     scope: "bucket"
@@ -410,11 +652,17 @@ differences:
     concerns: ["backups"]
     text: "Versioning and object lock are available, but the list of all available S3 requests has none for the replication of a bucket. Amazon S3 can replicate objects to another bucket or region automatically."
     sources: ["aws-s3-replication", "scw-object-lock", "scw-s3-notifications"]
+  bucket-policy-allow-only:
+    kind: "fact"
+    scope: "bucket"
+    concerns: []
+    text: "According to the documentation, a policy of version 2023-04-17 only allows: Deny statements are useless, and an unlisted principal loses access. IAM must allow the request too. A principal is a user or an application of Scaleway, or *. On AWS, IAM and bucket policies of one account add up."
+    sources: ["aws-iam-evaluation", "scw-access-control", "scw-bucket-policy"]
   bucket-private-access-by-vpc:
     kind: "fact"
     scope: "bucket"
     concerns: ["private-network"]
-    text: "Chosen Private Networks reach a bucket privately once private access is enabled on their VPC. A bucket policy can limit access to a VPC, not to one Private Network. On Amazon S3 a policy can also name one VPC endpoint."
+    text: "Private access, enabled on a VPC for chosen Private Networks, covers every bucket of the region and restricts nothing at the bucket: a client of the public endpoint still uses the internet. A bucket policy can limit access to a VPC, not one Private Network. On AWS it can also name one VPC endpoint."
     sources: ["aws-s3-vpc-policy", "scw-bucket-private-access"]
   bucket-request-logs-without-identity:
     kind: "fact"
@@ -426,8 +674,8 @@ differences:
     kind: "fact"
     scope: "bucket"
     concerns: []
-    text: "The tags of a bucket are a map of keys to values. The documentation gives no limits of their count, length or characters; Z1.4.8 tests them on the sandbox."
-    sources: ["scw-bucket-ops", "tf-scw-bucket"]
+    text: "The tags of a bucket are a map of keys to values, at most 10 per bucket; the documentation gives no limits of their length or characters. A bucket of Amazon S3 can have 50 tags."
+    sources: ["aws-s3-bucket-tags", "scw-bucket-ops", "scw-s3-limits", "tf-scw-bucket"]
   container-amd64-only:
     kind: "fact"
     scope: "ecs"
@@ -440,24 +688,60 @@ differences:
     concerns: []
     text: "A container must handle requests over HTTP, HTTP/2, WebSockets or gRPC. It is not meant for long tasks in the background, for which the documentation names Serverless Jobs."
     sources: ["scw-container-faq"]
+  container-logs-and-audit:
+    kind: "fact"
+    scope: "ecs"
+    concerns: []
+    text: "The logs of a container go to Cockpit and are kept for 7 days by default, a setting from 1 to 1825 days. According to the documentation, Serverless Containers is integrated with Audit Trail, but Container Registry is not yet."
+    sources: ["scw-audit-trail", "scw-container-logs", "scw-log-retention"]
+  container-namespace-access:
+    kind: "fact"
+    scope: "ecs"
+    concerns: []
+    text: "A private container is called with an IAM API key in a header, and a condition of the policy names a namespace, not one container. Creating a namespace also creates an IAM application with full access to Container Registry and to Messaging and Queuing."
+    sources: ["scw-container-access", "scw-container-namespace"]
   container-network-filtering:
     kind: "fact"
     scope: "ecs"
     concerns: ["private-network"]
-    text: "A container joins one Private Network, can have a private endpoint and can disable its public one. Security groups are for Instances; other resources have features of their own. A Fargate task can take up to 5 security groups."
-    sources: ["aws-fargate-network", "scw-container-network", "scw-network-acl"]
+    text: "A container joins one Private Network. Its private endpoint, when enabled, takes traffic from resources on the Private Networks of the same VPC, and its public endpoint has to be disabled separately. The API has no field for filter rules. A Fargate task can take up to 5 security groups."
+    sources: ["aws-fargate-network", "scw-container-api", "scw-container-network"]
   container-no-disk-encryption:
     kind: "fact"
     scope: "ecs"
     concerns: ["encryption"]
     text: "According to the documentation, the filesystem of a container has no encryption at rest. Fargate encrypts the ephemeral storage of Linux tasks on the platform version 1.4.0 or later, launched since 28 May 2020."
     sources: ["aws-fargate-storage", "scw-container-faq"]
+  container-no-fixed-egress:
+    kind: "fact"
+    scope: "ecs"
+    concerns: ["private-network"]
+    text: "According to the documentation, it is not possible to guarantee static IP addresses for a container, and an external service has to allow all IP prefixes of Scaleway instead. A task of Amazon ECS can use the fixed address of a NAT gateway."
+    sources: ["aws-ecs-outbound", "aws-nat-gateway", "scw-container-faq"]
   container-no-rollback:
     kind: "fact"
     scope: "ecs"
     concerns: []
-    text: "Versions and automatic rollback are not supported. After a failed deployment the previous container serves requests for up to 24 hours. Amazon ECS has an option that rolls a failed deployment back automatically."
+    text: "Versions and automatic rollback are not supported. After a failed deployment the previous container serves requests for up to 24 hours; then no requests are served until a deployment succeeds. Amazon ECS has an option that rolls a failed deployment back automatically."
     sources: ["aws-ecs-rollback", "scw-container-limits"]
+  container-no-workload-identity:
+    kind: "fact"
+    scope: "ecs"
+    concerns: []
+    text: "The API has no field that gives the code of a container an identity, so access to other services needs an API key. An API key does not expire by default; a maximum duration of the organization applies to new keys only. A task role of Amazon ECS gives credentials to the containers of a task."
+    sources: ["aws-ecs-task-role", "scw-api-key-expiry", "scw-container-api"]
+  container-secrets-as-values:
+    kind: "fact"
+    scope: "ecs"
+    concerns: []
+    text: "According to the documentation, secrets are environment variables with a value entered for the container or its namespace, not linked with Secret Manager yet. Amazon ECS can reference secrets in AWS Secrets Manager."
+    sources: ["aws-ecs-secrets", "scw-container-glossary"]
+  container-single:
+    kind: "fact"
+    scope: "ecs"
+    concerns: []
+    text: "A container has one image: the API has no field for a second one, such as a sidecar for logs or a proxy. A task definition of Amazon ECS describes one or more containers."
+    sources: ["aws-ecs-task-definition", "scw-container-api"]
   container-size-limit:
     kind: "fact"
     scope: "ecs"
@@ -478,6 +762,12 @@ differences:
     kind: "boundary"
     scope: "platform"
     text: "The default project of the organization is outside the check of contents of the guard: the stages of infra never use it, and validation rejects it in the files of the client (ADR-029)."
+  kapsule-audit-logs-dedicated:
+    kind: "fact"
+    scope: "ecs"
+    concerns: []
+    text: "The audit logs of the Kubernetes API are only available for a cluster with a dedicated control plane, and a downgrade to a shared one disables them."
+    sources: ["scw-k8s-audit"]
   kapsule-control-plane-one-zone:
     kind: "fact"
     scope: "ecs"
@@ -490,6 +780,12 @@ differences:
     concerns: []
     text: "An application is deployed to a cluster of Kubernetes with its own interfaces, such as kubectl. Amazon ECS takes a task definition, a JSON file of another form."
     sources: ["aws-ecs-task-definition", "scw-k8s-service"]
+  kapsule-no-udp-load-balancer:
+    kind: "fact"
+    scope: "ecs"
+    concerns: []
+    text: "According to the documentation, the Load Balancer does not support UDP, also for the services of a cluster. The Network Load Balancer of AWS takes UDP."
+    sources: ["aws-nlb", "scw-k8s-load-balancer", "scw-lb-faq"]
   kapsule-node-pools:
     kind: "fact"
     scope: "ecs"
@@ -502,6 +798,12 @@ differences:
     concerns: ["private-network"]
     text: "New clusters are in a Private Network, but by default the nodes also have public IP addresses for outgoing traffic. Nodes without them are an option that needs a Public Gateway. A control plane without a public IP address is not possible."
     sources: ["scw-k8s-network"]
+  kapsule-static-api-key:
+    kind: "fact"
+    scope: "ecs"
+    concerns: []
+    text: "To read secrets from Secret Manager in a cluster, the documentation stores an API key of Scaleway in a secret of the cluster. An API key does not expire by default; a maximum duration of the organization applies to new keys only."
+    sources: ["scw-api-key-expiry", "scw-k8s-secrets"]
   kapsule-user-updates:
     kind: "fact"
     scope: "ecs"
@@ -518,20 +820,56 @@ differences:
     kind: "fact"
     scope: "network"
     concerns: ["private-network"]
-    text: "The network ACL of a VPC has stateless rules, none at first, and filters only traffic between Private Networks. Security groups, which filter traffic inside a network and from the internet, are for Instances; other resources have features of their own."
+    text: "The network ACL of a VPC has stateless rules and filters only between Private Networks. It has no rules at first, so that traffic flows freely. For traffic inside one Private Network the documentation names security groups, for Instances only."
     sources: ["scw-network-acl"]
+  network-gateway-limits:
+    kind: "fact"
+    scope: "network"
+    concerns: ["limits"]
+    text: "A Public Gateway carries at most 10 Gbps, by its offer, and about 100,000 packets per second with any offer, and it supports only IPv4. A NAT gateway of AWS scales up to 100 Gbps and 10 million packets per second."
+    sources: ["aws-nat-gateway", "scw-gateway-faq", "scw-gateway-limits"]
   network-gateway-zonal:
     kind: "fact"
     scope: "network"
     concerns: ["high-availability"]
-    text: "A Public Gateway belongs to one zone: when that zone fails, the gateway does not serve the resources of the other zones. Gateways from several zones can share a Private Network. AWS also has NAT gateways that expand across zones by themselves."
-    sources: ["aws-regional-nat", "scw-gateway-faq"]
+    text: "A Public Gateway belongs to one zone and does not serve other zones when that zone fails. Several gateways can share a Private Network, but which one a resource uses depends on its operating system, and the pages differ on it. AWS also has NAT gateways that expand across zones."
+    sources: ["aws-regional-nat", "scw-gateway-faq", "scw-routing"]
   network-no-flow-logs:
     kind: "fact"
     scope: "network"
     concerns: []
-    text: "The documentation does not describe flow logs of a VPC, and the VPC sends metrics to Cockpit, not logs. Amazon VPC has flow logs of the traffic of network interfaces."
+    text: "The documentation does not describe flow logs of a VPC, and in Cockpit the VPC and Domains and DNS have no logs. Amazon VPC has flow logs of the traffic of network interfaces."
     sources: ["aws-flow-logs", "scw-cockpit-products"]
+  network-no-public-access-block:
+    kind: "fact"
+    scope: "network"
+    concerns: ["private-network"]
+    text: "The public API of VPC has no setting that blocks access from the internet, and a database can have a public and a private endpoint at once. AWS has VPC Block Public Access for the VPCs of an account."
+    sources: ["aws-vpc-block-public", "scw-rdb-provider", "scw-vpc-api"]
+  network-peering-one-region:
+    kind: "fact"
+    scope: "network"
+    concerns: []
+    text: "Two VPCs can only be peered in the same region. AWS also peers VPCs across regions."
+    sources: ["aws-vpc-peering", "scw-vpc-peering"]
+  network-quotas:
+    kind: "fact"
+    scope: "network"
+    concerns: ["limits"]
+    text: "A VPC has up to 100 Private Networks, an organization 255 and a Private Network 512 Instances. A resource can send 50 DNS requests per second. AWS allows 200 subnets per VPC by default and, per network interface, 1,024 packets per second to its DNS. No limit of custom routes is given."
+    sources: ["aws-vpc-quotas", "scw-quotas", "scw-vpc-dns"]
+  network-security-group-rules:
+    kind: "fact"
+    scope: "network"
+    concerns: ["private-network"]
+    text: "A rule of a security group names a range of IP addresses; the API has no field for another security group, as AWS has. A Private Network interface takes one stateful group, which is set with the API or the CLI, not in the console."
+    sources: ["aws-security-group-rules", "scw-instance-api", "scw-security-group-networks"]
+  network-security-groups-instances-only:
+    kind: "fact"
+    scope: "network"
+    concerns: ["private-network"]
+    text: "Security groups are for Instances and belong to one zone. An Instance detached from its group returns to the default group of the zone, which is stateless when Scaleway creates it. On AWS a security group can also protect a database of RDS."
+    sources: ["aws-rds-security-groups", "scw-security-groups"]
   no-access-for-other-identities:
     kind: "boundary"
     scope: "bucket"
@@ -570,12 +908,18 @@ differences:
     concerns: ["versions"]
     text: "The list of extensions has none of aws_commons, aws_lambda and aws_s3, which RDS and Aurora have, nor apg_plan_mgmt and aws_ml, which only Aurora has."
     sources: ["aws-aurora-extensions", "aws-rds-extensions", "scw-rdb-extensions"]
+  postgres-connections:
+    kind: "fact"
+    scope: "postgres"
+    concerns: ["limits"]
+    text: "The setting max_connections is 100 by default, from 50 to 10,000, and a change needs a restart, according to the API answer recorded on 17 September 2026 (fr-par). The default of RDS and Aurora for PostgreSQL grows with the memory, up to 5,000."
+    sources: ["aws-aurora-connections", "aws-aurora-serverless-capacity", "aws-rds-quotas", "scw-rdb-engines"]
   postgres-daily-backups:
     kind: "fact"
     scope: "postgres"
     concerns: ["backups"]
-    text: "Automatic backups run once a day and are kept for 7 days by default; both are settings. The documentation does not describe a restore to any point in time, which RDS and Aurora offer within the retention period."
-    sources: ["aws-aurora-restore", "aws-rds-restore", "scw-rdb-backups"]
+    text: "Automatic backups run once a day and are kept for 7 days by default; both are settings. A manual snapshot expires after 7 days by default too, while manual snapshots of RDS and Aurora do not expire."
+    sources: ["aws-aurora-snapshots", "aws-rds-snapshots", "scw-rdb-backups", "scw-rdb-snapshots"]
   postgres-fixed-compute:
     kind: "fact"
     scope: "postgres"
@@ -588,42 +932,96 @@ differences:
     concerns: ["high-availability"]
     text: "Both nodes of a high-availability cluster are in the same data centre, in separate racks. RDS Multi-AZ keeps the standby in a different Availability Zone, and Aurora keeps copies of the data across three."
     sources: ["aws-aurora-storage", "aws-rds-standby", "scw-rdb-faq"]
+  postgres-iops-limit:
+    kind: "fact"
+    scope: "postgres"
+    concerns: ["limits"]
+    text: "Block Storage of a database has 5,000 or 15,000 IOPS."
+    sources: ["scw-rdb-concepts"]
+  postgres-logs:
+    kind: "fact"
+    scope: "postgres"
+    concerns: []
+    text: "According to the documentation, the parameter log_statement is set to none, and the extension pgaudit can record more. Logs are in Cockpit and are kept for 7 days by default, a setting from 1 to 1825 days."
+    sources: ["scw-log-retention", "scw-rdb-logs"]
   postgres-migration:
     kind: "fact"
     scope: "postgres"
     concerns: []
     text: "Data comes in with a dump and restore, with downtime, or with logical replication into PostgreSQL 16 or higher. The replication reaches the source database through a public interface, even when the target has a private endpoint."
     sources: ["scw-rdb-migration", "scw-rdb-replication"]
+  postgres-no-deletion-protection:
+    kind: "fact"
+    scope: "postgres"
+    concerns: []
+    text: "The public API has no field that protects an instance against deletion. According to the documentation, backups and snapshots remain after the instance is deleted, until they expire or are deleted too. RDS refuses to delete an instance, and Aurora a cluster, with deletion protection turned on."
+    sources: ["aws-aurora-deletion", "aws-rds-deletion", "scw-rdb-api", "scw-rdb-backups", "scw-rdb-snapshots"]
+  postgres-no-point-in-time-restore:
+    kind: "fact"
+    scope: "postgres"
+    concerns: ["backups"]
+    text: "The public API has no operation that restores a database to a point in time: it returns to a backup or snapshot that is still kept, by default one per day. RDS and Aurora restore to any point in time within the retention period."
+    sources: ["aws-aurora-restore", "aws-rds-restore", "scw-rdb-api", "scw-rdb-backups"]
   postgres-no-private-filter:
     kind: "fact"
     scope: "postgres"
     concerns: ["private-network"]
     text: "Access to a database on a Private Network cannot be limited by address. The list of allowed IPs applies only to the public endpoint, and by default it allows any address."
     sources: ["scw-rdb-concepts", "scw-rdb-faq"]
+  postgres-node-limit:
+    kind: "fact"
+    scope: "postgres"
+    concerns: ["size"]
+    text: "The largest node type in the API answer recorded on 17 September 2026 (fr-par) has 48 vCPU and 256 GB of memory and requires high availability; the largest of the second generation has 32 vCPU and 128 GB. RDS and Aurora have larger classes, such as db.r8g.48xlarge with 192 vCPU and 1,536 GiB."
+    sources: ["aws-aurora-classes", "aws-rds-classes", "scw-rdb-node-types"]
+  postgres-password-only:
+    kind: "fact"
+    scope: "postgres"
+    concerns: []
+    text: "A user of a database has a name and a password. The public API has no field for a login with IAM or Kerberos, for an automatic rotation of the password or for a link to Secret Manager. RDS and Aurora also have a login with IAM."
+    sources: ["aws-aurora-iam-login", "aws-rds-iam-login", "scw-rdb-api"]
   postgres-platform-key:
     kind: "fact"
     scope: "postgres"
     concerns: ["encryption"]
     text: "Encryption at rest is an option of an instance: it is activated for the instance, also after its creation, and cannot be disabled afterwards. Scaleway manages the key; the documentation does not describe the use of your own key. Encryption of logical backups is not available."
     sources: ["scw-rdb-concepts"]
+  postgres-public-by-default:
+    kind: "fact"
+    scope: "postgres"
+    concerns: ["private-network"]
+    text: "According to the OpenTofu provider, an instance gets a public endpoint when no Private Network is given, and a clone or a restore from a snapshot first gets one too. By default it allows any address."
+    sources: ["scw-rdb-concepts", "scw-rdb-provider"]
+  postgres-read-replicas:
+    kind: "fact"
+    scope: "postgres"
+    concerns: ["limits"]
+    text: "An instance has at most 3 read replicas, in its own region, with the node type and the configuration of the main node. A replica is promoted by hand and becomes a separate instance. RDS allows 15 read replicas of an instance, and an Aurora cluster has up to 15 Aurora Replicas."
+    sources: ["aws-aurora-replicas", "aws-rds-quotas", "scw-rdb-api", "scw-rdb-replicas"]
   postgres-storage-limit:
     kind: "fact"
     scope: "postgres"
     concerns: ["limits"]
-    text: "A volume grows to at most 15 TB and cannot be made smaller. RDS for PostgreSQL has up to 64 TiB with most instance classes, and an Aurora cluster up to 256 TiB by engine version."
-    sources: ["aws-aurora-limits", "aws-rds-storage", "scw-rdb-volumes"]
+    text: "The documentation gives at most 15 TB for a volume, while the API answer recorded on 17 September 2026 (fr-par) gives 10,000 GB. A volume cannot be made smaller. RDS has up to 64 TiB with most instance classes, and Aurora up to 256 TiB by engine version."
+    sources: ["aws-aurora-limits", "aws-rds-storage", "scw-rdb-node-types", "scw-rdb-volumes"]
   postgres-versions:
     kind: "fact"
     scope: "postgres"
     concerns: ["versions"]
-    text: "The documentation describes the updates of PostgreSQL 16 and 17 and gives no full list of the versions on offer. RDS and Aurora also list extensions for PostgreSQL 14, 15 and 18."
-    sources: ["aws-aurora-extensions", "aws-rds-extensions", "scw-rdb-versions"]
+    text: "The API answer recorded on 17 September 2026 (fr-par) lists PostgreSQL 14 (end of life on 12 November 2026), 15, 16 and 17, not 18, which RDS and Aurora have. An upgrade is mandatory when a version reaches its end of life."
+    sources: ["aws-aurora-extensions", "aws-rds-extensions", "scw-rdb-engines", "scw-rdb-upgrade"]
   public-access-by-policy:
     kind: "fact"
     scope: "bucket"
     concerns: []
-    text: "The platform has no API to block public access: the bucket stays private by a bucket policy without the principal *, which a person applies from the package (ADR-029)."
-    sources: ["scw-s3-api"]
+    text: "The list of all available S3 requests and the settings of a bucket have none to block public access. The bucket stays private by a bucket policy without the principal *, which a person applies from the package (ADR-029)."
+    sources: ["scw-bucket-settings", "scw-s3-api"]
+  serverless-sql-api-key-password:
+    kind: "fact"
+    scope: "aurora-postgresql-serverless-v2"
+    concerns: []
+    text: "The login of a database is the identifier of an IAM user or application and the password is its secret API key."
+    sources: ["scw-sql-concepts"]
   serverless-sql-backups:
     kind: "fact"
     scope: "aurora-postgresql-serverless-v2"
@@ -692,7 +1090,7 @@ equivalents:
         value: "partial"
         component: "bucket"
         milestone: "MD.3"
-        differences: ["bucket-always-private", "bucket-encryption-opt-in", "bucket-multi-az-by-region", "bucket-no-event-notifications", "bucket-no-replication", "bucket-private-access-by-vpc", "bucket-request-logs-without-identity", "bucket-tags-map", "no-access-for-other-identities", "no-policy-change-alarm", "no-sse-kms", "no-stolen-key-read-detection", "object-acl-checked-by-policy", "public-access-by-policy"]
+        differences: ["bucket-always-private", "bucket-encryption-opt-in", "bucket-limits", "bucket-multi-az-by-region", "bucket-no-event-notifications", "bucket-no-replication", "bucket-policy-allow-only", "bucket-private-access-by-vpc", "bucket-request-logs-without-identity", "bucket-tags-map", "no-access-for-other-identities", "no-policy-change-alarm", "no-sse-kms", "no-stolen-key-read-detection", "object-acl-checked-by-policy", "public-access-by-policy"]
         sources: ["scw-s3-api", "scw-sse-kms"]
         note: "The platform also has SSE-KMS with a key of Key Manager; a bucket of infra uses SSE-ONE (no-sse-kms)."
         parameters:
@@ -700,7 +1098,7 @@ equivalents:
           backups: {state: "differs", sources: [], reason: null}
           encryption: {state: "differs", sources: [], reason: null}
           private-network: {state: "differs", sources: [], reason: null}
-          limits: {state: "not-assessed", sources: [], reason: "The size of an object, the number of buckets and the rate of requests are not compared."}
+          limits: {state: "differs", sources: [], reason: null}
         profile: null
   rds-postgresql:
     recommended:
@@ -712,11 +1110,11 @@ equivalents:
         value: "partial"
         component: "postgres"
         milestone: "MD.6"
-        differences: ["postgres-aws-extensions", "postgres-daily-backups", "postgres-ha-one-data-centre", "postgres-migration", "postgres-no-private-filter", "postgres-platform-key", "postgres-storage-limit", "postgres-versions"]
+        differences: ["postgres-aws-extensions", "postgres-connections", "postgres-daily-backups", "postgres-ha-one-data-centre", "postgres-iops-limit", "postgres-logs", "postgres-migration", "postgres-no-deletion-protection", "postgres-no-point-in-time-restore", "postgres-no-private-filter", "postgres-node-limit", "postgres-password-only", "postgres-platform-key", "postgres-public-by-default", "postgres-read-replicas", "postgres-storage-limit", "postgres-versions"]
         sources: ["scw-rdb-faq"]
         note: null
         parameters:
-          size: {state: "not-assessed", sources: [], reason: "The classes of instances of the two platforms, with their vCPU and memory, are not compared."}
+          size: {state: "differs", sources: [], reason: null}
           high-availability: {state: "differs", sources: [], reason: null}
           backups: {state: "differs", sources: [], reason: null}
           encryption: {state: "differs", sources: [], reason: null}
@@ -734,11 +1132,11 @@ equivalents:
         value: "partial"
         component: "postgres"
         milestone: "MD.6"
-        differences: ["postgres-aws-extensions", "postgres-daily-backups", "postgres-ha-one-data-centre", "postgres-migration", "postgres-no-private-filter", "postgres-platform-key", "postgres-storage-limit", "postgres-versions"]
+        differences: ["postgres-aws-extensions", "postgres-connections", "postgres-daily-backups", "postgres-ha-one-data-centre", "postgres-iops-limit", "postgres-logs", "postgres-migration", "postgres-no-deletion-protection", "postgres-no-point-in-time-restore", "postgres-no-private-filter", "postgres-node-limit", "postgres-password-only", "postgres-platform-key", "postgres-public-by-default", "postgres-read-replicas", "postgres-storage-limit", "postgres-versions"]
         sources: ["scw-rdb-faq"]
         note: null
         parameters:
-          size: {state: "not-assessed", sources: [], reason: "The classes of instances of the two platforms, with their vCPU and memory, are not compared."}
+          size: {state: "differs", sources: [], reason: null}
           high-availability: {state: "differs", sources: [], reason: null}
           backups: {state: "differs", sources: [], reason: null}
           encryption: {state: "differs", sources: [], reason: null}
@@ -748,15 +1146,15 @@ equivalents:
         profile: null
   aurora-postgresql-serverless-v2:
     recommended:
-      fewest-changes: {option: "managed-postgres", aspects: ["compatibility", "migration"], conditions: [], weaker: []}
-      most-managed: {option: "serverless-sql", aspects: ["operations", "scaling"], conditions: [], weaker: ["availability", "durability", "outside-infra", "security"]}
+      fewest-changes: {option: "managed-postgres", aspects: ["compatibility", "migration"], conditions: ["postgres-node-limit"], weaker: []}
+      most-managed: {option: "serverless-sql", aspects: ["operations", "scaling"], conditions: ["serverless-sql-scaling"], weaker: ["availability", "durability", "outside-infra", "security"]}
     options:
       - id: "managed-postgres"
         target: "Managed Database for PostgreSQL"
         value: "partial"
         component: "postgres"
         milestone: "MD.6"
-        differences: ["postgres-aws-extensions", "postgres-daily-backups", "postgres-fixed-compute", "postgres-ha-one-data-centre", "postgres-migration", "postgres-no-private-filter", "postgres-platform-key", "postgres-storage-limit", "postgres-versions"]
+        differences: ["postgres-aws-extensions", "postgres-connections", "postgres-daily-backups", "postgres-fixed-compute", "postgres-ha-one-data-centre", "postgres-iops-limit", "postgres-logs", "postgres-migration", "postgres-no-deletion-protection", "postgres-no-point-in-time-restore", "postgres-no-private-filter", "postgres-node-limit", "postgres-password-only", "postgres-platform-key", "postgres-public-by-default", "postgres-read-replicas", "postgres-storage-limit", "postgres-versions"]
         sources: ["scw-rdb-faq"]
         note: null
         parameters:
@@ -772,15 +1170,15 @@ equivalents:
           migration: {effect: "neutral", text: "Data comes in with a dump and restore, or without downtime with logical replication into PostgreSQL 16 or higher.", sources: ["scw-rdb-migration", "scw-rdb-replication"]}
           operations: {effect: "neutral", text: "A managed service: Scaleway provisions the database and handles its high availability and automated backups.", sources: ["scw-rdb-faq"]}
           scaling: {effect: "loss", text: "The node type is changed by hand, with several seconds of unavailability. Aurora serverless scales and pauses by itself.", sources: ["aws-aurora-pause", "aws-aurora-serverless", "scw-rdb-nodes"]}
-          security: {effect: "loss", differences: ["postgres-no-private-filter", "postgres-platform-key"], sources: []}
-          durability: {effect: "loss", differences: ["postgres-daily-backups"], sources: []}
+          security: {effect: "loss", differences: ["postgres-logs", "postgres-no-private-filter", "postgres-password-only", "postgres-platform-key", "postgres-public-by-default"], sources: []}
+          durability: {effect: "loss", differences: ["postgres-daily-backups", "postgres-no-deletion-protection", "postgres-no-point-in-time-restore"], sources: []}
           availability: {effect: "loss", differences: ["postgres-ha-one-data-centre"], sources: []}
       - id: "serverless-sql"
         target: "Serverless SQL Database"
         value: "partial"
         component: null
         milestone: null
-        differences: ["serverless-sql-backups", "serverless-sql-extensions", "serverless-sql-idle", "serverless-sql-migration", "serverless-sql-one-region", "serverless-sql-public-access", "serverless-sql-scaling", "serverless-sql-session-features"]
+        differences: ["serverless-sql-api-key-password", "serverless-sql-backups", "serverless-sql-extensions", "serverless-sql-idle", "serverless-sql-migration", "serverless-sql-one-region", "serverless-sql-public-access", "serverless-sql-scaling", "serverless-sql-session-features"]
         sources: ["scw-sql-overview"]
         note: null
         parameters:
@@ -796,7 +1194,7 @@ equivalents:
           migration: {effect: "loss", text: "Subscriptions cannot be created, so logical replication cannot bring the data in. The methods described use pg_dump and pg_restore and suit databases below about 100 GB.", sources: ["scw-sql-differences", "scw-sql-import"]}
           operations: {effect: "neutral", text: "A fully managed database that scales its storage and compute; backups run automatically every day.", sources: ["scw-sql-backups", "scw-sql-overview"]}
           scaling: {effect: "neutral", text: "Compute follows the load by itself and stops when no query comes, as Aurora serverless does. The maximum is lower: 15 vCPU with 4 GB of memory each.", sources: ["aws-aurora-pause", "aws-aurora-serverless", "scw-sql-overview"]}
-          security: {effect: "loss", differences: ["serverless-sql-public-access"], sources: []}
+          security: {effect: "loss", differences: ["serverless-sql-api-key-password", "serverless-sql-public-access"], sources: []}
           durability: {effect: "loss", differences: ["serverless-sql-backups"], sources: []}
           availability: {effect: "loss", differences: ["serverless-sql-one-region"], sources: []}
   vpc:
@@ -809,25 +1207,25 @@ equivalents:
         value: "partial"
         component: "network"
         milestone: "MD.6"
-        differences: ["network-acl-between-networks", "network-gateway-zonal", "network-no-flow-logs"]
+        differences: ["network-acl-between-networks", "network-gateway-limits", "network-gateway-zonal", "network-no-flow-logs", "network-no-public-access-block", "network-peering-one-region", "network-quotas", "network-security-group-rules", "network-security-groups-instances-only"]
         sources: ["scw-gateway-faq"]
         note: null
         parameters:
           high-availability: {state: "differs", sources: [], reason: null}
           private-network: {state: "differs", sources: [], reason: null}
-          limits: {state: "not-assessed", sources: [], reason: "The numbers of networks, routes and rules of a network ACL are not compared."}
+          limits: {state: "differs", sources: [], reason: null}
         profile: null
   ecs:
     recommended:
-      fewest-changes: {option: "serverless-containers", aspects: ["migration"], conditions: ["container-amd64-only", "container-http-only", "container-stateless"], weaker: []}
-      most-managed: {option: "serverless-containers", aspects: ["operations", "scaling"], conditions: ["container-amd64-only", "container-http-only", "container-stateless"], weaker: []}
+      fewest-changes: {option: "serverless-containers", aspects: ["migration"], conditions: ["container-amd64-only", "container-http-only", "container-no-fixed-egress", "container-single", "container-size-limit", "container-stateless"], weaker: []}
+      most-managed: {option: "serverless-containers", aspects: ["operations", "scaling"], conditions: ["container-amd64-only", "container-http-only", "container-no-fixed-egress", "container-single", "container-size-limit", "container-stateless"], weaker: []}
     options:
       - id: "serverless-containers"
         target: "Serverless Containers"
         value: "partial"
         component: null
         milestone: "M5.9"
-        differences: ["container-amd64-only", "container-http-only", "container-network-filtering", "container-no-disk-encryption", "container-no-rollback", "container-size-limit", "container-stateless"]
+        differences: ["container-amd64-only", "container-http-only", "container-logs-and-audit", "container-namespace-access", "container-network-filtering", "container-no-disk-encryption", "container-no-fixed-egress", "container-no-rollback", "container-no-workload-identity", "container-secrets-as-values", "container-single", "container-size-limit", "container-stateless"]
         sources: ["scw-container-faq"]
         note: null
         parameters:
@@ -837,19 +1235,19 @@ equivalents:
           private-network: {state: "differs", sources: [], reason: null}
           limits: {state: "differs", sources: [], reason: null}
         profile:
-          compatibility: {effect: "loss", text: "The service must handle requests over HTTP, HTTP/2, WebSockets or gRPC, need no persistent local storage and have an image for linux/amd64.", sources: ["scw-container-faq", "scw-container-limits"]}
-          migration: {effect: "neutral", text: "The task definition is not used: its values, such as the port, vCPU and memory, have to be entered again as settings of the container. An image that meets the conditions is used as it is, and there is no server to provision.", sources: ["aws-ecs-task-definition", "scw-container-faq", "scw-container-limits"]}
+          compatibility: {effect: "loss", text: "The service must be one container of at most 6 vCPU and 12,228 MB, handle requests over HTTP, HTTP/2, WebSockets or gRPC, need no persistent local storage and no fixed outgoing address, and have an image for linux/amd64.", sources: ["scw-container-api", "scw-container-faq", "scw-container-limits"]}
+          migration: {effect: "neutral", text: "The task definition is not used: its values, such as the port and memory, have to be entered again as settings of the container. An image that meets the conditions is used as it is, from Container Registry in the same project or from a public registry. There is no server to provision.", sources: ["aws-ecs-task-definition", "scw-container-deploy", "scw-container-faq", "scw-container-limits"]}
           operations: {effect: "neutral", text: "There are no servers to provision, scale or maintain, as with Fargate.", sources: ["aws-fargate", "scw-container-faq"]}
           scaling: {effect: "neutral", text: "The platform starts and stops instances of the container with the load. Amazon ECS changes the number of tasks automatically by scaling policies.", sources: ["aws-ecs-scaling", "scw-container-faq"]}
-          security: {effect: "loss", differences: ["container-network-filtering", "container-no-disk-encryption"], sources: []}
+          security: {effect: "loss", differences: ["container-logs-and-audit", "container-namespace-access", "container-network-filtering", "container-no-disk-encryption", "container-no-fixed-egress", "container-no-workload-identity", "container-secrets-as-values"], sources: []}
           durability: {effect: "loss", differences: ["container-stateless"], sources: []}
-          availability: {effect: "unknown", differences: [], sources: []}
+          availability: {effect: "loss", differences: ["container-no-rollback"], sources: []}
       - id: "kapsule"
         target: "Kubernetes Kapsule"
         value: "partial"
         component: null
         milestone: null
-        differences: ["kapsule-control-plane-one-zone", "kapsule-kubernetes-api", "kapsule-node-pools", "kapsule-public-addresses", "kapsule-user-updates", "kapsule-volumes-one-zone"]
+        differences: ["kapsule-audit-logs-dedicated", "kapsule-control-plane-one-zone", "kapsule-kubernetes-api", "kapsule-no-udp-load-balancer", "kapsule-node-pools", "kapsule-public-addresses", "kapsule-static-api-key", "kapsule-user-updates", "kapsule-volumes-one-zone"]
         sources: ["scw-k8s-service"]
         note: null
         parameters:
@@ -859,10 +1257,10 @@ equivalents:
           private-network: {state: "differs", sources: [], reason: null}
           limits: {state: "not-assessed", sources: [], reason: "The vCPU and memory of a node and the duration of a request are not compared."}
         profile:
-          compatibility: {effect: "neutral", text: "A Load Balancer service takes TCP traffic, a cluster may have ARM nodes, and a stateful application can use persistent volumes.", sources: ["scw-k8s-arm", "scw-k8s-expose", "scw-k8s-faq"]}
+          compatibility: {effect: "loss", text: "A Load Balancer service takes TCP traffic but not UDP. A cluster may have ARM nodes, and a stateful application can use persistent volumes.", sources: ["scw-k8s-arm", "scw-k8s-expose", "scw-k8s-faq", "scw-lb-faq"]}
           migration: {effect: "loss", text: "The task definition has to be written again for Kubernetes, and a cluster with its node pools has to be created first.", sources: ["aws-ecs-task-definition", "scw-k8s-service"]}
           operations: {effect: "loss", text: "Scaleway manages the control plane, but the user applies the patches and updates of the cluster and replaces its nodes. Fargate has no servers to maintain.", sources: ["aws-fargate-maintenance", "scw-k8s-service"]}
           scaling: {effect: "loss", text: "The user chooses the type and number of the nodes of a pool, or the minimum and maximum for its autoscaling. Fargate has no servers to choose or scale.", sources: ["aws-fargate", "scw-k8s-faq"]}
-          security: {effect: "loss", differences: ["kapsule-public-addresses", "kapsule-user-updates"], sources: []}
+          security: {effect: "loss", differences: ["kapsule-audit-logs-dedicated", "kapsule-public-addresses", "kapsule-static-api-key", "kapsule-user-updates"], sources: []}
           durability: {effect: "loss", differences: ["kapsule-volumes-one-zone"], sources: []}
           availability: {effect: "loss", differences: ["kapsule-control-plane-one-zone"], sources: []}

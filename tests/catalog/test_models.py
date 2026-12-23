@@ -482,8 +482,8 @@ def test_the_model_rejects_a_difference(name: str) -> None:
 
 
 def test_a_source_only_a_fact_used_must_go_with_it() -> None:
-    """The sources of a fact count as used: without the fact that names scw-s3-api the
-    source is unused, and the catalogue does not load."""
+    """The sources of a fact count as used: without the fact that names two sources they
+    are unused, and the catalogue does not load."""
     value = data("scaleway")
     del value["differences"]["public-access-by-policy"]
     option = value["equivalents"]["s3"]["options"][0]
@@ -491,7 +491,8 @@ def test_a_source_only_a_fact_used_must_go_with_it() -> None:
     option["sources"].remove("scw-s3-api")  # an option names its sources too (Z2.7b.1)
     with pytest.raises(ValidationError, match="every entry of sources must be used"):
         catalog(value)
-    del value["sources"]["scw-s3-api"]
+    for source in ("scw-bucket-settings", "scw-s3-api"):
+        del value["sources"][source]
     assert isinstance(catalog(value), Catalog)
 
 
