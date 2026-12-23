@@ -220,10 +220,24 @@ Checks of a rendered stage with `tofu`. `source` `tofu`. `tofu` runs only in a t
 
 | Code | Severity | When | What to do |
 | --- | --- | --- | --- |
+| `TOFU-CLEANUP-001` | `warning` | the temporary copy of the stage (`infra-tofu-*` in the temporary directory of the system) was not removed; the result of the check does not change | remove directories with this prefix by hand; they hold no credentials, but a provider in them takes several hundred MiB |
+| `TOFU-COMMAND-001` | `blocked` | `infra` asked `tofu` for a command or an argument outside its closed list (below); nothing was run | report it as a bug; changes in the cloud are made by a person from the package |
+| `TOFU-COMMAND-002` | `blocked` | `infra` asked for a command that reads the cloud without the environment of the check of the account; nothing was run | report it as a bug |
+| `TOFU-CONFIG-001` | `blocked` | the configuration file `infra` wrote for `tofu` is missing or changed, or `tofu` did not take it; the result does not count, because `tofu` could have run providers of this machine | run the command again; if it repeats, report it as a bug |
 | `TOFU-OUTPUT-001` | `blocked` | the result of `tofu validate` is in a format this version of `infra` does not know | install the `tofu` of `tools.lock.yaml` with `infra tools install` |
 | `TOFU-OUTPUT-002` | `blocked` | the output of `tofu` cannot be read, contradicts its exit code or its own counts, or is longer than expected; the message names the command | as above; if it repeats, report it as a bug |
 | `TOFU-VALIDATE-001` | `blocked` | `tofu validate` found an error in the rendered stage | do not run `tofu plan` on the stage; render it again and, if it repeats, report it as a bug with the file and the line |
 | `TOFU-VALIDATE-002` | `warning` | `tofu validate` gave a warning | read it before the plan |
+
+The closed list of `TOFU-COMMAND-001`. An argument counts only as a whole and once; no path or other argument is allowed. A command of the cloud reads the state or its key and needs the environment of the check of the account; the others get no credentials.
+
+| Command | Required | Allowed | Cloud |
+| --- | --- | --- | --- |
+| `fmt` | `-check` | `-no-color` | no |
+| `init` | `-backend=false`, `-input=false`, `-lockfile=readonly` | `-no-color` | no |
+| `init` | `-input=false`, `-lockfile=readonly` | `-no-color` | yes |
+| `state pull` | | `-no-color` | yes |
+| `validate` | `-json` | `-no-color`, `-no-tests` | no |
 
 ## CONTEXT codes
 

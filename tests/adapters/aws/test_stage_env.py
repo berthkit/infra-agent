@@ -23,6 +23,7 @@ EXPECTED = {
     "HOMEPATH",
     "XDG_CONFIG_HOME",
     "XDG_CACHE_HOME",
+    "XDG_RUNTIME_DIR",
     "LANG",
     "LC_ALL",
     "LC_CTYPE",

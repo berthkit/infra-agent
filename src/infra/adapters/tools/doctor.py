@@ -14,7 +14,6 @@ Z1.1.9b). The probe and every later run then start the environment's interpreter
 """
 
 import hashlib
-import json
 import os
 import re
 import sys
@@ -119,15 +118,6 @@ def _line_parser(pattern: str) -> Parser:
     return parse
 
 
-def _parse_tofu(run: ToolRun) -> str | None:
-    try:
-        data = json.loads(run.stdout_text())
-    except ValueError:
-        return None
-    version = data.get("terraform_version") if isinstance(data, dict) else None
-    return version if isinstance(version, str) and re.fullmatch(r"\d+\.\d+\.\d+", version) else None
-
-
 def _own(*args: str) -> Command:
     return lambda launch, _work: (launch.executable, (*launch.prefix, *args))
 
@@ -138,8 +128,8 @@ def _tflint(launch: Launch, work: Path) -> tuple[Path, tuple[str, ...]]:
     return launch.executable, (*launch.prefix, "--config", str(work / ".tflint.hcl"), "--version")
 
 
+# No probe of tofu: it is checked by its sum and runs only through run_tofu (tofu.py).
 PROBES: Mapping[str, Probe] = {
-    "tofu": Probe(_own("version", "-json"), _parse_tofu),
     "tflint": Probe(_tflint, _line_parser(r"TFLint version v?(\d+\.\d+\.\d+)")),
     "conftest": Probe(_own("--version"), _line_parser(r"Conftest: v?(\d+\.\d+\.\d+)")),
     "infracost": Probe(_own("--version"), _line_parser(r"Infracost v?(\d+\.\d+\.\d+)")),

@@ -9,7 +9,7 @@ import pytest
 from infra.cli.exit_codes import exit_code_for
 from infra.domain.render.generated import GENERATED_FILES
 from infra.domain.results import Finding, Location
-from infra.domain.tofu import CLI_CONFIG, read_validation, stage_values
+from infra.domain.tofu import read_validation, stage_values
 
 DIRECTORY = "projects/shop/envs/dev/stages/files/generated"
 MARK = "s3cr3t-value"
@@ -147,7 +147,3 @@ def test_an_unknown_output_blocks(document: object, code: str) -> None:
 def test_an_exit_code_that_disagrees_blocks(document: object, code: int) -> None:
     (found,) = read(document, code)
     assert found.code == "TOFU-OUTPUT-002"
-
-
-def test_the_configuration_of_the_command_line_leaves_only_the_registry() -> None:
-    assert CLI_CONFIG == "provider_installation {\n  direct {}\n}\n"
