@@ -1,0 +1,10 @@
+# The packages of the modules of this stage at its last render. infra writes this file
+# to report a changed module at the next render: do not edit it. If it changed by hand,
+# restore it from the history of the repository (docs/formats/generated.md of infra).
+apiVersion: "infra/v0"
+kind: "StageModules"
+modules:
+  "aws/s3-bucket":
+    tag: "aws/s3-bucket/v0.1.0"
+    commit: "1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f"
+    digest: "sha256:abababababababababababababababababababababababababababababababab"

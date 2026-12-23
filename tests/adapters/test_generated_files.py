@@ -22,7 +22,7 @@ from infra.domain.results import Failed, LeftBehind
 
 STAGE = "projects/shop/envs/dev/stages/files"
 DIRECTORY = PurePosixPath(STAGE, "generated")
-LOCK = "names.lock.yaml"
+LOCK, MODULES = "names.lock.yaml", "modules.yaml"
 FILES = {name: f"# Written by infra.\n{name}\n".encode() for name in sorted(GENERATED_FILES)}
 OLD = {name: b"old\n" for name in FILES}
 WRITE, PATH = "RENDER-WRITE-001", "INPUT-PATH-001"
@@ -117,7 +117,7 @@ def test_a_first_write_makes_generated_with_the_exact_bytes(repo: Path) -> None:
     }
 
 
-def test_a_write_replaces_the_files_lock_first_and_keeps_other_entries(
+def test_a_write_replaces_the_lock_first_the_manifest_last_and_keeps_other_entries(
     repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     old(repo)
@@ -126,7 +126,8 @@ def test_a_write_replaces_the_files_lock_first_and_keeps_other_entries(
         (generated(repo) / name).write_bytes(b"not infra's\n")
     done = spy(monkeypatch)
     write(repo, FILES, OLD[LOCK])
-    assert done == [LOCK, *sorted(set(FILES) - {LOCK})]  # W3
+    # W3; a write that stops before the manifest of modules leaves the old one.
+    assert done == [LOCK, *sorted(set(FILES) - {LOCK, MODULES}), MODULES]
     assert {name: (generated(repo) / name).read_bytes() for name in FILES} == FILES
     assert all((generated(repo) / name).read_bytes() == b"not infra's\n" for name in others)
 
@@ -153,10 +154,21 @@ class Twice(Mapping[str, bytes]):
         FILES | {"..": b""},
         FILES | {"Main.tf": b""},
         {k: v for k, v in FILES.items() if k != LOCK},
+        {k: v for k, v in FILES.items() if k != MODULES},
         FILES | {"main.tf": "text"},
         Twice(),
     ],
-    ids=["other", "slash", "backslash", "dots", "case", "no-lock", "not-bytes", "twice"],
+    ids=[
+        "other",
+        "slash",
+        "backslash",
+        "dots",
+        "case",
+        "no-lock",
+        "no-manifest",
+        "not-bytes",
+        "twice",
+    ],
 )
 def test_a_name_outside_the_files_of_infra_writes_nothing(
     repo: Path, files: Mapping[str, bytes]
@@ -405,7 +417,7 @@ def test_a_file_put_at_the_target_right_after_its_replacement_is_reported(
     repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     old(repo)
-    last = generated(repo) / sorted(FILES)[-1]
+    last = generated(repo) / MODULES
     real = os.replace
 
     def replace(src: Any, dst: Any) -> None:

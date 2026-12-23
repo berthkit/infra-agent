@@ -12,15 +12,21 @@ A component whose module has no entry in that lock is blocked with `RENDER-SUPPO
 
 | Exit code | Meaning |
 | --- | --- |
-| 0 | the files are written; warnings (for example `SPEC-VERSION-002`) do not change the code |
+| 0 | the files are written; warnings (for example `SPEC-VERSION-002`, `RENDER-MODULES-001`, `RENDER-MODULES-003`) do not change the code |
 | 1 | error: context (also `CONTEXT-STAGE-001`, `CONTEXT-MISMATCH-001`), any error `SPEC-*` or `INPUT-*` of the project, the lock of names of the stage that cannot be read, `RENDER-CODE-001`, `INPUT-PATH-001` and `RENDER-WRITE-001` while writing, `CLI-INTERRUPTED-001` |
-| 2 | blocked: what this version cannot render (`RENDER-SUPPORT-001`, also a stage of the EU provider), the lock of names (`NAMES-LOCK-00x`), `--client` that differs from the client of the repository (`CONTEXT-CLIENT-001`) |
+| 2 | blocked: what this version cannot render (`RENDER-SUPPORT-001`, also a stage of the EU provider), the lock of names (`NAMES-LOCK-00x`), a manifest of modules that `infra` did not write (`RENDER-MODULES-002`), `--client` that differs from the client of the repository (`CONTEXT-CLIENT-001`) |
 
 ## Stage
 
 One stage per call: the argument `STAGE` or the stage of the current directory `projects/<project>/envs/<environment>/stages/<stage>/`; the environment from the directory or from `--env`. A bootstrap stage is not rendered by this command. `STAGE` is compared with the stages of the environment before it becomes a path, and the message never repeats it: a value that is not one of them gives `CONTEXT-STAGE-001`, and a value other than the stage of the current directory `CONTEXT-MISMATCH-001`. An empty `STAGE` is no stage.
 
 Before anything is written, the whole project passes the checks of [infra validate](validate.md): an error in another stage or another environment also stops the render. The command does not use `--aws-profile` and `--scw-profile` and does not start the account guard.
+
+## A changed module
+
+The render compares the packages of the modules with `generated/modules.yaml` of the last render ([manifest of modules](../formats/generated.md#manifest-of-modules)). A module with another package is the warning `RENDER-MODULES-001` with both packages, exit code 0; the next render does not repeat it. The warning also comes with an error of the writing (`RENDER-WRITE-001`), because the new manifest may be on disk already. Bound: a run that ends without a result after it replaced the last file (process killed, interrupted before the output) loses the warning; the diff of `modules.yaml` still shows the change.
+
+`RENDER-MODULES-003` says that a stage with `names.lock.yaml` has no manifest: it was removed, the stage was rendered by an older `infra`, or its first render stopped before it wrote every file.
 
 ## What changes on disk
 
@@ -41,7 +47,7 @@ Text: on stdout one line `rendered <directory> (<n> files, names.lock.yaml <crea
 The `--json` data ([README.md](README.md#--json)) with exit code 0:
 
 ```json
-{"project": "shop", "environment": "dev", "stage": "files", "directory": "projects/shop/envs/dev/stages/files/generated", "files": [".terraform.lock.hcl", "backend.tf", "encryption.tf", "inputs.auto.tfvars.json", "main.tf", "names.lock.yaml", "outputs.tf", "providers.tf", "variables.tf", "versions.tf"], "names_lock": "created"}
+{"project": "shop", "environment": "dev", "stage": "files", "directory": "projects/shop/envs/dev/stages/files/generated", "files": [".terraform.lock.hcl", "backend.tf", "encryption.tf", "inputs.auto.tfvars.json", "main.tf", "modules.yaml", "names.lock.yaml", "outputs.tf", "providers.tf", "variables.tf", "versions.tf"], "names_lock": "created"}
 ```
 
 `directory` is relative to the root of the repository, with `/` on every system; `files` are the names written, sorted; `names_lock` is `created` when the stage had no `names.lock.yaml`, `unchanged` when its bytes stay the same, and `changed` when new names were added. The data never holds the content of a file or a name from the lock. With exit codes 1 and 2 `data` is `null`.

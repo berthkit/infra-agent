@@ -21,7 +21,7 @@ Only the generator writes the file. Run it from the root of the repository:
 
 ```bash
 uv run --locked python -m infra.adapters.tools._lockgen.modules                                # --check: compares, writes nothing
-uv run --locked python -m infra.adapters.tools._lockgen.modules --write --set aws/s3-bucket/v0.1.0   # a new module: its own commit
+uv run --locked python -m infra.adapters.tools._lockgen.modules --write --set aws/s3-bucket/v0.1.0   # a module or its other version: its own commit
 ```
 
 `--write` without `--set` adds nothing: it verifies every entry again and writes the file in the generator's bytes, for example after an editor changed its line endings.
@@ -30,7 +30,7 @@ uv run --locked python -m infra.adapters.tools._lockgen.modules --write --set aw
 | --- | --- |
 | 0 | `--check`: every entry verified and the file equals the generator's result; `--write`: the file is written |
 | 1 | the generator could not work: network, no `gh`, `gh` older than 2.102.0, not run from the root of the repository, `--set` without `--write` or with something else than the tag of a release |
-| 2 | something was not verified, the file is broken, `--check` found a difference, `--set` would change a module that has an entry already, or the arguments do not parse (an unknown flag, `--check` with `--write`) |
+| 2 | something was not verified, the file is broken, `--check` found a difference, the tag of an entry now names another commit or digest, or the arguments do not parse (an unknown flag, `--check` with `--write`) |
 
 It needs only `gh` 2.102.0 or newer, logged in. An empty lock is checked without `gh` and without the network.
 
@@ -48,6 +48,7 @@ The repository, the signing workflow and the patterns are constants of the gener
 
 ## Rules
 
-- One module, one entry. The generator refuses an entry that would change the tag, the commit or the digest of a module that is in the lock already: a second version of a module waits for the manifest of modules of a stage. A pull request that edits the file by hand skips that refusal, so the rule is also a rule of the review.
+- One module, one entry. `--write --set <tag>` with another version of a module replaces its entry and prints `<module>: <old tag> -> <new tag>`, with `(downgrade)` for a lower version. The next `infra render` of a stage with that module warns with [`RENDER-MODULES-001`](codes.md#render-codes).
+- The same tag with another commit or digest is a moved tag, and the generator refuses it. That helps the maintainer and is not a security limit: a pull request that edits the file by hand skips it. The limits are the attestation, the ancestor of `main` and the review by a person.
 - A new entry is its own commit, made with `--write --set <tag>`, and removes the module from `UNPUBLISHED` in `tests/render/test_modules_lock.py`. That test fails while a module of a catalogue has neither an entry nor a place in `UNPUBLISHED`.
 - A pull request that changes `src/infra/modules.lock.yaml` or its reader `src/infra/adapters/modules_lock.py` runs the job `lockgen`, which repeats every check above. The weekly run does the same on `main`.

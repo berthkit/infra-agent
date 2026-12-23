@@ -546,7 +546,7 @@ def test_the_render_of_a_stage_with_buckets_is_valid_for_tofu(
     tmp_path: Path, mirror: Path, real: bool
 ) -> None:
     # T10 of plan Z1.5.9a, the show: from the repository through render_stage to tofu
-    # validate. Every file of the result but the lock of names, which tofu does not read (W1),
+    # validate. Every file of the result but the YAML ones, which tofu does not read (W1),
     # so also the lock of providers: init -lockfile=readonly gives no warning (S-4).
     modules = os.environ.get("INFRA_MODULES_PATH", "")
     if real and not modules:
@@ -556,7 +556,7 @@ def test_the_render_of_a_stage_with_buckets_is_valid_for_tofu(
     stage_dir = tmp_path / "generated"
     stage_dir.mkdir()
     for name, data in rendered.files.items():
-        if name != "names.lock.yaml":
+        if not name.endswith(".yaml"):
             (stage_dir / name).write_bytes(data)
     runs = validate(stage_dir, module, tmp_path / "home", mirror)
     assert valid(runs), runs

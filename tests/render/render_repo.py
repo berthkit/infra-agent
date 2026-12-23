@@ -63,6 +63,7 @@ def run(
         found.environments,
         found.environment_reader,
         found,
+        found,
         load_catalogs(),
         templates or load_templates(),
         modules,

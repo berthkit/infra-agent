@@ -7,7 +7,9 @@ of every environment together show a collision; a stage that does not exist is
 stage, which is untrusted: no file is a first render, and any other problem stops before the
 mapping, never with names computed in place of frozen ones (D4). The sources of the modules
 and the place of the state run both, so every block comes at once (D5). Last the check of
-the product (``generated_files``). ``render_stage`` writes nothing: the caller gets the bytes
+the product (``generated_files``). The manifest of modules of the render before is untrusted
+too: it is only compared with the packages of this one, never a source of a package (plan
+Z1.5.1b). ``render_stage`` writes nothing: the caller gets the bytes
 (D1), and ``write_rendered`` hands them to the port of ``generated/`` (plan Z1.5.9e). The
 warnings of the checks travel with every result and stop.
 """
@@ -35,21 +37,28 @@ from infra.domain.naming import (
     read_names_lock,
 )
 from infra.domain.render import (
+    MODULES_PATH,
     ModulePackage,
     aws_provider,
     generated_files,
+    module_findings,
+    module_packages,
     module_sources,
+    read_stage_modules,
     stack_files,
     stage_mapping,
+    stage_modules,
+    stage_modules_bytes,
     state_files,
 )
 from infra.domain.render.generated import LOCK_FILE
-from infra.domain.results import Blocked, Failed, Finding, Location
+from infra.domain.results import Blocked, Failed, Finding, LeftBehind, Location
 from infra.domain.spec.check import SPEC
 from infra.domain.spec.rules import stage_dirs
 from infra.ports.generated_files import GeneratedFiles
 from infra.ports.names_lock import NamesLockFiles
 from infra.ports.repo_context import RepoContext
+from infra.ports.stage_modules import StageModulesFiles
 
 __all__ = [
     "NO_MODULES",
@@ -113,10 +122,11 @@ def _rendered(
     environment: str,
     stage: str,
     locks: NamesLockFiles,
+    manifests: StageModulesFiles,
     catalogs: Catalogs,
     templates: Mapping[str, str],
     modules: Mapping[str, ModulePackage],
-) -> tuple[PurePosixPath, dict[str, bytes], bytes | None]:
+) -> tuple[PurePosixPath, dict[str, bytes], bytes | None, tuple[Finding, ...]]:
     tenancy = checked.tenancy
     directory = PurePosixPath(tenancy.project_dir, "envs", environment, "stages", stage)
     lock_path = (directory / LOCK_PATH).as_posix()
@@ -136,13 +146,23 @@ def _rendered(
         foreign = lock_place_problem(lock, client, project)
         if foreign is not None:
             raise Blocked(lock_finding(foreign, lock_path))
+    manifest_path = (directory / MODULES_PATH).as_posix()
+    manifest = manifests.stage_modules(directory)
+    recorded = None if manifest is None else read_stage_modules(manifest, manifest_path)
     locate = locator(parsed, SPEC)
-    mapping = stage_mapping(
-        stack, tenancy, catalogs, dirs, lock=lock, lock_path=lock_path, locate=locate
+    # D5: the manifest, then the mapping; when it passes, the packages and the state both run.
+    # Failed of any passes at once.
+    blocked = [recorded] if isinstance(recorded, Finding) else []
+    mapping = _unless_blocked(
+        blocked,
+        lambda: stage_mapping(
+            stack, tenancy, catalogs, dirs, lock=lock, lock_path=lock_path, locate=locate
+        ),
     )
+    if mapping is None:
+        raise Blocked(*blocked)
     provider = aws_provider(stack, tenancy)
-    blocked: list[Finding] = []  # D5: both run; Failed of either one passes at once
-    sources = _unless_blocked(blocked, lambda: module_sources(stack, catalogs, modules, locate))
+    packages = _unless_blocked(blocked, lambda: module_packages(stack, catalogs, modules, locate))
     backend = _unless_blocked(
         blocked,
         lambda: state_backend(
@@ -154,11 +174,15 @@ def _rendered(
             credentials_account=provider.account,
         ),
     )
-    if blocked or sources is None or backend is None:
+    if isinstance(recorded, Finding) or blocked or packages is None or backend is None:
         raise Blocked(*blocked)
+    sources = module_sources(packages)
     texts = stack_files(mapping, provider, sources, templates) | state_files(backend, templates)
     names = names_lock_bytes(merged_lock(lock, client, project, mapping.names))
-    return directory / _GENERATED, generated_files(texts, names), before
+    after = stage_modules(packages)
+    files = generated_files(texts, names, stage_modules_bytes(after))
+    found = module_findings(recorded, after, manifest_path, rendered_before=before is not None)
+    return directory / _GENERATED, files, before, found
 
 
 def render_stage(
@@ -167,6 +191,7 @@ def render_stage(
     environments: EnvironmentsOf,
     readers: ReaderOf,
     locks: NamesLockFiles,
+    manifests: StageModulesFiles,
     catalogs: Catalogs,
     templates: Mapping[str, str],
     modules: Mapping[str, ModulePackage],
@@ -175,7 +200,7 @@ def render_stage(
 ) -> RenderedStage:
     """The files of one stage, checked; raises ``Failed`` (exit code 1: the context, the
     validation, a read, ``RENDER-CODE-001``) or ``Blocked`` (2: ``RENDER-SUPPORT-001``,
-    ``NAMES-LOCK-00x``). ``modules`` is the lock of modules."""
+    ``NAMES-LOCK-00x``, ``RENDER-MODULES-002``). ``modules`` is the lock of modules."""
     checked = validate_project(
         request.context,
         repo,
@@ -195,8 +220,8 @@ def render_stage(
         raise _context(STAGE, _NO_STAGE, warnings)  # W4: before the findings of the files
     warnings = checked.raised()
     try:
-        directory, files, before = _rendered(
-            checked, environment, stage, locks, catalogs, templates, modules
+        directory, files, before, found = _rendered(
+            checked, environment, stage, locks, manifests, catalogs, templates, modules
         )
     except Failed as exc:
         raise Failed(*warnings, *exc.findings) from None
@@ -209,7 +234,7 @@ def render_stage(
         directory,
         MappingProxyType(files),
         before,
-        warnings,
+        (*warnings, *found),
     )
 
 
@@ -251,7 +276,14 @@ class RenderResult:
 
 def write_rendered(rendered: RenderedStage, files: GeneratedFiles) -> RenderResult:
     """Write ``rendered`` through the port, which alone fixes the order: the mapping goes as it
-    is (W3). Raises what the port raises: ``Failed``, or ``LeftBehind`` after an interruption."""
-    files.replace_generated(rendered.directory, rendered.files, rendered.lock_before)
+    is (W3). Raises what the port raises, ``Failed`` or ``LeftBehind`` after an interruption,
+    with the warnings of the render before its findings: the new manifest may be written
+    already, and then no later render reports the changed module (plan Z1.5.1b)."""
+    try:
+        files.replace_generated(rendered.directory, rendered.files, rendered.lock_before)
+    except Failed as exc:
+        raise Failed(*rendered.findings, *exc.findings) from None
+    except LeftBehind as exc:
+        raise LeftBehind(exc.cause, *rendered.findings, *exc.findings) from exc.cause
     after = rendered.files[LOCK_FILE]
     return RenderResult(rendered, names_lock_change(rendered.lock_before, after))

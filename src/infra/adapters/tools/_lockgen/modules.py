@@ -13,8 +13,9 @@ The constants below are the trust anchors: the generator never takes them from t
 Only gh is needed, and an empty lock is checked without gh and without the network.
 
 Exit codes: 0 identical or written; 1 the generator could not run; 2 something did not
-verify, the lock is broken, --check found a difference, or --set would give a module that
-is in the lock already another tag, commit or digest.
+verify, the lock is broken, --check found a difference, or the tag of an entry names another
+commit or digest than the lock. That last refusal helps the maintainer, a hand edit of the file
+skips it: the limits are the attestation, the ancestor of main and the review.
 """
 
 import argparse
@@ -213,12 +214,16 @@ def modules_lock_bytes(packages: Mapping[str, ModulePackage]) -> bytes:
     return data
 
 
+def _version(tag: str) -> tuple[int, ...]:
+    return tuple(int(number) for number in tag.rsplit("/v", 1)[1].split("."))
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m infra.adapters.tools._lockgen.modules")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check", action="store_true", help="verify and compare (default)")
     mode.add_argument("--write", action="store_true", help="write the lock after verifying")
-    parser.add_argument("--set", metavar="TAG", help="with --write: add the release TAG")
+    parser.add_argument("--set", metavar="TAG", help="with --write: add or change to TAG")
     return parser
 
 
@@ -242,15 +247,7 @@ def run(argv: Sequence[str] | None = None, *, setup: Setup = _online) -> int:
         raise VerificationError(f"{LOCK.as_posix()}: {exc}") from None
     tags = {module: package.tag for module, package in entries.items()}
     if args.set is not None:
-        module = args.set.rsplit("/", 1)[0]
-        if module in entries and entries[module].tag != args.set:
-            # A rule of the process too: a hand edit of the file passes this point.
-            msg = (
-                f"{module}: the lock has {entries[module].tag}; a second version of a module "
-                "waits for the manifest of the modules of a stage"
-            )
-            raise VerificationError(msg)
-        tags[module] = args.set
+        tags[args.set.rsplit("/", 1)[0]] = args.set
     packages: dict[str, ModulePackage] = {}
     if tags:
         with tempfile.TemporaryDirectory(prefix="infra-lockgen-modules-") as scratch:
@@ -259,13 +256,16 @@ def run(argv: Sequence[str] | None = None, *, setup: Setup = _online) -> int:
                 packages[module] = verify_entry(tag, sources)
     for module, package in packages.items():
         old = entries.get(module)
-        if old is not None and old != package:
+        if old is not None and old.tag == package.tag and old != package:
             msg = (
                 f"{module}: {package.tag} now names commit {package.commit} and digest "
                 f"{package.digest}; the lock has {old.commit} and {old.digest}"
             )
             raise VerificationError(msg)
         print(f"{module} {package.tag} verified: commit, digest, attestation, ancestor")
+        if old is not None and old.tag != package.tag:
+            lower = " (downgrade)" if _version(package.tag) < _version(old.tag) else ""
+            print(f"{module}: {old.tag} -> {package.tag}{lower}")
     new = modules_lock_bytes(packages)
     if args.write:
         if new != current:

@@ -174,7 +174,8 @@ FAULTS = {
 }
 
 
-# --set of the module's own tag: the same tag with another commit or digest (Architect 2).
+# --set of the module's own tag: the same tag with another commit or digest (Architect 2);
+# --set of another module: a moved tag of this one still stops it (Security W8).
 @pytest.mark.parametrize(
     "argv",
     [["--check"], ["--write"], ["--write", "--set", "aws/vpc/v1.0.0"], ["--write", "--set", TAG]],
@@ -198,18 +199,33 @@ def test_every_fault_stops_the_generator(
     assert message in err
 
 
-@pytest.mark.parametrize(
-    "tag", ["aws/s3-bucket/v0.2.0", "aws/s3-bucket/v0.0.9"], ids=["newer", "older"]
-)
-def test_a_second_version_of_a_module_is_refused(
-    repo: Path, capsys: pytest.CaptureFixture[str], tag: str
+def test_write_set_changes_the_version_of_a_module(
+    repo: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    before = repo.read_bytes()
-    sources = Sources()
-    assert generate(["--write", "--set", tag], sources) == 2
+    # One entry for a module; both ways, by numbers: v0.10.0 is newer than v0.2.0.
+    sources, before = Sources(), repo.read_bytes()
+    newest = "aws/s3-bucket/v0.10.0"
+    sources.commits[newest], sources.digests[newest] = "5a" * 20, "sha256:" + "5a" * 32
+    sources.attested.add((sources.digests[newest], "5a" * 20, newest))
+    sources.main.add("5a" * 20)
+    old = TAG
+    for tag, lower in (("aws/s3-bucket/v0.2.0", ""), (newest, ""), (TAG, " (downgrade)")):
+        assert generate(["--write", "--set", tag], sources) == 0
+        assert {m: p.tag for m, p in parse_modules_lock(repo.read_bytes()).items()} == {
+            "aws/s3-bucket": tag
+        }
+        lines = capsys.readouterr().out.splitlines()
+        assert lines[1:] == [f"aws/s3-bucket: {old} -> {tag}{lower}", "written"]
+        old = tag
     assert repo.read_bytes() == before
-    assert sources.calls == []
-    assert "a second version of a module waits" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("fault", ["attestation", "not-on-main"])
+def test_another_version_that_does_not_verify_is_refused(repo: Path, fault: str) -> None:
+    before, sources = repo.read_bytes(), Sources()
+    FAULTS[fault][0](sources)
+    assert generate(["--write", "--set", "aws/s3-bucket/v0.2.0"], sources) == 2
+    assert repo.read_bytes() == before
 
 
 def test_a_lock_of_another_repository_is_refused(repo: Path) -> None:
