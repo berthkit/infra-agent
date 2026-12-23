@@ -1,6 +1,7 @@
 """``infra render`` through ``main`` (plan Z1.5.9c, D1, D6, D7, D9; plan Z1.5.9e, T14; conditions
 W1, W5-W8, S8-S10, A1, A3, A5, Security 5-8). The tree is compared from the directory above
-the repository; the lock of modules of the tests comes only from ``with_test_modules``."""
+the repository; the lock of modules of the tests comes only from ``with_test_modules``, and
+two tests take the one shipped with infra (Security W10 of plan Z1.5.1a)."""
 
 import inspect
 import json
@@ -16,11 +17,12 @@ from typing import Any
 import pytest
 import typer
 
+import infra
 from fs_links import symlink, tree
+from infra.adapters import modules_lock
 from infra.adapters.catalog import load_catalogs
 from infra.adapters.fs import generated_files
 from infra.adapters.fs.discovery import discover, logical_cwd
-from infra.app import render as render_app
 from infra.cli import main as cli_main
 from infra.cli import render as render_cli
 from infra.cli.context_options import CONTEXT_COMMANDS
@@ -202,20 +204,54 @@ def test_an_error_in_the_project_writes_nothing(
 
 
 @pytest.mark.parametrize("earlier", [False, True], ids=["no-generated", "after-a-render"])
-def test_without_the_lock_of_modules_of_the_tests_nothing_is_written(
-    repo: Path, run: Run, tmp_path: Path, earlier: bool
+def test_a_module_without_an_entry_in_the_lock_writes_nothing(
+    repo: Path, run: Run, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, earlier: bool
 ) -> None:
-    # D6, S8, Security 5: the product's lock of modules is empty until a release has one.
+    # D6, S8, Security 5: a release of infra without a package of the module.
     if earlier:
-        with pytest.MonkeyPatch.context() as patch:
-            with_test_modules(patch)
-            assert run(repo / FILES)[0] == 0
+        with_test_modules(monkeypatch)
+        assert run(repo / FILES)[0] == 0
+    with_test_modules(monkeypatch, {})
     before = tree(tmp_path)
     code, out, err = run(repo / FILES, "--json")
     assert (code, envelope(out)["data"], err) == (2, None, "")
     assert set(codes(out)) == {"RENDER-SUPPORT-001"}
     assert tree(tmp_path) == before and (repo / GENERATED).exists() == earlier
     clean(tmp_path, out)
+
+
+def test_the_command_takes_the_lock_shipped_with_infra(repo: Path, run: Run) -> None:
+    # Security W10: no replaced lock. The first entry of the bucket changes the branch.
+    shipped = Path(infra.__file__).with_name(modules_lock.LOCK_FILE).read_bytes()
+    package = modules_lock.parse_modules_lock(shipped).get("aws/s3-bucket")
+    code, out, _ = run(repo / FILES, "--json")
+    if package is None:
+        assert (code, set(codes(out))) == (2, {"RENDER-SUPPORT-001"})
+        assert not (repo / GENERATED).exists()
+    else:
+        source = f"oci://{package.repository}//aws/s3-bucket?digest={package.digest}"
+        assert code == 0
+        assert (repo / GENERATED / "main.tf").read_text(encoding="utf-8").count(source) == 2
+
+
+@pytest.mark.parametrize("earlier", [False, True], ids=["no-generated", "after-a-render"])
+def test_a_broken_lock_of_modules_is_an_error_and_writes_nothing(
+    repo: Path, run: Run, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, earlier: bool
+) -> None:
+    # Security W10: a bug of infra, never an empty lock (exit code 1, not RENDER-SUPPORT-001).
+    if earlier:
+        with pytest.MonkeyPatch.context() as patch:
+            with_test_modules(patch)
+            assert run(repo / FILES)[0] == 0
+    parse = modules_lock.parse_modules_lock
+    monkeypatch.setattr(modules_lock, "parse_modules_lock", lambda _: parse(b"zz-planted: {}\n"))
+    modules_lock.load_modules_lock.cache_clear()
+    before = tree(tmp_path)
+    code, out, err = run(repo / FILES, "--json")
+    assert (code, codes(out), envelope(out)["data"]) == (1, ["CLI-INTERNAL-001"], None)
+    assert tree(tmp_path) == before and (repo / GENERATED).exists() == earlier
+    assert "zz-planted" not in out + err
+    clean(tmp_path, out, err)
 
 
 def test_a_catalogue_without_tags_is_blocked_at_the_cloud(
@@ -451,6 +487,7 @@ def test_render_and_validate_start_from_the_same_directory(
 
     monkeypatch.setattr(cli_main, "discover", spied(discover))
     monkeypatch.setattr(render_cli, "discover", spied(discover))
+    with_test_modules(monkeypatch, {})
     assert run(start, command="validate")[0] == 0
     assert run(start)[0] == 2
     assert starts == [(start, None), (start, None)]
@@ -474,7 +511,8 @@ def test_the_parameters_are_those_of_the_contract() -> None:
         getattr(p, "hidden", False) or getattr(p, "envvar", None) for p in command.params
     )
     assert list(inspect.signature(render_cli.register_render).parameters) == ["app"]
-    assert render_cli.NO_MODULES is render_app.NO_MODULES and not render_cli.NO_MODULES
+    assert vars(render_cli)["load_modules_lock"] is modules_lock.load_modules_lock
     source = Path(inspect.getfile(render_cli)).read_text(encoding="utf-8")
     assert "os.environ" not in source and "getenv" not in source and "import os" not in source
+    assert "NO_MODULES" not in source
     assert ("render",) in CONTEXT_COMMANDS
