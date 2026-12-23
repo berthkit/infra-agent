@@ -2,11 +2,11 @@
 D5-D7; plan Z1.5.9e, E1, E3).
 
 The command is registered by ``register_render`` inside ``build_app``, so ``main.py`` gets two
-lines. It has no flag and no environment variable with a lock of modules: the lock is the
-name ``NO_MODULES`` of this module, empty until the lock of modules of a release, so every
-call ends with ``RENDER-SUPPORT-001`` before anything is written (D6). The writing starts only
-after ``render_stage`` returned; ``Failed`` and ``Blocked`` before it leave the repository
-as it was (D7).
+lines. It has no flag and no environment variable with a lock of modules: the lock is the one
+shipped with infra (``load_modules_lock``). A module without an entry ends with
+``RENDER-SUPPORT-001`` and a broken lock with exit code 1, both before anything is written
+(D6; plan Z1.5.1a, D1). The writing starts only after ``render_stage`` returned; ``Failed``
+and ``Blocked`` before it leave the repository as it was (D7).
 """
 
 from datetime import UTC, datetime
@@ -16,8 +16,9 @@ import typer
 
 from infra.adapters.catalog import load_catalogs
 from infra.adapters.fs.discovery import discover
+from infra.adapters.modules_lock import load_modules_lock
 from infra.adapters.templates import load_templates
-from infra.app.render import NO_MODULES, RenderRequest, render_stage, write_rendered
+from infra.app.render import RenderRequest, render_stage, write_rendered
 from infra.cli.cloud import local_command
 from infra.cli.context_options import (
     AwsProfileOption,
@@ -31,7 +32,7 @@ from infra.cli.context_options import (
 )
 from infra.cli.output import CommandResult
 
-__all__ = ["NO_MODULES", "register_render"]
+__all__ = ["register_render"]
 
 _HELP = (
     "Render the OpenTofu code of one stage of an environment into its generated/ directory. "
@@ -76,7 +77,7 @@ def register_render(app: typer.Typer) -> None:
             found,
             load_catalogs(),
             load_templates(),
-            NO_MODULES,
+            load_modules_lock(),
             today=datetime.now(UTC).date(),  # read once, here (E3)
         )
         result = write_rendered(rendered, found)

@@ -286,6 +286,19 @@ def test_an_unexpected_error_is_an_error_without_its_text(
     assert capsys.readouterr().err == "error: unexpected RuntimeError\n"
 
 
+def test_an_interruption_passes_the_generator(repo: Path) -> None:
+    # Security S7: Ctrl+C is no error of the generator, and the lock stays as it was.
+    class Interrupted(Sources):
+        def ancestor(self, commit: str) -> None:
+            raise KeyboardInterrupt
+
+    before = repo.read_bytes()
+    for argv in (["--check"], ["--write"], ["--write", "--set", "aws/vpc/v1.0.0"]):
+        with pytest.raises(KeyboardInterrupt):
+            generate(argv, Interrupted())
+        assert repo.read_bytes() == before
+
+
 def test_gh_must_be_new_enough_before_any_check(
     repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

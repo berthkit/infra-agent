@@ -62,8 +62,7 @@ __all__ = [
 ]
 
 STAGE: Final = "CONTEXT-STAGE-001"
-# The lock of modules of this release of infra: empty until Z1.5.1, so every render blocks
-# with RENDER-SUPPORT-001 (D7).
+# An empty lock of modules: every render with it blocks with RENDER-SUPPORT-001 (D7).
 NO_MODULES: Final[Mapping[str, ModulePackage]] = MappingProxyType({})
 _GENERATED: Final = PurePosixPath(LOCK_PATH).parent
 _NO_PROJECT: Final = "Rendering a stage needs a project: give --project or change to its directory."
@@ -176,7 +175,7 @@ def render_stage(
 ) -> RenderedStage:
     """The files of one stage, checked; raises ``Failed`` (exit code 1: the context, the
     validation, a read, ``RENDER-CODE-001``) or ``Blocked`` (2: ``RENDER-SUPPORT-001``,
-    ``NAMES-LOCK-00x``). ``modules`` is the lock of modules, ``NO_MODULES`` until Z1.5.1."""
+    ``NAMES-LOCK-00x``). ``modules`` is the lock of modules."""
     checked = validate_project(
         request.context,
         repo,

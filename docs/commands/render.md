@@ -6,7 +6,9 @@ Renders the OpenTofu code of one stage of an environment into `generated/` of th
 infra render [STAGE] [--repo PATH] [--client ID] [--project ID] [--env ID] [--aws-profile NAME] [--scw-profile NAME] [--json]
 ```
 
-**This version always ends with exit code 2 (`RENDER-SUPPORT-001`) and writes nothing:** the lock of the modules it may use is empty until a release of `infra` publishes its modules. The rest of this page describes the command as it works from then on.
+**This version always ends with exit code 2 (`RENDER-SUPPORT-001`) and writes nothing:** the [lock of modules](../modules-lock.md) shipped with it has no entry yet. The rest of this page describes the command as it works from the first entry on.
+
+A component whose module has no entry in that lock is blocked with `RENDER-SUPPORT-001`. No flag, variable or file of the client repository replaces the lock.
 
 | Exit code | Meaning |
 | --- | --- |
