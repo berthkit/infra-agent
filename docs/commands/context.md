@@ -60,6 +60,6 @@ The profile comes from `--aws-profile`, without the flag from `AWS_PROFILE`. The
 
 The profile of the Scaleway configuration file comes from `--scw-profile`, without the flag from `SCW_PROFILE`. `active_profile` in the file never chooses it. The rules for the name and for an empty variable are those of the AWS profile (`CONTEXT-PROFILE-002`). Local commands accept the flag and do not use it.
 
-On an environment stage of the EU provider the account guard checks the file and the profile: without an explicit choice it gives `GUARD-PROFILE-001`, and the name `default` means the top level of the file, as in the Scaleway SDK. Rules: [Scaleway profile](../formats/client.md#scaleway-profile). In this version every Scaleway stage ends with `GUARD-INCOMPLETE-001` ([GUARD codes](../codes.md#guard-codes)).
+On an environment stage of the EU provider, and on the stage `bootstrap` of a project with `identities.scaleway`, the account guard checks the file and the profile: without an explicit choice it gives `GUARD-PROFILE-001`, and the name `default` means the top level of the file, as in the Scaleway SDK. Rules: [Scaleway profile](../formats/client.md#scaleway-profile). In this version every Scaleway stage ends with `GUARD-INCOMPLETE-001` ([GUARD codes](../codes.md#guard-codes)).
 
 Codes: [CONTEXT](../codes.md#context-codes), [INPUT](../codes.md#input-codes), [TENANCY](../codes.md#tenancy-codes).
