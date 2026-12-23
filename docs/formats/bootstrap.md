@@ -83,9 +83,11 @@ Every field of `project.yaml` has one class:
 
 ## The EU provider
 
-The part of the EU provider (the sections `environments.<environment>.scaleway` and `identities.scaleway` without `application_id`) belongs to the stage `bootstrap`: the bootstrap at the EU provider is added to a bootstrap verified in AWS. `bootstrap-<environment>` does not have this part.
+The part of the EU provider (the sections `environments.<environment>.scaleway` and `identities.scaleway` without `application_id`) belongs to the stage `bootstrap`: the bootstrap at the EU provider is added to a bootstrap verified in AWS; one plan for the first bootstrap of both clouds is not supported. `bootstrap-<environment>` does not have this part.
 
 No package applies this part in this version, so a stage whose specification has it gives the block `BOOTSTRAP-PLATFORM-001` (exit code 2) instead of the specification, also for an environment with both `aws` and `scaleway`. It blocks the stage `bootstrap` of every project with a part of the EU provider; `bootstrap-<environment>` of AWS accounts still works. The message lists the sections (keys of environments and names of fields, without values): the AWS bootstrap of the project works again after they are removed from `project.yaml`, together with an environment left without a cloud.
+
+The account guard already checks this stage at the EU provider: the first bootstrap on the key of a bootstrap administrator, every later one on the plan key ([the two runs](client.md#the-two-runs-of-the-bootstrap-stage)). An operator cannot be added on the key of an administrator after the first bootstrap in this version. Deleting the plan applications to return to the first run is a way out only after an interrupted apply.
 
 The projection is computed already, so a change of the people, the organization, the project or the region at the EU provider changes the `spec_hash` of the stage `bootstrap`.
 
