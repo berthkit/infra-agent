@@ -584,6 +584,39 @@ def test_a_first_render_that_stopped_after_the_lock_of_names(
         assert (code, codes(out)) == (0, expected)
 
 
+PLANTED = {
+    "root": "modules.lock.yaml",
+    "stage": f"{FILES}/modules.lock.yaml",
+    "generated": f"{GENERATED}/modules.lock.yaml",
+    "another-stage": "projects/shop/envs/dev/stages/net/generated/modules.lock.yaml",
+}
+
+
+@pytest.mark.parametrize("rel", PLANTED.values(), ids=PLANTED.keys())
+def test_a_lock_of_modules_in_the_client_repository_changes_nothing(
+    repo: Path, run: Run, monkeypatch: pytest.MonkeyPatch, rel: str
+) -> None:
+    # K2: a well-formed lock with another digest, without and with an entry of infra.
+    package = OTHER[BUCKET]
+    planted = (
+        f'apiVersion: "infra/v0"\nkind: "ModulesLock"\nrepository: "{modules_lock.REPOSITORY}"\n'
+        f'modules:\n  "{BUCKET}":\n    tag: "{package.tag}"\n    commit: "{package.commit}"\n'
+        f'    digest: "{package.digest}"\n'
+    ).encode()
+    assert modules_lock.parse_modules_lock(planted)[BUCKET].digest == package.digest
+    with_test_modules(monkeypatch)
+    expected = rendered(repo).files
+    put(repo, rel, planted)
+    with_test_modules(monkeypatch, {})
+    code, out, _ = run(repo / FILES, "--json")
+    assert (code, set(codes(out))) == (2, {"RENDER-SUPPORT-001"})
+    assert not (repo / GENERATED / "main.tf").exists()
+    with_test_modules(monkeypatch)
+    code, out, _ = run(repo / FILES, "--json")
+    assert (code, codes(out), files_of(repo)) == (0, [], expected)
+    assert (repo / rel).read_bytes() == planted
+
+
 # --- STAGE is data (S10, Security 6) --------------------------------------------------------
 
 STAGES = [

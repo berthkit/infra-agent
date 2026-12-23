@@ -16,6 +16,7 @@ The OpenTofu code of a stage, in `generated/` of the directory of the stage. Onl
 | `outputs.tf` | outputs of the components (none yet: the file has a comment only) |
 | `inputs.auto.tfvars.json` | the value of every variable |
 | `names.lock.yaml` | the names of the resources ([names-lock.md](names-lock.md)) |
+| `modules.yaml` | the release, commit and digest of the package of each module ([Manifest of modules](#manifest-of-modules)) |
 
 Every file is UTF-8 with LF, ends with one line break and has no time stamp, so the same inputs give the same bytes. Each `.tf` file starts with a comment `# Written by infra.`
 
@@ -59,10 +60,31 @@ module "assets" {
 
 The label of the block is the identifier of the component, so the addresses of its resources do not depend on the order of the components. The source is always a package of the module by its digest, from the lock of modules in the package of `infra`; never a local path or a branch. A type whose module has no package in that lock stops the render with [`RENDER-SUPPORT-001`](../codes.md#render-codes).
 
+## Manifest of modules
+
+```yaml
+# <three fixed lines of comment>
+apiVersion: "infra/v0"
+kind: "StageModules"
+modules:
+  "aws/s3-bucket":
+    tag: "aws/s3-bucket/v0.1.0"
+    commit: "<40 hex: the commit of the tag>"
+    digest: "sha256:<64 hex: the digest in the source>"
+```
+
+`modules.yaml` has one entry for each module of this stage, sorted, and is written as every [YAML file of `infra`](README.md). A tag has at most 128 characters. The full golden file: `tests/golden/render/stack/modules.yaml`.
+
+**It is a record, not an input of the render.** The packages always come from the lock of modules in the package of `infra`. The next render only compares: a module in both manifests with another tag, commit or digest is [`RENDER-MODULES-001`](../codes.md#render-codes), a warning; a module that came or went with its component is no warning. The file is replaced last, so a render that stopped earlier leaves the old manifest and the next one warns again.
+
+- **The warning comes once:** the render writes the new manifest, and the next render is silent. It compares with the last render, not with the last apply.
+- **It informs, it does not protect.** Whoever can change the repository can hide a change of a module: with the new values written into the manifest, with the entry of the module removed, or with `modules.yaml` and `names.lock.yaml` both removed, which looks like a first render. Each of these is visible only in the diff, as is the source in `main.tf`.
+- **A file changed by hand in another way stops the render** with `RENDER-MODULES-002`; without the file a stage that has `names.lock.yaml` gets the warning `RENDER-MODULES-003`.
+
 ## Encryption aliases
 
 `encryption.tf` names the metadata of the encrypted state with a fixed alias: `infra-state-environment` for the key of the environment and `infra-state-project` for the key of the project (the stage `bootstrap`). `infra` checks `encryption.tf` as the whole of one of the two forms, line by line; a stage of an environment takes only the form of the key of the environment. The alias is written into every encrypted state and plan. After the first state it cannot change: a state written with another alias can no longer be read.
 
 ## What stops the render
 
-`infra` never renders a stage without its tags `infra:*`. What this version cannot render stops the render of the whole stage with [`RENDER-SUPPORT-001`](../codes.md#render-codes); that code lists the cases. Before it gives the files away, the render checks each of them against rules that never come from the files: the closed set of names, the grammar of the lines of each file OpenTofu loads, a list of forbidden tokens, blocks, functions and types on every line of each `.tf` file, the keys of `inputs.auto.tfvars.json` against the variables, and the lock of names read back. Any problem stops the whole stage with [`RENDER-CODE-001`](../codes.md#render-codes).
+`infra` never renders a stage without its tags `infra:*`. What this version cannot render stops the render of the whole stage with [`RENDER-SUPPORT-001`](../codes.md#render-codes); that code lists the cases. Before it gives the files away, the render checks each of them against rules that never come from the files: the closed set of names, the grammar of the lines of each file OpenTofu loads, a list of forbidden tokens, blocks, functions and types on every line of each `.tf` file, the keys of `inputs.auto.tfvars.json` against the variables, the lock of names and the manifest of modules read back, and the modules and digests of that manifest against the sources in `main.tf`. Any problem stops the whole stage with [`RENDER-CODE-001`](../codes.md#render-codes).
