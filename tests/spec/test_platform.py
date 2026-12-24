@@ -551,14 +551,13 @@ EQUIVALENT_READERS = {
 }
 
 
-def _names_equivalents(node: ast.AST) -> bool:
+def _names_equivalents(node: ast.AST, axis: set[str]) -> bool:
     if isinstance(node, ast.ImportFrom) and node.module == "infra.domain.catalog.models":
         return "ParameterState" in [alias.name for alias in node.names]
     # A function that takes an option reads its profile, or what is weaker (Z2.7b.1c).
     if isinstance(node, ast.arg) and "EquivalentOption" in ast.dump(node):
         return True
     named = (getattr(node, key, None) for key in ("attr", "id", "arg", "value"))
-    axis = {"equivalents", "concerns", "recommended", "switches"}
     return bool(axis & {name for name in named if isinstance(name, str)})
 
 
@@ -566,12 +565,11 @@ def test_only_the_check_of_the_file_reads_the_axis_equivalent() -> None:
     root = Path(inspect.getfile(infra)).parent
     readers: dict[str, set[str]] = {}
     for path in root.rglob("*.py"):
-        # A report has its own switches, and test_readiness_boundary.py holds that this package
-        # never reaches the catalogue.
+        axis = {"equivalents", "concerns", "recommended", "switches"}
         if path.parent == root / "domain" / "readiness":
-            continue
+            axis.remove("switches")  # a report has a section with this name
         for top in ast.parse(path.read_text(encoding="utf-8")).body:
-            if any(_names_equivalents(node) for node in ast.walk(top)):
+            if any(_names_equivalents(node, axis) for node in ast.walk(top)):
                 name = getattr(top, "name", "module level")
                 readers.setdefault(path.relative_to(root).as_posix(), set()).add(name)
     assert readers == EQUIVALENT_READERS

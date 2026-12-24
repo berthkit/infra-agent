@@ -7,7 +7,7 @@ sentence through ``render_report``, so this file fails also when a rule is not c
 import ast
 import copy
 import re
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from itertools import product
 from pathlib import Path
 from typing import Any, get_args
@@ -405,3 +405,37 @@ def test_the_module_knows_words_and_no_setting() -> None:
     made_up = data()["switches"]
     names |= {*made_up, *(one["group"] for one in made_up.values())}
     assert words & names == set()
+
+
+def test_more_rows_read_the_gaps_no_more_often() -> None:
+    """Counts, not seconds: the lists of the gaps are read once, however many rows there are."""
+    reads = 0
+
+    class Counted(tuple[Any, ...]):
+        def __iter__(self) -> Iterator[Any]:
+            nonlocal reads
+            reads += 1
+            return super().__iter__()
+
+        def __contains__(self, item: object) -> bool:
+            nonlocal reads
+            reads += 1
+            return super().__contains__(item)
+
+    report, _, _ = check_readiness(written(data()), "r.yaml")
+    assert report is not None
+    gaps = [
+        gap.model_copy(update={"items": Counted(gap.items), "switches": Counted(gap.switches)})
+        for gap in report.gaps
+    ]
+    first, *others = report.mapping
+    assert isinstance(first.switches, m.Rows)
+    counts = []
+    for times in (1, 50):
+        table = first.switches.model_copy(update={"rows": first.switches.rows * times})
+        mapping = (first.model_copy(update={"switches": table}), *others)
+        made = report.model_copy(update={"gaps": Counted(gaps), "mapping": mapping})
+        reads = 0
+        assert [hit for hit in switches.switch_hits(made) if hit[0] != SWITCH] == []
+        counts.append(reads)
+    assert counts[0] == counts[1] > 0

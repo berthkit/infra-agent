@@ -52,6 +52,8 @@ def test_the_report_and_its_data(source: Path, capsys: pytest.CaptureFixture[str
     out, err = capsys.readouterr()
     assert "confidential" in out and "Do not commit it" in out and err == ""
     assert "feasible_with_changes: 5 rows rated, 1 not rated, 1 outside infra; 10 of 19" in out
+    line = "settings: 2 not read, 2 without an assessed effect, 1 in an unknown state, 0 with a "
+    assert line + "condition that blocks; 5 rows not compared\n" in out
 
 
 @pytest.mark.parametrize(

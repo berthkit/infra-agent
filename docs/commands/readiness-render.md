@@ -39,7 +39,7 @@ The fixed texts are in the language of `meta.language`: English (`en`) or Polish
 
 ## Result
 
-Text (not a contract): the path of the report, the verdict with its numbers and the reminder that the report is confidential.
+Text (not a contract): the path of the report, the verdict with its numbers, the line `settings:` with the counts of open rows and of rows that were not compared, and the reminder that the report is confidential.
 
 The `--json` data ([README.md](README.md#--json)):
 

@@ -146,7 +146,8 @@ def _lowest(row: SwitchRow, gaps: list[m.Gap], uncritical: bool) -> v.Severity:
 _HEAVIER: Final[dict[v.Severity, str]] = {
     "blocker": (
         "This setting blocks the exit: one of its gaps is a blocker, or has a treatment with "
-        "restores true."
+        "restores true. For a setting that was not read, redesign is enough when the customer "
+        "declared criticalFunction no."
     ),
     "redesign": (
         "The heaviest gap of this setting is at least redesign. accept needs the consent of the "

@@ -49,7 +49,9 @@ class RenderedReport:
             f"rated, {counted.outside} outside infra; {counted.unassessed_resources} of "
             f"{counted.resources} resources not assessed\n"
             f"settings: {counted.switches_unread} not read, {counted.switches_without_effect} "
-            f"without an assessed effect; {counted.not_compared} rows not compared\n"
+            f"without an assessed effect, {counted.switches_not_assessed} in an unknown state, "
+            f"{counted.switches_blocking_condition} with a condition that blocks; "
+            f"{counted.not_compared} rows not compared\n"
             "The report is confidential: it describes a customer account. Do not commit it to a "
             "shared repository.\n"
         )
