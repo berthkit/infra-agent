@@ -11,6 +11,8 @@ import pytest
 
 from fs_links import REQUIRED
 from infra.cli.main import main
+from render.render_repo import copied
+from render.test_render_bytes import golden, render_here, written
 
 GOLDEN = Path(__file__).resolve().parents[1] / "golden" / "init"
 GITIGNORE = GOLDEN / "gitignore.golden"
@@ -182,6 +184,26 @@ def test_git_keeps_lf_and_ignores_state(tmp_path: Path, git: Path) -> None:
         path.write_bytes(b"x\n")
     ignored = _git(git, repo, "check-ignore", "--no-index", *IGNORED, *KEPT).split()
     assert sorted(ignored) == sorted(IGNORED)
+
+
+@pytest.mark.parametrize("attributes", [True, False], ids=["init", "no-gitattributes"])
+def test_git_gives_back_the_files_of_a_stage(
+    tmp_path: Path, git: Path, monkeypatch: pytest.MonkeyPatch, attributes: bool
+) -> None:
+    repo, clone = copied(tmp_path), tmp_path / "clone"
+    assert main(["init", str(repo)]) == 0
+    render_here(repo, monkeypatch)
+    if not attributes:
+        (repo / ".gitattributes").unlink()
+    _git(git, repo, "init", "-q")
+    _git(git, repo, "add", "--all")
+    _git(git, repo, "commit", "-q", "-m", "render")
+    _git(git, tmp_path, "clone", "-q", str(repo), str(clone))
+    # Every file is there, none ignored. Without .gitattributes each one has CRLF, so
+    # core.autocrlf is on in this test.
+    kept = golden()
+    crlf = {name: data.replace(b"\n", b"\r\n") for name, data in kept.items()}
+    assert written(clone) == (kept if attributes else crlf)
 
 
 def test_target_that_is_a_file(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

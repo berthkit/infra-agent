@@ -1,0 +1,25 @@
+# The names infra gave to the resources of this stage. infra writes this
+# file: do not edit it. A name here is kept, whatever the rules of names of a later
+# version, so an existing resource is never renamed. If the file changed by hand,
+# restore it from the history of the repository (docs/formats/names-lock.md of infra).
+apiVersion: "infra/v0"
+kind: "NamesLock"
+metadata:
+  client: "acme"
+  project: "shop"
+names:
+  "dev":
+    "assets":
+      "base":
+        name: "acme-shop-dev-assets"
+        namespace: null
+      "bucket":
+        name: "acme-shop-dev-assets-123456789012-eu-west-1-an"
+        namespace: "account-regional"
+    "logs-archive":
+      "base":
+        name: "acme-shop-dev-logs-archive"
+        namespace: null
+      "bucket":
+        name: "acme-shop-dev-logs-archive-123456789012-eu-west-1-an"
+        namespace: "account-regional"

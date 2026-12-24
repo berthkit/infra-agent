@@ -54,7 +54,8 @@ def sources(case: Checked) -> dict[str, object]:
 def test_the_files_of_a_stage() -> None:
     assert sorted(files()) == sorted((INPUTS_FILE, PROVIDER_LOCK_FILE, *TF))
     golden = sorted(path.name for path in GOLDEN.iterdir())
-    assert golden == sorted([*files(), "modules.yaml"])  # its test: test_stage_modules.py
+    # The other two: test_stage_modules.py and test_render_bytes.py.
+    assert golden == sorted([*files(), "modules.yaml", "names.lock.yaml"])
 
 
 @pytest.mark.parametrize("name", sorted((INPUTS_FILE, PROVIDER_LOCK_FILE, *TF)))
