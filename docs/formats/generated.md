@@ -20,6 +20,8 @@ The OpenTofu code of a stage, in `generated/` of the directory of the stage. Onl
 
 Every file is UTF-8 with LF, ends with one line break and has no time stamp, so the same inputs give the same bytes. Each `.tf` file starts with a comment `# Written by infra.`
 
+`infra` writes the LF itself: `tofu fmt` keeps the line ends it finds, and `infra render` does not run `tofu`. Keep the `.gitattributes` of [infra init](../commands/init.md) in the repository: without it, git with `core.autocrlf=true` checks these files out with CRLF, and the next render stops. The `.tf` files have the form of `tofu fmt`; an update of OpenTofu that formats them differently fails `tofu fmt -check` in the CI of `infra`, and the same pull request corrects the templates and the golden files.
+
 ## Values only in the file of inputs
 
 Every value from `spec.yaml`, `project.yaml` and `client.yaml` that `providers.tf`, `variables.tf` and `main.tf` need is in `inputs.auto.tfvars.json`. Those three files and `versions.tf` and `outputs.tf` hold structure only: labels made from identifiers, references `var.…`, types, the sources of modules and constants of `infra`. Two stages that differ in values only have the same `.tf` files. OpenTofu reads the JSON file as data, so a value such as `${file("x")}` stays that text and is never evaluated.
