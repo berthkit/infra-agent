@@ -1,12 +1,13 @@
 """The summary of a report: the verdict with its counts, and the sums (plan Z2.7b.2a, d)."""
 
+import json
 from dataclasses import fields as dataclass_fields
 from decimal import Decimal
 from itertools import product
 from typing import Any
 
 import pytest
-from test_readiness_check import TEXT, written
+from test_readiness_check import TEXT, unused, written
 from test_readiness_rules import KNOWN, NOT_ASSESSED, Change, changed, monthly
 
 from infra.domain.readiness import models as m
@@ -33,7 +34,7 @@ def test_the_summary_of_the_made_up_report() -> None:
     )
     assert (made.resources, made.unassessed_resources, made.outside) == (19, 10, 1)
     assert made.blockers == ()
-    assert [gap.id for gap in made.decisions] == ["gap-001", "gap-003"]
+    assert [gap.id for gap in made.decisions] == ["gap-001", "gap-003", "gap-004", "gap-005"]
     assert made.to_confirm == (("inv-003", "backups"),)
     assert made.protection_not_applicable == 0
     assert made.parameters_not_assessed == 3  # not the one without an equivalent
@@ -69,7 +70,7 @@ VERDICTS = {  # u: not assessed, f: full, p: partial, n: none
 def test_the_verdict_of_every_combination() -> None:
     """The model without the reader: 16 sets of ratings and 8 sets of severities."""
     base = report()
-    row, gap = base.mapping[0], base.gaps[0]
+    row, gap = report(SMALL).mapping[0], base.gaps[0]
     assert isinstance(row.equivalent, m.Equivalent)
     rating: dict[str, Any] = {
         "u": m.NotAssessed(status="not_assessed", reason="no_source"),
@@ -109,6 +110,7 @@ def test_a_resource_without_a_row_is_not_rated() -> None:
 SMALL: Change = {  # one resource with the proof of its rating
     **{"inventory.items": changed({})["inventory"]["items"][:1]},
     **{"mapping": changed({})["mapping"][:1], "gaps": []},
+    **{"mapping[0].switches.rows": unused()},
     **{"inventory.dependencies": NOT_ASSESSED, "exitPlan": NOT_ASSESSED, "testPlan": NOT_ASSESSED},
     **{"dataAndState.stores": NOT_ASSESSED, "dataAndState.remainsInAws": NOT_ASSESSED},
     **{"cost.source": NOT_ASSESSED, "cost.target.rows": [{"item": "inv-001", "monthly": KNOWN}]},
@@ -250,3 +252,44 @@ def test_one_off_costs_keep_their_currencies() -> None:
     assert made.state == "partial"
     empty = summarize(report({"cost.oneOff.rows": []})).one_off
     assert (empty.state, empty.sums) == ("complete", ())  # the author says: there is none
+
+
+def test_an_assessment_leaves_the_deterministic_part_as_it_was() -> None:
+    """The definition of docs/formats/readiness.md: no assessment, no gap of a person and no
+    source that only those two name."""
+
+    def fixed(change: Change) -> str:
+        made = report(TOOL | change).model_dump(mode="json", by_alias=True)
+        made["switchAssessments"] = []
+        people = [g for g in made["gaps"] if g["origin"] in {"manual", "customer"}]
+        made["gaps"] = [g for g in made["gaps"] if g not in people]
+        rest = json.dumps({k: x for k, x in made.items() if k != "sources"})
+        only = {
+            source
+            for gap in people
+            for source in (*gap["sources"], *(gap["consent"] or {"sources": []})["sources"])
+            if f'"{source}"' not in rest
+        }
+        made["sources"] = {k: x for k, x in made["sources"].items() if k not in only}
+        return json.dumps(made, sort_keys=True)
+
+    gap = {**changed({})["gaps"][3], "id": "gap-007", "sources": ["made-up-talk"]}
+    gap |= {"switches": ["made-up-copies"], "severity": "blocker", "restores": None}
+    assessed = changed({})["switchAssessments"]
+    blocks = {**assessed[0], "switch": "made-up-copies"}
+    added: Change = {"switchAssessments": [*assessed, blocks]}
+    source = {"title": "Made-up talk", "ref": "customer:made-up-talk", "read": "2026-11-02"}
+    person: Change = {"gaps[+]": gap, "sources.made-up-talk": source}
+    assert fixed({}) == fixed(added | person) == fixed({"switchAssessments": assessed[:1]})
+    assert '"gap-004"' in fixed({}) and '"gap-007"' not in fixed(added | person)
+    # The gap of the tool alone is too light for the assessment.
+    _, found, _ = check_readiness(written(changed(TOOL | added)), "r.yaml")
+    assert [f.code for f in found] == ["READINESS-WEIGHT-001"]
+    assert fixed({}) != fixed({"gaps[3].severity": "blocker"})
+
+
+TOOL: Change = {  # the gaps that infra writes, before anybody assessed a setting
+    **{"meta.mode": "tool", "meta.toolVersion": "0.1.0", "switchAssessments": []},
+    **{f"gaps[{n}].origin": "tool" for n in (3, 4)},
+    **{"gaps[3].restores": None, "gaps[5].severity": "redesign"},
+}

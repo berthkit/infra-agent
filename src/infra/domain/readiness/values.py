@@ -51,6 +51,14 @@ PROTECTIVE: Final[tuple[Parameter, ...]] = (
 ParameterState = Literal["same", "differs", "absent", "not-assessed", "not-applicable"]
 Aspect = Literal["availability", "durability", "outside-infra", "security"]
 Covered = Literal[Parameter, Aspect]
+# The words of the settings of a service. Those of the catalogue keep its spelling (a test).
+SwitchState = Literal["same", "differs", "absent", "not-assessed"]
+SwitchBasis = Literal["explicit", "list"]
+SwitchAspect = Literal[
+    "availability", "compatibility", "cost", "durability", "operations", "scaling", "security"
+]
+Used = Literal["yes", "no", "unknown"]
+Impact = Literal["none", "changes", "work", "blocks", "unknown"]
 GapKind = Literal[
     "no_equivalent",
     "capability_difference",
@@ -59,6 +67,7 @@ GapKind = Literal[
     "data_residency",
     "operational",
     "contractual",
+    "not_compared",
 ]
 Severity = Literal["blocker", "redesign", "accept"]
 CopyMethod = Literal["object_copy", "dump_restore", "other"]

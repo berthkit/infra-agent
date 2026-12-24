@@ -10,11 +10,11 @@ from typing import Any, get_args
 
 import pytest
 from pydantic import BaseModel
-from test_readiness_check import data
+from test_readiness_check import data, unused
 from test_readiness_html import ASSETS, Page, full, places, render, replaced, report
 
 from infra.domain.readiness import models as m
-from infra.domain.readiness import summary, view
+from infra.domain.readiness import summary, switches, view
 from infra.domain.readiness import values as v
 from infra.domain.readiness.html import LANGUAGES, render_html
 from infra.domain.readiness.view import FIXED, FIXED_DATA
@@ -122,6 +122,7 @@ def no_ratings(file: Any) -> None:
         row["equivalent"] = {"status": "not_assessed", "reason": "no_source"}
     file["gaps"][2]["severity"] = "blocker"
     file["gaps"][2]["treatment"] = None
+    file["gaps"][4]["items"].append("inv-006")
 
 
 def protection_not_applicable(file: Any) -> None:
@@ -176,12 +177,14 @@ def test_nothing_compared_is_not_nothing_found() -> None:
     def no_gaps(file: Any, count: int) -> None:
         rated = file["mapping"][0]
         file["mapping"][1:] = []
+        rated["switches"]["rows"] = unused()
         file["inventory"]["items"][1:] = []
         file["inventory"]["dependencies"]["rows"] = file["cost"]["target"]["rows"] = []
         file["cost"]["source"]["rows"] = file["gaps"] = file["dataAndState"]["stores"]["rows"] = []
         file["testPlan"]["rows"][1:] = file["exitPlan"]["steps"] = []
         if count == 0:
-            rated["option"] = None
+            missing = {"status": "not_assessed", "reason": "no_source"}
+            rated.update(equivalent=missing, parameters=missing)
 
     def accepted(file: Any) -> None:
         gap = {**file["gaps"][2], "items": ["inv-001"], "severity": "accept"}
@@ -318,7 +321,7 @@ def test_who_entered_the_status_of_infra() -> None:
 # --- the texts of the package -----------------------------------------------------------------
 
 GROUPS: dict[str, Any] = {
-    "Verdict": summary.Verdict,
+    "Verdict": switches.Verdict,
     "Support": m.ModuleSupport | m.PlannedSupport | m.OutsideSupport,
     "DataReadCheck": m.DataReadCheck,
     "Identity": m.IdentityCheck,

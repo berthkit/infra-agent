@@ -168,6 +168,7 @@ def full(language: str = "en") -> m.Readiness:
             "toolScope": "outside",
         }
     ]
+    changed["gaps"][3]["restores"] = True
     return report(changed)
 
 
@@ -176,7 +177,7 @@ def full(language: str = "en") -> m.Readiness:
 def test_a_payload_in_every_text_is_shown_and_does_not_run(payload: str, language: str) -> None:
     spoiled = clean = full(language)
     found = sorted(places(clean, is_text))
-    assert len(found) > 55
+    assert len(found) > 75
     marks = {path: f"[{n}]{payload}[{n}]" for n, path in enumerate(found)}
     for path, mark in marks.items():
         spoiled = replaced(spoiled, path, mark)
@@ -284,7 +285,7 @@ def test_the_page_is_the_same_bytes() -> None:
 def test_a_file_near_the_limit_is_rendered_in_time() -> None:
     changed = data()
     gap = changed["gaps"][2]
-    changed["gaps"] += [{**gap, "id": f"gap-{n}", "text": "x" * 250} for n in range(1997)]
+    changed["gaps"] += [{**gap, "id": f"gap-{n}", "text": "x" * 200} for n in range(1994)]
     checked = report(changed)
     start = time.monotonic()
     assert len(render(checked)) > 900_000

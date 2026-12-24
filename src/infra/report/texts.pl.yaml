@@ -53,6 +53,18 @@ text:
   milestone: "kamień milowy {milestone}"
   support_by_author: "Ten status wpisał autor; nie porównano go z wydanymi modułami."
   support_axis: "Ocena mówi, czy cel ma daną usługę. Wiersz „infra” mówi, czy infra umie ją wdrożyć."
+  switches_count: "przełączniki używane albo nieodczytane, które u celu nie są takie same: nieodczytane {switches_unread}; bez oceny skutku {switches_without_effect}; o nieznanym stanie {switches_not_assessed}; z warunkiem, który zablokowałby wyjście {switches_blocking_condition}"
+  not_compared_count: "pozycje inwentarza, których nie porównano na poziomie przełączników: {count}"
+  switches_not_compared: "Nie porównano na poziomie przełączników."
+  own_facts: "Stany, fakty i lista ustawień pochodzą z tego pliku. Nie porównano ich z katalogiem infra."
+  effect_not_assessed: "Skutek dla klienta nie został oceniony w tym raporcie."
+  gives: "Co daje:"
+  loses: "Co klient traci:"
+  blocks_when: "Blokuje wyjście, gdy:"
+  caveat: "Uwaga:"
+  restores: "Deklaracja: to przywraca funkcję i kontrolę."
+  restores_not: "Deklaracja: to nie przywraca funkcji i kontroli."
+  consent: "Klient przyjął tę lukę {date}."
   other_target: "{provider}, poza infra"
   # Data, costs and plan.
   each_period: "{amount} {period}"
@@ -112,6 +124,7 @@ label:
   differences: "Różnice"
   downtime: "Dopuszczalny przestój"
   duration: "Czas trwania"
+  effect: "Skutek dla klienta"
   ends: "Koniec"
   equivalent: "Ocena"
   expected: "Oczekiwany dowód"
@@ -150,11 +163,13 @@ label:
   rollback: "Droga powrotna"
   scenario: "Scenariusz"
   service: "Usługa"
+  setting: "Przełącznik"
   severity: "Waga"
   state_of: "Stan z dnia"
   step: "Krok"
   stores: "Przeniesienie danych"
   sum: "Suma"
+  switches: "Przełączniki"
   target: "Cel"
   tested: "Test"
   text: "Opis"
@@ -162,6 +177,7 @@ label:
   treatment: "Sposób rozwiązania"
   unassessed: "Wymienione, nieocenione"
   until: "Do kiedy"
+  used: "Użycie"
   versions: "Wersje infra i jej katalogu"
   volume: "Ilość danych"
   weaker: "Słabsze aspekty"
@@ -183,7 +199,12 @@ words:
   Parameter: {size: "wielkość", high-availability: "wysoka dostępność", backups: "kopie zapasowe", encryption: "szyfrowanie", private-network: "sieć prywatna", versions: "wersje", limits: "limity"}
   ParameterState: {same: "bez różnic", differs: "różni się", absent: "brak u celu", not-assessed: "do potwierdzenia, nie oceniono", not-applicable: "nie dotyczy"}
   Aspect: {availability: "dostępność", durability: "trwałość", outside-infra: "poza infra", security: "bezpieczeństwo"}
-  GapKind: {no_equivalent: "brak odpowiednika", capability_difference: "różnica możliwości", field_unsupported: "nieobsługiwane pole", tool_not_supported_yet: "infra jeszcze tego nie obsługuje", data_residency: "miejsce danych", operational: "eksploatacja", contractual: "umowa"}
+  SwitchState: {same: "bez różnic", differs: "różni się", absent: "brak u celu", not-assessed: "do potwierdzenia, nie oceniono"}
+  SwitchBasis: {explicit: "podaje to strona", list: "nie ma tego na pełnej liście dostawcy"}
+  SwitchAspect: {availability: "dostępność", compatibility: "kompatybilność", cost: "koszt", durability: "trwałość", operations: "eksploatacja", scaling: "skalowanie", security: "bezpieczeństwo"}
+  Used: {"yes": "używany", "no": "nieużywany", unknown: "nie odczytano"}
+  Impact: {none: "nic się nie zmienia", changes: "zmienia się sposób pracy", work: "wymaga pracy", blocks: "blokuje wyjście", unknown: "skutek nieznany"}
+  GapKind: {no_equivalent: "brak odpowiednika", capability_difference: "różnica możliwości", field_unsupported: "nieobsługiwane pole", tool_not_supported_yet: "infra jeszcze tego nie obsługuje", data_residency: "miejsce danych", operational: "eksploatacja", contractual: "umowa", not_compared: "nie porównano"}
   Severity: {blocker: "blokada", redesign: "przeprojektowanie", accept: "do przyjęcia"}
   CopyMethod: {object_copy: "kopia obiektów", dump_restore: "zrzut i odtworzenie", other: "inna"}
   Verification: {manifest: "manifest", row_counts_checksums: "liczby wierszy i sumy kontrolne"}

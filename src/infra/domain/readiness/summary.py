@@ -14,8 +14,8 @@ from typing import Final, Literal, get_args
 
 from infra.domain.readiness import models as m
 from infra.domain.readiness import values as v
+from infra.domain.readiness.switches import Verdict, switch_rows, verdict
 
-Verdict = Literal["not_assessed", "blocked", "feasible_with_changes", "feasible"]
 TotalState = Literal["complete", "partial", "unknown"]
 
 
@@ -53,6 +53,12 @@ class Summary:
     to_confirm: tuple[tuple[str, v.Parameter], ...]  # protections that nobody assessed
     protection_not_applicable: int  # rows of mapping with such a protection, one or more
     parameters_not_assessed: int  # rows without parameters, although they have an equivalent
+    # Rows of settings that are used or were not read, and not the same at the target.
+    switches_unread: int
+    switches_without_effect: int  # nobody assessed what the customer loses
+    switches_not_assessed: int  # nobody knows the state at the target
+    switches_blocking_condition: int  # a condition would make the setting block the exit
+    not_compared: int  # resources without a table of settings
     critical: int
     critical_without_test: int  # critical rows that no row of testPlan has
     tested: bool
@@ -68,21 +74,6 @@ def _rating(row: m.Mapping | None) -> v.Rating | None:
     if row is None or isinstance(row.equivalent, m.NotAssessed):
         return None
     return row.equivalent.value
-
-
-def _verdict(ratings: Iterable[v.Rating | None], severities: Iterable[v.Severity]) -> Verdict:
-    """The first rule that fits (M10). ``feasible`` has a condition of its own; whatever fits
-    no rule is not assessed."""
-    rated, severe = set(ratings), set(severities)
-    if rated <= {None}:
-        return "not_assessed"
-    if "blocker" in severe:
-        return "blocked"
-    if rated & {"partial", "none"} or "redesign" in severe:
-        return "feasible_with_changes"
-    if rated == {"full"}:
-        return "feasible"
-    return "not_assessed"
 
 
 type _Cost = m.Monthly | m.KnownAmount | m.UnknownAmount
@@ -155,9 +146,10 @@ def summarize(report: m.Readiness) -> Summary:
     planned = {item for plan in plans for item in plan.items}
     verified = [test for test in report.evidence.tests if test.result == "verified"]
     unassessed = sum(row.count for row in report.inventory.unassessed)
+    settings = [row for row in switch_rows(report) if row.is_open]
     plan, remains = report.exit_plan, report.data_and_state.remains_in_aws
     return Summary(
-        verdict=_verdict(ratings, (gap.severity for gap in report.gaps)),
+        verdict=verdict(report, ratings),
         rated=len(items) - counts[None],
         not_rated=counts[None],
         ratings={rating: counts[rating] for rating in RATINGS},
@@ -176,6 +168,15 @@ def summarize(report: m.Readiness) -> Summary:
             isinstance(row.parameters, m.NotAssessed) and _rating(row) != "none"
             for row in report.mapping
         ),
+        switches_unread=sum(row.use.used == "unknown" for row in settings),
+        switches_without_effect=sum(row.effect is None for row in settings),
+        switches_not_assessed=sum(
+            row.fact is None or row.fact.state == "not-assessed" for row in settings
+        ),
+        switches_blocking_condition=sum(
+            row.effect is not None and row.effect.blocks_when is not None for row in settings
+        ),
+        not_compared=sum(isinstance(row.switches, m.NotCompared) for row in report.mapping),
         critical=len(critical),
         critical_without_test=len(critical - planned),
         tested=report.evidence.tested,

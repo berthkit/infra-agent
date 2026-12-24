@@ -17,6 +17,7 @@ from pydantic.alias_generators import to_camel
 
 from infra.domain.digests import Sha256Hex
 from infra.domain.readiness import values as v
+from infra.domain.yaml_input import DataPath
 
 
 class Model(BaseModel):
@@ -189,6 +190,56 @@ class Difference(Model):
     sources: v.Distinct[v.Id]
 
 
+class SwitchOption(Model):  # a setting at one option of the target
+    state: v.SwitchState
+    basis: v.SwitchBasis | None
+    difference: v.Text | None
+    caveat: v.Text | None
+    sources: v.Distinct[v.Id]
+
+
+class Switch(Model):  # the facts of one setting, once in the file
+    row: v.Seq
+    group: v.Id
+    name: v.Text
+    applies_to: v.Distinct[v.Id]
+    aspects: v.Distinct[v.SwitchAspect]
+    aws_sources: v.Distinct[v.Id]
+    options: dict[v.Id, SwitchOption] = Field(max_length=v.LIST_MAX)
+    origin: v.Origin
+
+
+class SwitchUse(Model):  # whether one resource uses the setting
+    ORDER = ("switch",)
+    switch: v.Id
+    used: v.Used
+    origin: v.Origin
+    sources: v.Distinct[v.Id]
+
+
+class NotCompared(Model):  # the service of the resource has no table of settings
+    status: Literal["not_compared"]
+
+
+class SwitchEffect(Model):  # what the customer loses at one option
+    ORDER = ("option",)
+    option: v.Id
+    loses: v.Text
+    impact: v.Impact
+    blocks_when: v.Text | None
+
+
+class SwitchAssessment(Model):
+    """What a person writes about a setting, away from its facts: infra writes no such entry."""
+
+    ORDER = ("switch",)
+    switch: v.Id
+    gives: v.Text
+    options: v.Many[SwitchEffect]
+    origin: Literal["manual"]
+    claim: Literal["assessment"]
+
+
 class Equivalent(_Claimed):
     status: Literal["assessed"]
     value: v.Rating
@@ -276,6 +327,12 @@ class Mapping(_Option):
     supported: ModuleSupport | PlannedSupport | OutsideSupport = _STATUS
     alternatives: v.Many[Alternative]
     other_targets: v.Many[OtherTarget]
+    switches: Rows[SwitchUse] | NotCompared = _STATUS
+
+
+class Consent(Model):  # the customer accepts the gap
+    date: v.Day
+    sources: v.Distinct[v.Id] = Field(min_length=1)
 
 
 class Gap(_Claimed):
@@ -286,6 +343,9 @@ class Gap(_Claimed):
     text: v.Text
     severity: v.Severity
     treatment: v.Text | None
+    switches: v.Distinct[v.Id]
+    restores: StrictBool | None  # whether treatment restores the function and the control
+    consent: Consent | None
 
 
 class Store(Model):
@@ -498,6 +558,7 @@ class Readiness(Model):  # readiness.yaml
     scope: Scope
     inventory: Inventory
     differences: dict[v.Id, Difference] = Field(max_length=v.LIST_MAX)
+    switches: dict[v.Id, Switch] = Field(max_length=v.LIST_MAX)
     mapping: v.Many[Mapping]
     gaps: v.Many[Gap]
     data_and_state: DataAndState
@@ -508,10 +569,18 @@ class Readiness(Model):  # readiness.yaml
     limitations: Limitations
     sources: dict[v.Id, Source] = Field(max_length=v.LIST_MAX)
     attestation: Attestation
+    switch_assessments: v.Many[SwitchAssessment]
 
 
 # The maps of the file whose keys are identifiers.
-IDENTIFIER_MAPS = frozenset({("sources",), ("differences",)})
+IDENTIFIER_MAPS = frozenset({("sources",), ("differences",), ("switches",)})
+
+
+def is_identifier_map(path: DataPath) -> bool:
+    """Whether the keys at ``path`` are identifiers, also those of the options of a switch."""
+    return path in IDENTIFIER_MAPS or (path[:1] == ("switches",) and path[2:] == ("options",))
+
+
 # Every field name of the format: only these, and valid identifiers, go into the path of a
 # finding.
 FIELD_NAMES = frozenset(

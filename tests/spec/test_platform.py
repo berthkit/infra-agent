@@ -566,6 +566,10 @@ def test_only_the_check_of_the_file_reads_the_axis_equivalent() -> None:
     root = Path(inspect.getfile(infra)).parent
     readers: dict[str, set[str]] = {}
     for path in root.rglob("*.py"):
+        # A report has its own switches, and test_readiness_boundary.py holds that this package
+        # never reaches the catalogue.
+        if path.parent == root / "domain" / "readiness":
+            continue
         for top in ast.parse(path.read_text(encoding="utf-8")).body:
             if any(_names_equivalents(node) for node in ast.walk(top)):
                 name = getattr(top, "name", "module level")

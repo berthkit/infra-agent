@@ -16,17 +16,15 @@ from typing import Final
 
 from infra.domain.readiness import models as m
 from infra.domain.readiness import values as v
+from infra.domain.readiness.switches import GAP, Hit, switch_hits
 from infra.domain.results import Finding, Location
 from infra.domain.tenancy.secrets import render_path
 from infra.domain.yaml_input import DataPath, Parsed, Scalar
-
-type Hit = tuple[str, DataPath, str]  # code, place in the file, message
 
 REDACTION: Final = "READINESS-REDACTION-001"
 REF: Final = "READINESS-REF-001"
 SOURCE: Final = "READINESS-SOURCE-001"
 EQUIVALENT: Final = "READINESS-EQUIVALENT-001"
-GAP: Final = "READINESS-GAP-001"
 OPTION: Final = "READINESS-OPTION-001"
 COST: Final = "READINESS-COST-001"
 PLAN: Final = "READINESS-PLAN-001"
@@ -44,7 +42,7 @@ def _finding(code: str, message: str, location: Location) -> Finding:
 def _location(parsed: Parsed, path: DataPath, *, key: bool = False) -> Location:
     """Where ``path`` is written; ``key``: the last step is a key that must not be shown."""
     line, column = parsed.position(path) or (None, None)
-    shown = [_HIDDEN if path[:n] in m.IDENTIFIER_MAPS else step for n, step in enumerate(path)]
+    shown = [_HIDDEN if m.is_identifier_map(path[:n]) else step for n, step in enumerate(path)]
     if key:
         shown[-1] = _HIDDEN
     field = render_path(shown, m.FIELD_NAMES)
@@ -176,6 +174,9 @@ _POINTS_AT: Final = {
     "sources": "source",
     "differences": "difference",
     "plan": "plan",
+    "aws_sources": "source",
+    "switch": "switch",
+    "switches": "switch",
 }
 _NOWHERE: Final = {
     "item": "No resource in inventory.items has this id. Correct it, or add the resource.",
@@ -185,6 +186,7 @@ _NOWHERE: Final = {
     "step": "exitPlan has no step with this seq. Correct it, or add the step.",
     "plan": "testPlan has no row with this id. Correct it, or write null.",
     "test": "evidence.tests has no test with this id. Correct it, or name a section.",
+    "switch": "switches has no entry with this id. Correct it, or add the setting.",
 }
 _STEP = re.compile(r"step-[0-9]+")
 
@@ -230,7 +232,16 @@ def _identifiers(report: m.Readiness) -> Iterator[Hit]:
         (("testPlan", "rows"), "id", [row.id for row in plans]),
         (("evidence", "tests"), "id", [row.id for row in tests]),
         (("limitations", "manual"), "id", [row.id for row in report.limitations.manual]),
+        (("switchAssessments",), "switch", [row.switch for row in report.switch_assessments]),
     ]
+    for index, assessed in enumerate(report.switch_assessments):
+        path: DataPath = ("switchAssessments", index, "options")
+        once.append((path, "option", [effect.option for effect in assessed.options]))
+        for number, effect in enumerate(assessed.options):
+            switch = report.switches.get(assessed.switch)
+            if switch is not None and effect.option not in switch.options:
+                message = "The setting has no such option in switches. Correct it, or add it."
+                yield REF, (*path, number, "option"), message
     for index, row in enumerate(report.mapping):
         used = {row.option}  # the chosen option is no alternative to itself
         for number, other in enumerate(row.alternatives):
@@ -258,22 +269,23 @@ def _identifiers(report: m.Readiness) -> Iterator[Hit]:
         "step": {f"step-{row.seq}" for row in steps},
         "plan": {row.id for row in plans},
         "test": {row.id for row in tests},
+        "switch": set(report.switches),
     }
-    for path, kind, one in _pointers(report):
+    for here, kind, one in _pointers(report):
         if one not in known[kind]:
-            yield REF, path, _NOWHERE[kind]
+            yield REF, here, _NOWHERE[kind]
 
 
 # --- sources and origins ------------------------------------------------------------------
 
 
 def _needs_source(row: m.Model) -> bool:
-    """A fact, a number, a rating and a state of a parameter that somebody compared."""
+    """A fact, a number, a rating and a compared state of a parameter or a setting."""
     if getattr(row, "claim", None) == "fact":
         return True
     if isinstance(row, m.Difference):
         return row.kind == "fact"
-    if isinstance(row, m.ParameterRow):
+    if isinstance(row, m.ParameterRow | m.SwitchOption):
         return row.state in {"same", "differs", "absent"}
     return isinstance(row, (m.KnownAmount, m.DataVolume, m.Equivalent))
 
@@ -284,7 +296,7 @@ def _sources(report: m.Readiness) -> Iterator[Hit]:
         if _needs_source(row) and not getattr(row, "sources", ()):
             message = (
                 "This value needs a source: a fact, an amount, a volume, a rating and a compared "
-                "parameter name at least one entry of sources."
+                "parameter or setting name at least one entry of sources."
             )
             yield SOURCE, (*path, "sources"), message
         origin = getattr(row, "origin", None)
@@ -473,6 +485,7 @@ _RULES: Final = (
     _sources,
     _ratings,
     _gaps,
+    switch_hits,
     _options,
     _costs,
     _plan,

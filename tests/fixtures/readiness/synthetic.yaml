@@ -155,6 +155,63 @@ differences:
     kind: "boundary"
     text: "Made-up: infra sets one rule for the whole bucket."
     sources: []
+switches:
+  made-up-copies:
+    row: 1
+    group: "made-up-protection"
+    name: "Made-up copies"
+    appliesTo: ["s3"]
+    aspects: ["durability"]
+    awsSources: ["made-up-page"]
+    options:
+      object-storage: {state: "absent", basis: "list", difference: "Made-up: no second copy.",
+        caveat: null, sources: ["made-up-page"]}
+    origin: "catalog"
+  made-up-locks:
+    row: 2
+    group: "made-up-protection"
+    name: "Made-up locks"
+    appliesTo: ["s3"]
+    aspects: ["durability", "security"]
+    awsSources: ["made-up-page"]
+    options:
+      object-storage: {state: "absent", basis: "explicit", difference: "Made-up: no locks.",
+        caveat: null, sources: ["made-up-page"]}
+    origin: "catalog"
+  made-up-names:
+    row: 3
+    group: "made-up-interface"
+    name: "Made-up names"
+    appliesTo: ["s3"]
+    aspects: ["compatibility"]
+    awsSources: ["made-up-page"]
+    options:
+      object-storage: {state: "same", basis: "explicit", difference: null,
+        caveat: "Made-up: only short names.", sources: ["made-up-page"]}
+    origin: "catalog"
+  made-up-notices:
+    row: 4
+    group: "made-up-interface"
+    name: "Made-up notices"
+    appliesTo: ["s3"]
+    aspects: ["operations"]
+    awsSources: ["made-up-page"]
+    options:
+      object-storage: {state: "differs", basis: "explicit",
+        difference: "Made-up: a notice comes after an hour.", caveat: null,
+        sources: ["made-up-page"]}
+    origin: "catalog"
+  made-up-limits:
+    row: 5
+    group: "made-up-interface"
+    name: "Made-up limits"
+    appliesTo: ["s3"]
+    aspects: ["scaling"]
+    awsSources: ["made-up-page"]
+    options:
+      object-storage: {state: "not-assessed", basis: null,
+        difference: "Made-up: the page says nothing.", caveat: null, sources: []}
+    origin: "catalog"
 mapping:
   - item: "inv-001"
     targetService: "Object Storage"
@@ -182,6 +239,14 @@ mapping:
         - {parameter: "versions", state: "not-applicable", reason: "No engine", sources: []}
     alternatives: []
     otherTargets: []
+    switches:
+      status: "assessed"
+      rows:
+        - {switch: "made-up-copies", used: "unknown", origin: "customer", sources: []}
+        - {switch: "made-up-limits", used: "unknown", origin: "customer", sources: []}
+        - {switch: "made-up-locks", used: "no", origin: "customer", sources: ["made-up-export"]}
+        - {switch: "made-up-names", used: "yes", origin: "customer", sources: ["made-up-export"]}
+        - {switch: "made-up-notices", used: "yes", origin: "customer", sources: ["made-up-export"]}
   - item: "inv-002"
     targetService: "Object Storage"
     option: null
@@ -194,6 +259,7 @@ mapping:
     parameters: {status: "not_assessed", reason: "no_access"}
     alternatives: []
     otherTargets: []
+    switches: {status: "not_compared"}
   - item: "inv-003"
     targetService: "Managed Database for PostgreSQL"
     option: "managed-postgres"
@@ -242,6 +308,7 @@ mapping:
             - {parameter: "versions", state: "same", reason: null, sources: ["made-up-page"]}
         sources: ["made-up-page"]
     otherTargets: []
+    switches: {status: "not_compared"}
   - item: "inv-004"
     targetService: "Managed Database for PostgreSQL"
     targetRegion: "fr-par"
@@ -259,6 +326,7 @@ mapping:
     parameters: {status: "not_assessed", reason: "no_source"}
     alternatives: []
     otherTargets: []
+    switches: {status: "not_compared"}
   - item: "inv-005"
     targetService: "VPC and Private Networks"
     option: "private-networks"
@@ -275,6 +343,7 @@ mapping:
     parameters: {status: "not_assessed", reason: "no_source"}
     alternatives: []
     otherTargets: []
+    switches: {status: "not_compared"}
   - item: "inv-006"
     targetService: null
     option: null
@@ -291,6 +360,7 @@ mapping:
     parameters: {status: "not_assessed", reason: "no_equivalent"}
     alternatives: []
     otherTargets: []
+    switches: {status: "not_compared"}
 gaps:
   - id: "gap-001"
     kind: "capability_difference"
@@ -302,6 +372,9 @@ gaps:
     origin: "manual"
     claim: "fact"
     sources: ["made-up-page"]
+    switches: []
+    restores: null
+    consent: null
   - id: "gap-002"
     kind: "capability_difference"
     items: ["inv-004"]
@@ -312,6 +385,9 @@ gaps:
     origin: "manual"
     claim: "assessment"
     sources: ["made-up-page"]
+    switches: []
+    restores: null
+    consent: null
   - id: "gap-003"
     kind: "no_equivalent"
     items: ["inv-006"]
@@ -322,6 +398,48 @@ gaps:
     origin: "manual"
     claim: "assessment"
     sources: ["made-up-page"]
+    switches: []
+    restores: null
+    consent: null
+  - id: "gap-004"
+    kind: "capability_difference"
+    items: ["inv-001"]
+    covers: []
+    text: "Made-up: nobody read whether these buckets use two of the settings."
+    severity: "redesign"
+    treatment: "Made-up: ask the owner of the account."
+    origin: "manual"
+    claim: "assessment"
+    sources: []
+    switches: ["made-up-copies", "made-up-limits"]
+    restores: false
+    consent: null
+  - id: "gap-005"
+    kind: "not_compared"
+    items: ["inv-002", "inv-003", "inv-004", "inv-005"]
+    covers: []
+    text: "Made-up: these resources have no table of settings."
+    severity: "redesign"
+    treatment: null
+    origin: "manual"
+    claim: "assessment"
+    sources: []
+    switches: []
+    restores: null
+    consent: null
+  - id: "gap-006"
+    kind: "capability_difference"
+    items: ["inv-001"]
+    covers: []
+    text: "Made-up: the notices of the target come later."
+    severity: "accept"
+    treatment: null
+    origin: "customer"
+    claim: "assessment"
+    sources: []
+    switches: ["made-up-notices"]
+    restores: null
+    consent: {date: 2026-11-02, sources: ["made-up-interview"]}
 dataAndState:
   stores:
     status: "assessed"
@@ -494,3 +612,18 @@ attestation:
     method: "Made-up signed statement"
     digest: "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
   vendorCompensation: {value: "none"}
+switchAssessments:
+  - switch: "made-up-locks"
+    gives: "Made-up: nobody can remove a file."
+    options:
+      - {option: "object-storage", loses: "Made-up: the proof for the auditor.",
+        impact: "blocks", blocksWhen: "Made-up: a rule asks for locks."}
+    origin: "manual"
+    claim: "assessment"
+  - switch: "made-up-notices"
+    gives: "Made-up: a notice for each file."
+    options:
+      - {option: "object-storage", loses: "Made-up: the quick notice.",
+        impact: "changes", blocksWhen: null}
+    origin: "manual"
+    claim: "assessment"

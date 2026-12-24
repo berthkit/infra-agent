@@ -42,6 +42,11 @@ def test_the_report_and_its_data(source: Path, capsys: pytest.CaptureFixture[str
         "protection_not_applicable": 0,
         "resources": 19,
         "unassessed_resources": 10,
+        "switches_unread": 2,
+        "switches_without_effect": 2,
+        "switches_not_assessed": 1,
+        "switches_blocking_condition": 0,
+        "not_compared": 5,
     }
     assert main(["readiness", "render", str(source)]) == 0  # replaces its own report
     out, err = capsys.readouterr()

@@ -32,7 +32,7 @@ KNOWN = {
 STEP = data()["exitPlan"]["steps"][3]
 ITEM = data()["inventory"]["items"][0]
 SAME = data()["mapping"][0]["parameters"]
-GAP_1, GAP_2, GAP_3 = data()["gaps"]
+GAP_1, GAP_2, GAP_3 = data()["gaps"][:3]
 
 
 def changed(change: Change) -> Any:
@@ -57,7 +57,7 @@ def monthly(**change: object) -> dict[str, object]:
 REFUSED: list[tuple[str, Change, list[str]]] = [
     # an identifier that is there twice
     (REF, {"inventory.items[+]": ITEM}, ["inventory.items[6].id"]),
-    (REF, {"gaps[+]": GAP_3}, ["gaps[3].id"]),
+    (REF, {"gaps[+]": GAP_3}, ["gaps[6].id"]),
     (REF, {"mapping[+]": data()["mapping"][1]}, ["mapping[6].item"]),
     (
         REF,
@@ -131,7 +131,7 @@ REFUSED: list[tuple[str, Change, list[str]]] = [
         {"meta.catalogVersion": None},
         [f"mapping[{n}].{x}.origin" for n, x in [
             (0, "equivalent"), (0, "supported"), (2, "equivalent"), (2, "supported"),
-            (3, "supported"), (4, "supported")]],
+            (3, "supported"), (4, "supported")]] + ["switches.<key>.origin"] * 5,
     ),
     # a gap that has to be there
     (GAP, {"gaps[2].kind": "operational"}, ["mapping[5].equivalent.value"]),
@@ -221,7 +221,7 @@ ACCEPTED: list[Change] = [
     {"exitPlan.steps[3].requires": ["step-1", "gap-003"]},
     {"evidence.requirements[0].evidence": ["section:cost"]},
     {"evidence.tests[0].plan": None},
-    {"mapping[1].alternatives": [], "mapping[1].option": "x"},
+    {"mapping[5].alternatives": [], "mapping[5].option": "x"},
     {"cost.source.rows[1].item": None, "cost.source.rows[1].awsService": "s3"},
     {"gaps[1].sources": []},  # an assessment
     {"differences.made-up-tool-limit.sources": []},  # a boundary
@@ -439,6 +439,6 @@ def test_a_finding_points_at_the_place_before_sorting() -> None:
     moved = text[:first] + text[last:end] + text[first:last] + text[end:]
     moved = moved.replace('items: ["inv-003"]\n    covers', 'items: ["inv-003", "x"]\n    covers')
     _, [found], _ = check_readiness(moved, "r.yaml")
-    assert fields([found]) == ["gaps[1].items[1]"]
+    assert fields([found]) == ["gaps[4].items[1]"]
     assert found.location is not None
     assert found.location.line == moved[: moved.index('"x"]')].count("\n") + 1
