@@ -862,7 +862,7 @@ def test_the_links_of_the_sources() -> None:
     refs = [s.ref for c in CATALOGS.values() for s in c.sources.values()]
     links = [ref for ref in refs if ref.startswith("https://")]
     hosts = {ref.split("/")[2] for ref in links}
-    assert hosts == {"docs.aws.amazon.com", "european-union.europa.eu"}
+    assert hosts == {"aws.amazon.com", "docs.aws.amazon.com", "european-union.europa.eu"}
     assert {ref.split("@")[0] for ref in refs if ref not in links} == REPOSITORIES
     assert [ref for ref in links if re.search(r"""["'<>@`\s]""", ref)] == []
 

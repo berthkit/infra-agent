@@ -70,7 +70,7 @@ def eu_catalog_data() -> Any:
     value, eu = data("aws"), data("scaleway")
     value["platform"] = "scaleway"
     value["sources"] = {**value["sources"], **eu["sources"]}
-    for key in ("cost", "regions", "tags", "differences", "equivalents"):
+    for key in ("cost", "regions", "tags", "differences", "equivalents", "switches"):
         value[key] = eu[key]
     value["components"]["bucket"] = eu["components"]["bucket"]
     del value["modules"]["aws/s3-bucket"]

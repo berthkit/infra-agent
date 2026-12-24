@@ -49,6 +49,10 @@ on a proof for each parameter, not on a lack of differences.
 From Z2.7b.1c a service with several options gives each a ``profile`` and recommends one of
 them for each selection priority, an assessment of the authors of the catalogue.
 ``catalog_problems`` ties the protective aspects and ``weaker`` to the differences and states.
+
+The section ``switches`` goes one level lower: for one setting of an AWS service, the state of
+each option with a fact and its sources. It holds facts only: what a client loses is an
+assessment and no key here, so an unknown key fails the load. Validation does not read it.
 """
 
 import datetime as dt
@@ -763,6 +767,77 @@ class Equivalent(_CatalogModel):
         return None
 
 
+# --- switches: the settings of an AWS service (ADR-050, point 7) ----------------------------
+
+SwitchId = Annotated[str, Field(pattern=SOURCE_ID_PATTERN)]
+SwitchAspect = Literal[
+    "availability", "compatibility", "cost", "durability", "operations", "scaling", "security"
+]
+# API (its name in botocore), operation, path of a field: s3.GetBucketAcl.Grants[].Permission. It
+# names the setting: neither an IAM action (s3:Get...) nor a list of what discover may call.
+AwsField = Annotated[
+    str,
+    Field(
+        pattern=r"^[a-z0-9-]+\.(?:Describe|Get|Head|List|Promote|Restore)[A-Za-z0-9]+"
+        r"(?:\.[A-Za-z][A-Za-z0-9]*(?:\[(?:[A-Za-z]+=[A-Za-z0-9._-]+)?\])?)*$"
+    ),
+]
+
+
+class SwitchAws(_CatalogModel):
+    """Where the setting lives on AWS; ``[]`` when no field of an API holds it."""
+
+    fields: Annotated[tuple[AwsField, ...], Strict(False), AfterValidator(_distinct)]
+    sources: SourceIds
+
+
+class SwitchOption(_CatalogModel):
+    """The setting at one option. ``basis``: the page says so (``explicit``), or the function is
+    missing from a complete list of the platform (``list``). A page that is silent proves
+    nothing, so the state is then ``not-assessed``."""
+
+    state: Literal["same", "differs", "absent", "not-assessed"]
+    basis: Literal["explicit", "list"] | None
+    difference: OptionNote | None
+    caveat: OptionNote | None
+    sources: Annotated[tuple[SourceId, ...], Strict(False), AfterValidator(_distinct)]
+
+    @model_validator(mode="after")
+    def _proof(self) -> Self:
+        same, unknown = self.state == "same", self.state == "not-assessed"
+        rules = {
+            "same needs the basis explicit": not same or self.basis != "list",
+            "the basis null belongs to not-assessed only": unknown == (self.basis is None),
+            "a state other than not-assessed needs a source": unknown or bool(self.sources),
+            "difference is null at same and nowhere else": same == (self.difference is None),
+            "caveat is only for same": same or self.caveat is None,
+        }
+        broken = [rule for rule, kept in rules.items() if not kept]
+        if broken:
+            raise ValueError("; ".join(broken))
+        return self
+
+
+class Switch(_CatalogModel):
+    """One setting. ``row`` is its number in the table of its services, not a key: two tables
+    of one service may repeat it. ``group`` is an identifier without a title."""
+
+    row: Annotated[int, Field(ge=1)]
+    group: SwitchId
+    name: OptionNote
+    applies_to: Annotated[tuple[AwsService, ...], Strict(False), AfterValidator(_unique)] = Field(
+        alias="appliesTo"
+    )
+    aws: SwitchAws
+    aspects: Annotated[tuple[SwitchAspect, ...], Strict(False), AfterValidator(_unique)]
+    options: Annotated[Mapping[OptionId, SwitchOption], AfterValidator(_frozen)]
+
+    def used_sources(self) -> Iterator[str]:
+        yield from self.aws.sources
+        for option in self.options.values():
+            yield from option.sources
+
+
 def _parameters_problem(
     service: AwsService,
     option: EquivalentOption,
@@ -816,10 +891,13 @@ class Catalog(_CatalogModel):
     differences: Annotated[Mapping[DifferenceId, Difference], AfterValidator(_frozen)]
     # No default (plan Z2.7b.1): AWS, the platform the others are compared with, has {}.
     equivalents: Annotated[Mapping[AwsService, Equivalent], AfterValidator(_frozen)]
+    # No default, as above. A service without an entry was not compared switch by switch.
+    switches: Annotated[Mapping[SwitchId, Switch], AfterValidator(_frozen)]
 
     def used_sources(self) -> Iterator[str]:
         """Every source an assessment, the cost, the regions, a list of types, the rules
-        of names or of tags, a difference of the kind fact, an option, a state or a profile."""
+        of names or of tags, a difference of the kind fact, an option, a state, a
+        profile or a switch."""
         yield from self.cost.sources
         yield from self.regions.sources
         for difference in self.differences.values():
@@ -832,6 +910,8 @@ class Catalog(_CatalogModel):
                     yield from state.sources
                 for _, effect in option.profile or ():
                     yield from effect.sources
+        for switch in self.switches.values():
+            yield from switch.used_sources()
         if self.naming is not None:
             yield from self.naming.used_sources()
         if self.tags is not None:
@@ -926,6 +1006,20 @@ class Catalog(_CatalogModel):
                         raise ValueError(msg)
         return self
 
+    @model_validator(mode="after")
+    def _every_option_has_a_state(self) -> Self:
+        """A missing option would be a silent gap of a report."""
+        options = {
+            service: {option.id for option in equivalent.options if option.id is not None}
+            for service, equivalent in self.equivalents.items()
+        }
+        for key, switch in self.switches.items():
+            known = [options.get(service, set()) for service in switch.applies_to]
+            if not all(known) or set(switch.options) != set().union(*known):
+                msg = f"switches: {key}: a state for each option of its services and no other"
+                raise ValueError(msg)
+        return self
+
     def _has_unsupported(self, component: str | None) -> bool:
         entry = self.components.get(component or "")
         return (
@@ -988,6 +1082,10 @@ __all__ = [
     "Regions",
     "RegionsAny",
     "Source",
+    "Switch",
+    "SwitchAspect",
+    "SwitchAws",
+    "SwitchOption",
     "TagPrefix",
     "TagRules",
     "VersionEntry",
