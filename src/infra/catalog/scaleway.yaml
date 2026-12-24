@@ -1264,3 +1264,5 @@ equivalents:
           security: {effect: "loss", differences: ["kapsule-audit-logs-dedicated", "kapsule-public-addresses", "kapsule-static-api-key", "kapsule-user-updates"], sources: []}
           durability: {effect: "loss", differences: ["kapsule-volumes-one-zone"], sources: []}
           availability: {effect: "loss", differences: ["kapsule-control-plane-one-zone"], sources: []}
+# The settings of an AWS service compared one by one (docs/catalog.md): facts with sources.
+switches: {}

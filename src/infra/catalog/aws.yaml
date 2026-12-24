@@ -436,3 +436,5 @@ differences: {}
 # What stands in the place of an AWS service (plan Z2.7b.1): nothing here, since AWS is the
 # platform the others are compared with.
 equivalents: {}
+# The settings of the AWS services compared one by one: nothing here, for the same reason.
+switches: {}

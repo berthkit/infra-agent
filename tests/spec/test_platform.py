@@ -465,9 +465,11 @@ def test_the_rule_reads_only_the_axis_supported() -> None:
 def _equivalents(platform: str, variant: str) -> Any:
     """The data of ``platform`` with another axis equivalent (plan Z2.7b.1, condition 9):
     empty, every service none, or the opposite of the packaged one, with every planned type
-    full. Of Z2.7b.1c: the other options recommended with the effects turned, or no profile."""
+    full. Of Z2.7b.1c: the other options recommended with the effects turned, or no profile. The
+    switches, which follow the options, are gone from every variant."""
     value = data(platform)
-    used = set(named_sources(value["equivalents"]))
+    used = set(named_sources([value["equivalents"], value["switches"]]))
+    value["switches"] = {}
     source = value["cost"]["sources"][0]
     option = {
         **dict.fromkeys(("id", "target", "component", "milestone", "note", "parameters")),
@@ -521,7 +523,7 @@ def _turn(equivalents: Any) -> None:
 @pytest.mark.parametrize("case", ["a bucket", "a planned type", "a network", "a field"])
 def test_the_axis_equivalent_does_not_change_the_findings(case: str, variant: str) -> None:
     """The criterion of Z2.7b.1: validation reads only the axis supported. The whole findings
-    are equal: full opens no planned type, and none closes no bucket."""
+    are equal: full opens no planned type, and none closes no bucket; nor does it read a switch."""
     text = edit(("storageGb: 20", "storageGb: 15"), text=DATA_TEXT)
     if case != "a field":
         eu = (('cloud: "aws"', 'cloud: "scaleway"'), ('"eu-west-1"', '"fr-par"'))
@@ -556,7 +558,7 @@ def _names_equivalents(node: ast.AST) -> bool:
     if isinstance(node, ast.arg) and "EquivalentOption" in ast.dump(node):
         return True
     named = (getattr(node, key, None) for key in ("attr", "id", "arg", "value"))
-    axis = {"equivalents", "concerns", "recommended"}
+    axis = {"equivalents", "concerns", "recommended", "switches"}
     return bool(axis & {name for name in named if isinstance(name, str)})
 
 
