@@ -38,6 +38,13 @@ Files have LF line endings (`.gitattributes`). Never commit secrets, `plan.bin`,
 
 Examples and fixtures hold **made-up data only**: labels such as `account-1` in place of identifiers, sources under `example.com`, and never an export of a real account, also not after a redaction.
 
+## What may be public
+
+- Examples and fixtures are synthetic, with labels in the place of identifiers. They are never an export of a real account.
+- The scenarios in `evals/` are a public set.
+- Descriptions of pull requests and messages of commits hold no name of a client and nothing of a contract.
+- A weakness of code that is already public is not described in the repository, a pull request, a commit or a comment before its fix is released. The commit of the fix names the change of behaviour. A weakness somebody reports goes the way of [SECURITY.md](SECURITY.md).
+
 ## Merging
 
 1. **Only with a green `ci-ok` on the current commit of the PR.** It is the one check that counts. It is red when any job is red, cancelled, or skipped without an explicit exception (`.github/scripts/ci_ok.py`).
@@ -112,6 +119,7 @@ The workflows and the scripts of the gate come from the branch of the PR, so a P
 - **`src/infra/adapters/scaleway/http.py`, `src/infra/adapters/price_list.py`, `src/infra/cli/cloud.py`, `src/infra/domain/guard/scw_required.py` and `tests/app/test_guard_boundary.py`:** they decide with which client and which secret the tool connects to Scaleway, and the test holds that boundary. A PR can change the test together with the files it protects.
 - **`src/infra/adapters/tools/tofu.py`, `src/infra/adapters/tools/runner.py` and `tests/tools/test_tofu_boundary.py`:** the closed list of commands of `tofu`, the environment of every external tool and the configuration `tofu` gets keep `infra` from changing the cloud itself. A PR that adds a command to the list or changes the configuration together with its test passes every check.
 - **`src/infra/domain/render/providers.py` and every golden `.terraform.lock.hcl`:** the sums of a provider lock belong to no platform, so one swapped sum admits another archive on every platform, and a PR that changes the constant and its golden file together passes every check. The reviewer makes the lock again as described in [docs/tools-lock.md](docs/tools-lock.md#the-provider-lock-of-a-stage) and compares its sha256.
+- **`src/infra/catalog/*.yaml`, `src/infra/domain/catalog/models.py`, `src/infra/adapters/catalog/__init__.py`, `src/infra/domain/catalog/parse.py` and `tests/catalog/test_switches.py`:** the facts clients base a decision on, their model and their reader. The model refuses every key that is not a fact, and a PR can change it together with the test that holds this.
 - **`.gitleaks.toml` and `.gitleaksignore`:** they change what the secret scan reports. A comment `gitleaks:allow` silences nothing; only an entry in `.gitleaksignore` with its commit and reason does.
 - **`src/infra/domain/render/shape.py` and `src/infra/domain/render/generated.py`:** they decide which code a render may write into `generated/`. A PR that widens a pattern of the grammar or the list of forbidden tokens together with a template passes every test of the render.
 

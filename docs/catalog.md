@@ -56,6 +56,16 @@ equivalents:                          # what stands in the place of an AWS servi
         note: "…" | null
         parameters:                   # each parameter of the service; null for "none"
           <parameter>: {state: "same" | "differs" | "absent" | "not-assessed", sources: [<id>, …], reason: "…" | null}
+switches:                             # settings of an AWS service, compared one by one; can be {}
+  <switch>:
+    row: 17                           # the number in the table of the service, not a key
+    group: "data-protection"          # an identifier, without a title
+    name: "Replication (CRR, SRR, RTC)"
+    appliesTo: [<AWS service>, …]
+    aws: {fields: ["s3.GetBucketReplication", …], sources: [<id>, …]}
+    aspects: ["availability", …]
+    options:                          # each option of these services in equivalents
+      <option>: {state: "same" | "differs" | "absent" | "not-assessed", basis: "explicit" | "list" | null, difference: "…" | null, caveat: "…" | null, sources: [<id>, …]}
 ```
 
 Every type of component (`network`, `postgres`, `bucket`) has an entry in the catalogue of every platform. An entry `status: "planned"` has only a milestone, a label of a later version, and means "not supported" to validation. An entry `status: "module"` assesses **every** leaf field of the model of the type, except `type` and `name`.
@@ -434,6 +444,21 @@ The protective aspects are never a `gain` and never a reason. `security` covers 
 | `aurora-postgresql-serverless-v2` | `most-managed` | `serverless-sql` | `operations`, `scaling` | `serverless-sql-scaling` | `availability`, `durability`, `outside-infra`, `security` |
 | `ecs` | `fewest-changes` | `serverless-containers` | `migration` | `container-amd64-only`, `container-http-only`, `container-no-fixed-egress`, `container-single`, `container-size-limit`, `container-stateless` | – |
 | `ecs` | `most-managed` | `serverless-containers` | `operations`, `scaling` | `container-amd64-only`, `container-http-only`, `container-no-fixed-egress`, `container-single`, `container-size-limit`, `container-stateless` | – |
+
+## Switches
+
+The section `switches` compares single settings of an AWS service with each option of [Equivalents](#equivalents). It holds facts with sources and no assessment: what a difference means depends on the client's use of the setting. **No rule of validation reads it.** The key is required; AWS has `switches: {}`. A service without an entry was not compared setting by setting, which is a gap and not a result.
+
+| `state` | Meaning |
+| --- | --- |
+| `same` | the documentation of the platform describes the same function; `caveat` may name a condition |
+| `differs` | the function exists and works in another way, given in `difference` |
+| `absent` | the platform does not have the function |
+| `not-assessed` | the documentation does not decide it; `difference` says what is open. It is never read as "the same" |
+
+`basis` says how the page proves the state: `explicit`, a sentence of the page, or `list`, the function is missing from a complete list of the platform. A page that is silent proves nothing, so `not-assessed` has `null`. Every other state has a source. `aws.fields` names where the setting lives in the API of AWS, with `[]` when no field holds it; it is not a list of what `infra` reads.
+
+The entries and their sources stand between comments `# generated` and are not edited by hand: report a wrong fact with a link to the page, and a maintainer corrects it where it is generated from.
 
 ## Refreshing the data
 

@@ -535,6 +535,94 @@ sources:
     title: "Amazon VPC peering: the two VPCs can be in different regions"
     ref: "https://docs.aws.amazon.com/vpc/latest/peering/what-is-vpc-peering.html"
     read: 2026-12-23
+  # generated: sources of the switches (do not edit by hand)
+  s3-a1: {title: "Amazon S3 User Guide: Amazon S3 multipart upload limits", ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/qfacts.html", read: 2026-12-22}
+  s3-a2: {title: "Amazon S3 User Guide: General purpose bucket quotas, limitations, and restrictions", ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/BucketRestrictions.html", read: 2026-12-22}
+  s3-a3: {title: "Amazon S3 User Guide: General purpose bucket naming rules", ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/bucketnamingrules.html", read: 2026-12-22}
+  s3-a4: {title: "Amazon S3 User Guide: Best practices design patterns: optimizing Amazon S3 performance", ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/optimizing-performance.html", read: 2026-12-22}
+  s3-a5: {title: "Amazon S3 User Guide: What is Amazon S3?", ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/Welcome.html", read: 2026-12-22}
+  s3-a6: {title: "Amazon S3 User Guide: Understanding and managing Amazon S3 storage classes", ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-class-intro.html", read: 2026-12-22}
+  s3-a7: {title: "Amazon S3 User Guide: Data protection in Amazon S3", ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/DataDurability.html", read: 2026-12-22}
+  s3-a8: {title: "Amazon S3 Service Level Agreement", ref: "https://aws.amazon.com/s3/sla/", read: 2026-12-22}
+  s3-a9: {title: "Amazon S3 User Guide: Understanding archive retrieval options", ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/restoring-objects-retrieval-options.html", read: 2026-12-22}
+  s3-a10: {title: "Amazon S3 User Guide: Retaining multiple versions of objects with S3 Versioning", ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/Versioning.html", read: 2026-12-22}
+  s3-a11: {title: "Amazon S3 User Guide: Configuring MFA delete", ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/MultiFactorAuthenticationDelete.html", read: 2026-12-22}
+  s3-a12: {title: "Amazon S3 User Guide: Locking objects with Object Lock", ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html", read: 2026-12-22}
+  s3-a13: {title: "Amazon S3 User Guide: Configuring S3 Object Lock", ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock-configure.html", read: 2026-12-22}
+  s3-a14: {title: "Amazon S3 User Guide: Lifecycle configuration elements", ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/intro-lifecycle-rules.html", read: 2026-12-22}
+  s3-a15: {title: "Amazon S3 User Guide: Transitioning objects using Amazon S3 Lifecycle", ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/lifecycle-transition-general-considerations.html", read: 2026-12-22}
+  s3-a16: {title: "Amazon S3 User Guide: Examples of S3 Lifecycle configurations", ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/lifecycle-configuration-examples.html", read: 2026-12-22}
+  s3-a17: {title: "Amazon S3 User Guide: Replicating objects within and across Regions", ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication.html", read: 2026-12-22}
+  s3-a18: {title: "Amazon S3 User Guide: Meeting compliance requirements with S3 Replication Time Control", ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-time-control.html", read: 2026-12-23}
+  s3-a19: {title: "Amazon S3 User Guide: Protecting data with encryption", ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingEncryption.html", read: 2026-12-22}
+  s3-a20: {title: "Amazon S3 User Guide: Using server-side encryption with AWS KMS keys (SSE-KMS)", ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingKMSEncryption.html", read: 2026-12-22}
+  s3-a21: {title: "Amazon S3 User Guide: Reducing the cost of SSE-KMS with Amazon S3 Bucket Keys", ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/bucket-key.html", read: 2026-12-22}
+  s3-a22: {title: "Amazon S3 User Guide: Using dual-layer server-side encryption with AWS KMS keys (DSSE-KMS)", ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingDSSEncryption.html", read: 2026-12-22}
+  s3-a23: {title: "Amazon S3 User Guide: Blocking or unblocking SSE-C for a general purpose bucket", ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/blocking-unblocking-s3-c-encryption-gpb.html", read: 2026-12-22}
+  s3-a24: {title: "Amazon S3 User Guide: Blocking public access to your Amazon S3 storage", ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-control-block-public-access.html", read: 2026-12-22}
+  s3-a25: {title: "Amazon S3 User Guide: Controlling ownership of objects and disabling ACLs for your bucket", ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/about-object-ownership.html", read: 2026-12-22}
+  s3-a26: {title: "IAM User Guide: Policy evaluation logic", ref: "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html", read: 2026-12-22}
+  s3-a27: {title: "Amazon S3 User Guide: Examples of Amazon S3 bucket policies", ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/example-bucket-policies.html", read: 2026-12-22}
+  s3-a28: {title: "Amazon S3 User Guide: AWS PrivateLink for Amazon S3", ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/privatelink-interface-endpoints.html", read: 2026-12-22}
+  s3-a29: {title: "Amazon S3 User Guide: Controlling access from VPC endpoints with bucket policies", ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/example-bucket-policies-vpc-endpoint.html", read: 2026-12-22}
+  s3-a30: {title: "Amazon S3 User Guide: Managing access to shared datasets with access points", ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-points.html", read: 2026-12-22}
+  s3-a31: {title: "Amazon S3 User Guide: Transforming objects with S3 Object Lambda", ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/transforming-objects.html", read: 2026-12-22}
+  s3-a32: {title: "Amazon S3 User Guide: Download and upload objects with presigned URLs", ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html", read: 2026-12-22}
+  s3-a33: {title: "Amazon S3 API Reference: PutBucketCors", ref: "https://docs.aws.amazon.com/AmazonS3/latest/API/API_PutBucketCors.html", read: 2026-12-23}
+  s3-a34: {title: "Amazon S3 User Guide: Website endpoints", ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/WebsiteEndpoints.html", read: 2026-12-22}
+  s3-a35: {title: "Amazon S3 User Guide: Configuring a webpage redirect", ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/how-to-page-redirect.html", read: 2026-12-23}
+  s3-a36: {title: "Amazon S3 User Guide: How to prevent object overwrites with conditional writes", ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes.html", read: 2026-12-22}
+  s3-a37: {title: "Amazon S3 User Guide: Checking object integrity for data uploads in Amazon S3", ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/checking-object-integrity-upload.html", read: 2026-12-22}
+  s3-a38: {title: "Amazon S3 User Guide: Tagging your objects", ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-tagging.html", read: 2026-12-22}
+  s3-a39: {title: "Amazon S3 User Guide: Tagging for cost allocation or attribute-based access control (ABAC)", ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/tagging.html", read: 2026-12-22}
+  s3-a40: {title: "Amazon S3 User Guide: Amazon S3 Event Notifications", ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/EventNotifications.html", read: 2026-12-22}
+  s3-a41a: {title: "Amazon S3 User Guide: Logging requests with server access logging", ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/ServerLogs.html", read: 2026-12-22}
+  s3-a41b: {title: "Amazon S3 User Guide: Amazon S3 server access log format", ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/LogFormat.html", read: 2026-12-22}
+  s3-a42: {title: "Amazon S3 User Guide: Logging options for Amazon S3", ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/logging-with-S3.html", read: 2026-12-22}
+  s3-a43: {title: "Amazon S3 User Guide: Amazon S3 CloudTrail events", ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/cloudtrail-logging-s3-info.html", read: 2026-12-22}
+  s3-a44: {title: "Amazon S3 User Guide: Metrics and dimensions", ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/metrics-dimensions.html", read: 2026-12-22}
+  s3-a45: {title: "Amazon S3 User Guide: Monitoring your storage activity and usage with Amazon S3 Storage Lens", ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage_lens.html", read: 2026-12-22}
+  s3-a46: {title: "Amazon S3 User Guide: Cataloging and analyzing your data with S3 Inventory", ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-inventory.html", read: 2026-12-22}
+  s3-a47: {title: "Amazon S3 User Guide: Using Requester Pays general purpose buckets for storage transfers and usage", ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/RequesterPaysBuckets.html", read: 2026-12-22}
+  s3-a48: {title: "Amazon S3 User Guide: Configuring fast, secure file transfers using Amazon S3 Transfer Acceleration", ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/transfer-acceleration.html", read: 2026-12-22}
+  s3-a51: {title: "Amazon S3 User Guide: How to perform conditional deletes", ref: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-deletes.html", read: 2026-12-22}
+  s3-s1: {title: "Scaleway Object Storage: Supported Object Storage API calls", ref: "scaleway/docs-content@dc577c3f7154:pages/object-storage/api-clients/s3-api-support.mdx", read: 2026-12-22}
+  s3-s2: {title: "Scaleway Object Storage: How to manage bucket settings", ref: "scaleway/docs-content@dc577c3f7154:pages/object-storage/buckets/manage-bucket-settings.mdx", read: 2026-12-22}
+  s3-s3: {title: "Scaleway Object Storage: Object Storage performance and limits", ref: "scaleway/docs-content@dc577c3f7154:pages/object-storage/concepts/object-storage-performance.mdx", read: 2026-12-22}
+  s3-s4: {title: "Scaleway Object Storage: Manage multipart uploads", ref: "scaleway/docs-content@dc577c3f7154:pages/object-storage/objects/multipart-uploads.mdx", read: 2026-12-22}
+  s3-s5: {title: "Scaleway Object Storage: How to create a bucket", ref: "scaleway/docs-content@dc577c3f7154:pages/object-storage/buckets/create-a-bucket.mdx", read: 2026-12-22}
+  s3-s6: {title: "Scaleway Object Storage: Understanding Object Storage", ref: "scaleway/docs-content@dc577c3f7154:pages/object-storage/concepts/understanding-object-storage.mdx", read: 2026-12-22}
+  s3-s7: {title: "Scaleway Object Storage: Understanding storage classes", ref: "scaleway/docs-content@dc577c3f7154:pages/object-storage/storage-classes/understanding-storage-classes.mdx", read: 2026-12-22}
+  s3-s8: {title: "Scaleway Object Storage: Understanding Glacier", ref: "scaleway/docs-content@dc577c3f7154:pages/object-storage/storage-classes/understanding-glacier.mdx", read: 2026-12-22}
+  s3-s9: {title: "Scaleway Object Storage: How to restore an object from Glacier", ref: "scaleway/docs-content@dc577c3f7154:pages/object-storage/storage-classes/restore-from-glacier.mdx", read: 2026-12-22}
+  s3-s10: {title: "Scaleway Object Storage: Use bucket versioning", ref: "scaleway/docs-content@dc577c3f7154:pages/object-storage/data-protection/versioning.mdx", read: 2026-12-22}
+  s3-s11: {title: "Scaleway Object Storage: How to use object lock", ref: "scaleway/docs-content@dc577c3f7154:pages/object-storage/data-protection/object-lock.mdx", read: 2026-12-22}
+  s3-s12: {title: "Scaleway Object Storage: Glossary", ref: "scaleway/docs-content@dc577c3f7154:pages/object-storage/concepts/glossary.mdx", read: 2026-12-22}
+  s3-s13: {title: "Scaleway Object Storage: Bucket policies overview", ref: "scaleway/docs-content@dc577c3f7154:pages/object-storage/access-control/bucket-policies.mdx", read: 2026-12-22}
+  s3-s14: {title: "Scaleway Object Storage: Lifecycle rules reference", ref: "scaleway/docs-content@dc577c3f7154:pages/object-storage/storage-classes/lifecycle-rules-reference.mdx", read: 2026-12-22}
+  s3-s15: {title: "Scaleway Object Storage: I cannot restore objects from Glacier or my lifecycle rules do not work", ref: "scaleway/docs-content@dc577c3f7154:pages/object-storage/troubleshooting/storage-classes-and-lifecycle.mdx", read: 2026-12-22}
+  s3-s16: {title: "Scaleway Object Storage: How to manage lifecycle rules", ref: "scaleway/docs-content@dc577c3f7154:pages/object-storage/storage-classes/lifecycle-rules.mdx", read: 2026-12-22}
+  s3-s17: {title: "Scaleway Object Storage: shared text on the minimal duration before a transition", ref: "scaleway/docs-content@dc577c3f7154:macros/object-storage/lifecycle-minimal-duration-message.mdx", read: 2026-12-22}
+  s3-s18: {title: "Scaleway Object Storage: Object Storage FAQ", ref: "scaleway/docs-content@dc577c3f7154:pages/object-storage/faq.mdx", read: 2026-12-22}
+  s3-s19: {title: "Scaleway Object Storage: How to use server-side encryption with object native encryption (SSE-ONE)", ref: "scaleway/docs-content@dc577c3f7154:pages/object-storage/data-protection/sse-one.mdx", read: 2026-12-22}
+  s3-s20: {title: "Scaleway Object Storage: How to use server-side encryption with Key Management Service (SSE-KMS)", ref: "scaleway/docs-content@dc577c3f7154:pages/object-storage/data-protection/sse-kms.mdx", read: 2026-12-22}
+  s3-s21: {title: "Scaleway Object Storage: Understanding encryption", ref: "scaleway/docs-content@dc577c3f7154:pages/object-storage/data-protection/understanding-encryption.mdx", read: 2026-12-22}
+  s3-s22: {title: "Scaleway Object Storage: Understanding Object Storage bucket operations", ref: "scaleway/docs-content@dc577c3f7154:pages/object-storage/api-clients/bucket-operations.mdx", read: 2026-12-22}
+  s3-s23: {title: "Scaleway Object Storage: Using conditional writes", ref: "scaleway/docs-content@dc577c3f7154:pages/object-storage/objects/conditional-writes.mdx", read: 2026-12-22}
+  s3-s24: {title: "Scaleway Object Storage: How to manage object visibility and sharing", ref: "scaleway/docs-content@dc577c3f7154:pages/object-storage/access-control/object-visibility-and-sharing.mdx", read: 2026-12-22}
+  s3-s25a: {title: "Scaleway Object Storage: Understanding access control", ref: "scaleway/docs-content@dc577c3f7154:pages/object-storage/access-control/understanding-access-control.mdx", read: 2026-12-22}
+  s3-s25b: {title: "Scaleway Object Storage: Amazon S3 and IAM permissions equivalence", ref: "scaleway/docs-content@dc577c3f7154:pages/object-storage/access-control/s3-iam-permissions-equivalence.mdx", read: 2026-12-22}
+  s3-s26: {title: "Scaleway VPC: Configure Object Storage private access", ref: "scaleway/docs-content@dc577c3f7154:pages/vpc/how-to/enable-object-storage-private-access.mdx", read: 2026-12-22}
+  s3-s27: {title: "Scaleway Object Storage: Manage CORS rules on Object Storage buckets", ref: "scaleway/docs-content@dc577c3f7154:pages/object-storage/access-control/cors.mdx", read: 2026-12-22}
+  s3-s28: {title: "Scaleway Object Storage: How to host a static website on a bucket", ref: "scaleway/docs-content@dc577c3f7154:pages/object-storage/buckets/bucket-website.mdx", read: 2026-12-22}
+  s3-s29: {title: "Scaleway Object Storage: Supported checksums", ref: "scaleway/docs-content@dc577c3f7154:pages/object-storage/objects/checksums.mdx", read: 2026-12-22}
+  s3-s30: {title: "Scaleway Object Storage: How to monitor Object Storage usage", ref: "scaleway/docs-content@dc577c3f7154:pages/object-storage/optimization-monitoring/monitor-usage.mdx", read: 2026-12-22}
+  s3-s31: {title: "Scaleway: Cockpit - Concepts", ref: "scaleway/docs-content@dc577c3f7154:pages/cockpit/concepts.mdx", read: 2026-12-22}
+  s3-s32: {title: "Scaleway: Audit Trail product integration", ref: "scaleway/docs-content@dc577c3f7154:pages/audit-trail/reference-content/resource-integration-with-adt.mdx", read: 2026-12-22}
+  s3-s33: {title: "Scaleway Object Storage: Scaleway storage services shared responsibility model", ref: "scaleway/docs-content@dc577c3f7154:pages/object-storage/data-protection/shared-responsibility-model.mdx", read: 2026-12-22}
+  s3-s35: {title: "Scaleway Object Storage: I cannot delete my data or I am billed for objects I cannot see", ref: "scaleway/docs-content@dc577c3f7154:pages/object-storage/troubleshooting/deletion-and-billing.mdx", read: 2026-12-23}
+  s3-s36: {title: "Scaleway: Supported endpoints for Audit Trail", ref: "scaleway/docs-content@dc577c3f7154:pages/audit-trail/reference-content/adt-supported-endpoints.mdx", read: 2026-12-23}
+  # end of the generated sources
 cost:
   source: "unknown"
   note: "Infracost prices no resource of this platform: the cost is unknown (exit code 3) until the price adapter of Z2.6.1 (ADR-037)."
@@ -1265,4 +1353,366 @@ equivalents:
           durability: {effect: "loss", differences: ["kapsule-volumes-one-zone"], sources: []}
           availability: {effect: "loss", differences: ["kapsule-control-plane-one-zone"], sources: []}
 # The settings of an AWS service compared one by one (docs/catalog.md): facts with sources.
-switches: {}
+# generated: switches (do not edit by hand)
+switches:
+  object-size-and-multipart:
+    row: 1
+    group: "capacity-limits"
+    name: "Object size and multipart upload"
+    appliesTo: ["s3"]
+    aws: {fields: [], sources: ["s3-a1"]}
+    aspects: ["compatibility", "scaling"]
+    options:
+      object-storage: {state: "differs", basis: "explicit", difference: "object 48.8 TiB to 5 TB; parts 10,000 to 1,000; part 5 MiB-5 GiB to 5 MB-5 GB", caveat: null, sources: ["s3-s3", "s3-s4"]}
+  bucket-count-and-names:
+    row: 2
+    group: "capacity-limits"
+    name: "Number and names of buckets"
+    appliesTo: ["s3"]
+    aws: {fields: ["s3.ListBuckets"], sources: ["s3-a2", "s3-a3"]}
+    aspects: ["compatibility", "scaling"]
+    options:
+      object-storage: {state: "differs", basis: "explicit", difference: "10,000 per account to 100 per project (can be raised); names: AWS allows dots, Scaleway says to avoid them", caveat: null, sources: ["s3-s3", "s3-s5"]}
+  request-rate:
+    row: 3
+    group: "capacity-limits"
+    name: "Limit of requests"
+    appliesTo: ["s3"]
+    aws: {fields: [], sources: ["s3-a4"]}
+    aspects: ["compatibility", "scaling"]
+    options:
+      object-storage: {state: "differs", basis: "explicit", difference: "AWS: 3,500 writes and 11,000 reads per second per prefix; Scaleway: 1,000 and 3,000 per second per connection", caveat: null, sources: ["s3-s3"]}
+  read-after-write-consistency:
+    row: 4
+    group: "capacity-limits"
+    name: "Read-after-write consistency (PUT, DELETE, GET, LIST)"
+    appliesTo: ["s3"]
+    aws: {fields: [], sources: ["s3-a5"]}
+    aspects: ["compatibility"]
+    options:
+      object-storage: {state: "same", basis: "explicit", difference: null, caveat: null, sources: ["s3-s6"]}
+  storage-classes:
+    row: 5
+    group: "classes-availability"
+    name: "Storage classes, with Intelligent-Tiering"
+    appliesTo: ["s3"]
+    aws: {fields: ["s3.GetBucketLifecycleConfiguration.Rules[].Transitions[].StorageClass", "s3.GetBucketIntelligentTieringConfiguration"], sources: ["s3-a6"]}
+    aspects: ["compatibility", "cost"]
+    options:
+      object-storage: {state: "differs", basis: "explicit", difference: "STANDARD, ONEZONE_IA and GLACIER exist; no STANDARD_IA, INTELLIGENT_TIERING, GLACIER_IR or DEEP_ARCHIVE", caveat: null, sources: ["s3-s7"]}
+  zone-failure:
+    row: 6
+    group: "classes-availability"
+    name: "Resilience to the failure of a zone"
+    appliesTo: ["s3"]
+    aws: {fields: ["s3.GetBucketLifecycleConfiguration.Rules[].Transitions[].StorageClass"], sources: ["s3-a6", "s3-a7"]}
+    aspects: ["availability", "durability"]
+    options:
+      object-storage: {state: "differs", basis: "explicit", difference: "STANDARD is also in 3 zones, but the classes depend on the region; archive: at least 3 zones to one data center in Paris", caveat: null, sources: ["s3-s7", "s3-s8"]}
+  durability-and-sla:
+    row: 7
+    group: "classes-availability"
+    name: "Durability and SLA"
+    appliesTo: ["s3"]
+    aws: {fields: [], sources: ["s3-a6", "s3-a8"]}
+    aspects: ["availability", "durability"]
+    options:
+      object-storage: {state: "not-assessed", basis: null, difference: "AWS states 99.999999999% and an SLA; the documentation of Scaleway gives no number", caveat: null, sources: []}
+  archive-restore:
+    row: 8
+    group: "classes-availability"
+    name: "Restore from the archive"
+    appliesTo: ["s3"]
+    aws: {fields: ["s3.RestoreObject.RestoreRequest.Tier", "s3.RestoreObject.RestoreRequest.Days"], sources: ["s3-a9"]}
+    aspects: ["availability", "operations"]
+    options:
+      object-storage: {state: "differs", basis: "explicit", difference: "AWS: a choice of 1-5 min, 3-5 h or 5-12 h; Scaleway: up to 24 h until the restore starts, no modes and no estimate; no archive from pl-waw", caveat: null, sources: ["s3-s8", "s3-s9"]}
+  versioning:
+    row: 9
+    group: "data-protection"
+    name: "Versioning"
+    appliesTo: ["s3"]
+    aws: {fields: ["s3.GetBucketVersioning.Status"], sources: ["s3-a10"]}
+    aspects: ["durability"]
+    options:
+      object-storage: {state: "differs", basis: "explicit", difference: "the same mechanism, but with a limit of versions per object; the documentation gives two values: 1,000 and 1,000,000", caveat: null, sources: ["s3-s3", "s3-s6", "s3-s10"]}
+  mfa-delete:
+    row: 10
+    group: "data-protection"
+    name: "MFA Delete"
+    appliesTo: ["s3"]
+    aws: {fields: ["s3.GetBucketVersioning.MFADelete"], sources: ["s3-a11"]}
+    aspects: ["durability", "security"]
+    options:
+      object-storage: {state: "not-assessed", basis: null, difference: "the documentation does not mention it", caveat: null, sources: []}
+  object-lock:
+    row: 11
+    group: "data-protection"
+    name: "Object Lock: modes, default retention, legal hold"
+    appliesTo: ["s3"]
+    aws: {fields: ["s3.GetObjectLockConfiguration"], sources: ["s3-a12", "s3-a13"]}
+    aspects: ["durability", "security"]
+    options:
+      object-storage: {state: "same", basis: "explicit", difference: null, caveat: "the same as in AWS: it can be turned on for an existing bucket and never turned off; before the retention ends, compliance mode ends only with the deletion of the account", sources: ["s3-s11", "s3-s12"]}
+  object-lock-bypass-and-event-hold:
+    row: 12
+    group: "data-protection"
+    name: "Object Lock: bypass of governance and variable retention (event hold)"
+    appliesTo: ["s3"]
+    aws: {fields: ["s3.GetObjectLockConfiguration.ObjectLockConfiguration.Rule.DefaultRetention.DefaultEventHold"], sources: ["s3-a12"]}
+    aspects: ["durability", "security"]
+    options:
+      object-storage: {state: "not-assessed", basis: null, difference: "the bypass header is documented, but it is not known who may use it; the pages contradict each other", caveat: null, sources: ["s3-s11", "s3-s12", "s3-s13", "s3-s35"]}
+  lifecycle-expiration:
+    row: 13
+    group: "data-protection"
+    name: "Lifecycle: expiration"
+    appliesTo: ["s3"]
+    aws: {fields: ["s3.GetBucketLifecycleConfiguration.Rules[].Expiration", "s3.GetBucketLifecycleConfiguration.Rules[].NoncurrentVersionExpiration"], sources: ["s3-a14"]}
+    aspects: ["cost", "operations", "security"]
+    options:
+      object-storage: {state: "differs", basis: "explicit", difference: "the same actions, but a limit of 500,000 jobs per day, and prefixes and tags without spaces", caveat: null, sources: ["s3-s14", "s3-s15"]}
+  lifecycle-retained-versions:
+    row: 14
+    group: "data-protection"
+    name: "Lifecycle: number of retained versions"
+    appliesTo: ["s3"]
+    aws: {fields: ["s3.GetBucketLifecycleConfiguration.Rules[].NoncurrentVersionExpiration.NewerNoncurrentVersions"], sources: ["s3-a14"]}
+    aspects: ["cost", "durability"]
+    options:
+      object-storage: {state: "not-assessed", basis: null, difference: "the console has this option, the description of the API does not list it", caveat: null, sources: ["s3-s14", "s3-s16"]}
+  lifecycle-transitions:
+    row: 15
+    group: "data-protection"
+    name: "Lifecycle: transitions of classes and the size filter"
+    appliesTo: ["s3"]
+    aws: {fields: ["s3.GetBucketLifecycleConfiguration.Rules[].Transitions", "s3.GetBucketLifecycleConfiguration.Rules[].Filter.ObjectSizeGreaterThan", "s3.GetBucketLifecycleConfiguration.Rules[].Filter.ObjectSizeLessThan", "s3.GetBucketLifecycleConfiguration.TransitionDefaultMinimumObjectSize"], sources: ["s3-a14", "s3-a15", "s3-a16"]}
+    aspects: ["compatibility", "cost"]
+    options:
+      object-storage: {state: "differs", basis: "explicit", difference: "only to ONEZONE_IA (min. 30 days) and GLACIER (min. 90 days; AWS allows 0); the description of the elements has no size filter", caveat: null, sources: ["s3-s14", "s3-s17"]}
+  lifecycle-incomplete-multipart:
+    row: 16
+    group: "data-protection"
+    name: "Lifecycle: incomplete multipart uploads"
+    appliesTo: ["s3"]
+    aws: {fields: ["s3.GetBucketLifecycleConfiguration.Rules[].AbortIncompleteMultipartUpload"], sources: ["s3-a14"]}
+    aspects: ["cost", "operations"]
+    options:
+      object-storage: {state: "same", basis: "explicit", difference: null, caveat: null, sources: ["s3-s14"]}
+  bucket-replication:
+    row: 17
+    group: "data-protection"
+    name: "Replication (CRR, SRR, RTC)"
+    appliesTo: ["s3"]
+    aws: {fields: ["s3.GetBucketReplication"], sources: ["s3-a17", "s3-a18"]}
+    aspects: ["availability", "durability"]
+    options:
+      object-storage: {state: "absent", basis: "list", difference: "not on the list of API requests or of bucket settings; a copy in another region is up to the customer", caveat: null, sources: ["s3-s1", "s3-s2", "s3-s18", "s3-s33"]}
+  default-encryption:
+    row: 18
+    group: "encryption"
+    name: "Default encryption (SSE-S3)"
+    appliesTo: ["s3"]
+    aws: {fields: ["s3.GetBucketEncryption.ServerSideEncryptionConfiguration.Rules[].ApplyServerSideEncryptionByDefault.SSEAlgorithm"], sources: ["s3-a19"]}
+    aspects: ["security"]
+    options:
+      object-storage: {state: "differs", basis: "explicit", difference: "AWS: always on; Scaleway: must be turned on and can be turned off", caveat: null, sources: ["s3-s19"]}
+  customer-key-encryption:
+    row: 19
+    group: "encryption"
+    name: "SSE-KMS with a customer key and Bucket Key"
+    appliesTo: ["s3"]
+    aws: {fields: ["s3.GetBucketEncryption.ServerSideEncryptionConfiguration.Rules[].ApplyServerSideEncryptionByDefault.KMSMasterKeyID", "s3.GetBucketEncryption.ServerSideEncryptionConfiguration.Rules[].BucketKeyEnabled"], sources: ["s3-a20", "s3-a21"]}
+    aspects: ["operations", "security"]
+    options:
+      object-storage: {state: "differs", basis: "explicit", difference: "available, with Bucket Key; the key is in Key Manager, and every reader and writer needs a permission for the keys", caveat: null, sources: ["s3-s20", "s3-s36"]}
+  dual-layer-encryption:
+    row: 20
+    group: "encryption"
+    name: "DSSE-KMS"
+    appliesTo: ["s3"]
+    aws: {fields: ["s3.GetBucketEncryption.ServerSideEncryptionConfiguration.Rules[].ApplyServerSideEncryptionByDefault.SSEAlgorithm"], sources: ["s3-a22"]}
+    aspects: ["security"]
+    options:
+      object-storage: {state: "absent", basis: "list", difference: "the documentation lists three methods: SSE-ONE, SSE-KMS, SSE-C", caveat: null, sources: ["s3-s21"]}
+  customer-provided-key-block:
+    row: 21
+    group: "encryption"
+    name: "SSE-C and its block"
+    appliesTo: ["s3"]
+    aws: {fields: ["s3.GetBucketEncryption.ServerSideEncryptionConfiguration.Rules[].BlockedEncryptionTypes"], sources: ["s3-a23"]}
+    aspects: ["compatibility", "security"]
+    options:
+      object-storage: {state: "differs", basis: "explicit", difference: "documented; since April 2026 AWS blocks it by default, and no block is described in the API of Scaleway", caveat: null, sources: ["s3-s21", "s3-s22"]}
+  encryption-required-by-policy:
+    row: 22
+    group: "encryption"
+    name: "Encryption required by the policy"
+    appliesTo: ["s3"]
+    aws: {fields: ["s3.GetBucketPolicy"], sources: ["s3-a20"]}
+    aspects: ["security"]
+    options:
+      object-storage: {state: "not-assessed", basis: null, difference: "the key is not on the list of conditions, but the list is incomplete", caveat: null, sources: ["s3-s13", "s3-s23"]}
+  block-public-access:
+    row: 23
+    group: "access-network"
+    name: "Block Public Access (account and bucket)"
+    appliesTo: ["s3"]
+    aws: {fields: ["s3.GetPublicAccessBlock", "s3control.GetPublicAccessBlock"], sources: ["s3-a24"]}
+    aspects: ["security"]
+    options:
+      object-storage: {state: "absent", basis: "list", difference: "not on the list of API requests or of bucket settings; nothing central stops a public ACL or a policy with *; GetBucketPolicyStatus is on the list of supported requests", caveat: null, sources: ["s3-s1", "s3-s2"]}
+  object-ownership:
+    row: 24
+    group: "access-network"
+    name: "Object Ownership (ACLs turned off)"
+    appliesTo: ["s3"]
+    aws: {fields: ["s3.GetBucketOwnershipControls"], sources: ["s3-a25"]}
+    aspects: ["security"]
+    options:
+      object-storage: {state: "absent", basis: "list", difference: "not on the list of API requests or of bucket settings; AWS turns ACLs off by default, at Scaleway the ACL of an object works (the policy takes precedence)", caveat: null, sources: ["s3-s1", "s3-s2", "s3-s24"]}
+  bucket-policy-model:
+    row: 25
+    group: "access-network"
+    name: "Model of the bucket policy"
+    appliesTo: ["s3"]
+    aws: {fields: ["s3.GetBucketPolicy"], sources: ["s3-a26"]}
+    aspects: ["security"]
+    options:
+      object-storage: {state: "differs", basis: "explicit", difference: "only Allow; IAM and the policy (AWS: the union); whoever is not listed loses access; version 2023-04-17", caveat: null, sources: ["s3-s13", "s3-s25a", "s3-s25b"]}
+  cross-account-access:
+    row: 26
+    group: "access-network"
+    name: "Access of accounts, roles and organizations (aws:PrincipalOrgID)"
+    appliesTo: ["s3"]
+    aws: {fields: ["s3.GetBucketPolicy"], sources: ["s3-a27"]}
+    aspects: ["security"]
+    options:
+      object-storage: {state: "absent", basis: "explicit", difference: "in a policy the principal can only be a user_id, an application_id or *; whether an ACL can give access from outside the organization is not known", caveat: null, sources: ["s3-s13"]}
+  tls-required-by-policy:
+    row: 27
+    group: "access-network"
+    name: "TLS required by the policy (aws:SecureTransport)"
+    appliesTo: ["s3"]
+    aws: {fields: ["s3.GetBucketPolicy"], sources: ["s3-a27"]}
+    aspects: ["security"]
+    options:
+      object-storage: {state: "differs", basis: "explicit", difference: "the key exists, but the usual Deny at false must be rewritten as Allow at true", caveat: null, sources: ["s3-s13"]}
+  private-access-from-vpc:
+    row: 28
+    group: "access-network"
+    name: "Access from a VPC: endpoints, aws:SourceVpc, aws:SourceVpce"
+    appliesTo: ["s3"]
+    aws: {fields: ["ec2.DescribeVpcEndpoints", "s3.GetBucketPolicy"], sources: ["s3-a28", "s3-a29"]}
+    aspects: ["cost", "security"]
+    options:
+      object-storage: {state: "differs", basis: "explicit", difference: "one private endpoint per VPC with another DNS name, paid; the condition is only on the VPC, not on an endpoint", caveat: null, sources: ["s3-s26", "s3-s13"]}
+  access-points:
+    row: 29
+    group: "access-network"
+    name: "Access points and Object Lambda"
+    appliesTo: ["s3"]
+    aws: {fields: ["s3control.ListAccessPoints"], sources: ["s3-a30", "s3-a31"]}
+    aspects: ["operations", "security"]
+    options:
+      object-storage: {state: "absent", basis: "list", difference: "not on the list of API requests; Object Lambda in AWS is closed to new customers since 2025-11-07", caveat: null, sources: ["s3-s1"]}
+  presigned-url-validity:
+    row: 30
+    group: "access-network"
+    name: "Presigned URLs: the longest validity"
+    appliesTo: ["s3"]
+    aws: {fields: [], sources: ["s3-a32"]}
+    aspects: ["security"]
+    options:
+      object-storage: {state: "not-assessed", basis: null, difference: "AWS: 7 days; Scaleway: the feature exists, the limit is not given", caveat: null, sources: ["s3-s24"]}
+  cors-rules:
+    row: 31
+    group: "api-compatibility"
+    name: "CORS: fields of a rule"
+    appliesTo: ["s3"]
+    aws: {fields: ["s3.GetBucketCors"], sources: ["s3-a33"]}
+    aspects: ["compatibility"]
+    options:
+      object-storage: {state: "same", basis: "explicit", difference: null, caveat: "origins, methods, headers, expose, max age; the documentation of the provider gives no limit of the number of rules", sources: ["s3-s27"]}
+  static-website:
+    row: 32
+    group: "api-compatibility"
+    name: "Static website hosting"
+    appliesTo: ["s3"]
+    aws: {fields: ["s3.GetBucketWebsite.IndexDocument", "s3.GetBucketWebsite.ErrorDocument"], sources: ["s3-a34"]}
+    aspects: ["compatibility"]
+    options:
+      object-storage: {state: "differs", basis: "explicit", difference: "the index and error documents exist; Scaleway gives HTTPS on the address of the website (AWS does not), but the address is different", caveat: null, sources: ["s3-s28"]}
+  website-redirects:
+    row: 33
+    group: "api-compatibility"
+    name: "Hosting: redirects"
+    appliesTo: ["s3"]
+    aws: {fields: ["s3.GetBucketWebsite.RoutingRules", "s3.GetBucketWebsite.RedirectAllRequestsTo"], sources: ["s3-a35"]}
+    aspects: ["compatibility"]
+    options:
+      object-storage: {state: "not-assessed", basis: null, difference: "the description of the API has only the two documents, and the glossary mentions routing rules", caveat: null, sources: ["s3-s12", "s3-s28"]}
+  conditional-writes-and-checksums:
+    row: 34
+    group: "api-compatibility"
+    name: "Conditional writes and checksums"
+    appliesTo: ["s3"]
+    aws: {fields: [], sources: ["s3-a36", "s3-a37", "s3-a51"]}
+    aspects: ["compatibility", "durability"]
+    options:
+      object-storage: {state: "differs", basis: "explicit", difference: "If-Match and If-None-Match exist; missing checksums include SHA-512, MD5 and XXHash; the documentation does not describe conditional deletes", caveat: null, sources: ["s3-s23", "s3-s29"]}
+  object-and-bucket-tags:
+    row: 35
+    group: "api-compatibility"
+    name: "Tags of objects and of the bucket"
+    appliesTo: ["s3"]
+    aws: {fields: ["s3.GetBucketTagging"], sources: ["s3-a38", "s3-a39"]}
+    aspects: ["cost", "operations", "security"]
+    options:
+      object-storage: {state: "differs", basis: "explicit", difference: "object 10 to 10; bucket 50 to 10", caveat: null, sources: ["s3-s3", "s3-s13", "s3-s23"]}
+  event-notifications:
+    row: 36
+    group: "events-logs-metrics"
+    name: "Notifications (SNS, SQS, Lambda, EventBridge)"
+    appliesTo: ["s3"]
+    aws: {fields: ["s3.GetBucketNotificationConfiguration"], sources: ["s3-a40"]}
+    aspects: ["compatibility", "operations"]
+    options:
+      object-storage: {state: "absent", basis: "explicit", difference: "the source says so: in development", caveat: null, sources: ["s3-s1"]}
+  request-logs:
+    row: 37
+    group: "events-logs-metrics"
+    name: "Request logs and data events of CloudTrail"
+    appliesTo: ["s3"]
+    aws: {fields: ["s3.GetBucketLogging", "cloudtrail.GetEventSelectors"], sources: ["s3-a41a", "s3-a41b", "s3-a42", "s3-a43"]}
+    aspects: ["operations", "security"]
+    options:
+      object-storage: {state: "differs", basis: "explicit", difference: "logs in Cockpit without the identity and the key, 7 days by default (1-1825); AWS records the identity once turned on", caveat: null, sources: ["s3-s30", "s3-s31"]}
+  configuration-change-record:
+    row: 38
+    group: "events-logs-metrics"
+    name: "Record of changes of the bucket configuration"
+    appliesTo: ["s3"]
+    aws: {fields: [], sources: ["s3-a43"]}
+    aspects: ["operations", "security"]
+    options:
+      object-storage: {state: "absent", basis: "explicit", difference: "the source says so: Object Storage is Not integrated yet with Audit Trail", caveat: null, sources: ["s3-s32"]}
+  metrics-and-alarms:
+    row: 39
+    group: "events-logs-metrics"
+    name: "Metrics and alarms"
+    appliesTo: ["s3"]
+    aws: {fields: ["s3.ListBucketMetricsConfigurations"], sources: ["s3-a44"]}
+    aspects: ["operations"]
+    options:
+      object-storage: {state: "differs", basis: "explicit", difference: "objects, bytes, traffic, response time; no documented metric of 4xx and 5xx errors", caveat: null, sources: ["s3-s30"]}
+  storage-analytics-and-transfer:
+    row: 40
+    group: "events-logs-metrics"
+    name: "Storage Lens, Inventory, Requester Pays, Transfer Acceleration"
+    appliesTo: ["s3"]
+    aws: {fields: ["s3.ListBucketInventoryConfigurations", "s3.GetBucketRequestPayment", "s3.GetBucketAccelerateConfiguration"], sources: ["s3-a45", "s3-a46", "s3-a47", "s3-a48"]}
+    aspects: ["cost", "operations"]
+    options:
+      object-storage: {state: "absent", basis: "list", difference: "not on the list of API requests or of bucket settings; all four", caveat: null, sources: ["s3-s1", "s3-s2"]}
+# end of the generated switches
