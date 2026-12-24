@@ -53,7 +53,7 @@ text:
   milestone: "kamień milowy {milestone}"
   support_by_author: "Ten status wpisał autor; nie porównano go z wydanymi modułami."
   support_axis: "Ocena mówi, czy cel ma daną usługę. Wiersz „infra” mówi, czy infra umie ją wdrożyć."
-  switches_count: "przełączniki używane albo nieodczytane, które u celu nie są takie same: nieodczytane {switches_unread}; bez oceny skutku {switches_without_effect}; o nieznanym stanie {switches_not_assessed}; z warunkiem, który zablokowałby wyjście {switches_blocking_condition}"
+  switches_count: "przełączniki używane albo nieodczytane, które u celu nie są takie same albo mają skutek dla klienta: nieodczytane {switches_unread}; bez oceny skutku {switches_without_effect}; o nieznanym stanie {switches_not_assessed}; z warunkiem, który zablokowałby wyjście {switches_blocking_condition}"
   not_compared_count: "pozycje inwentarza, których nie porównano na poziomie przełączników: {count}"
   switches_not_compared: "Nie porównano na poziomie przełączników."
   own_facts: "Stany, fakty i lista ustawień pochodzą z tego pliku. Nie porównano ich z katalogiem infra."

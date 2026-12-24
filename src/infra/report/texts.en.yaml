@@ -53,7 +53,7 @@ text:
   milestone: "milestone {milestone}"
   support_by_author: "This status was entered by the author and not compared with the released modules."
   support_axis: "The rating says whether the target has the service. The row infra says whether infra can deploy it."
-  switches_count: "settings that are used or were not read, and are not the same at the target: not read {switches_unread}; without an assessed effect {switches_without_effect}; with an unknown state {switches_not_assessed}; with a condition that would block the exit {switches_blocking_condition}"
+  switches_count: "settings that are used or were not read, and are not the same at the target or have an effect on the customer: not read {switches_unread}; without an assessed effect {switches_without_effect}; with an unknown state {switches_not_assessed}; with a condition that would block the exit {switches_blocking_condition}"
   not_compared_count: "rows of the inventory not compared setting by setting: {count}"
   switches_not_compared: "Not compared setting by setting."
   own_facts: "The states, facts and list of settings come from this file. They were not compared with the catalogue of infra."

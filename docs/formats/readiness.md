@@ -37,7 +37,7 @@ The reader checks that a rating fits its proof, not that the proof is true.
 
 ### Settings, gaps and weights
 
-A row of `mapping[].switches` is **open** when its setting is used (`yes`) or was not read (`unknown`) and its state at the chosen option is not `same`. The gaps of a row are those with its resource in `items` and its setting in `switches`. The heaviest of them counts, never their sum; when several lines fit, the strictest one does.
+A row of `mapping[].switches` is **open** when its setting is used (`yes`) or was not read (`unknown`) and at the chosen option its state is not `same`, or its assessment has an impact other than `none` or a `blocksWhen`. So an assessment that contradicts the state `same` needs a gap too. The gaps of a row are those with its resource in `items` and its setting in `switches`. The heaviest of them counts, never their sum; when several lines fit, the strictest one does.
 
 | Open row | Lowest weight |
 | --- | --- |

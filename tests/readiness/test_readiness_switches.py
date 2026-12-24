@@ -80,6 +80,10 @@ REFUSED: list[tuple[str, Change, list[str]]] = [
     # a gap for the same resource and the same setting
     (GAP, {"gaps[3].switches": ["made-up-limits"]}, [f"{ROWS}[0].switch"]),
     (GAP, {"gaps[3].items": ["inv-002"]}, [f"{ROWS}[0].switch", f"{ROWS}[1].switch"]),
+    *(  # the state same, and an assessment that says otherwise
+        (GAP, at("switchAssessments[+]", effect("made-up-names", *said)), [f"{ROWS}[3].switch"])
+        for said in (("blocks",), ("work",), ("changes",), ("none", "Made-up: a condition"))
+    ),
     (GAP, {"gaps[4].items[1]": "inv-006"}, ["mapping[2].switches.status"]),
     (
         GAP,
@@ -143,6 +147,10 @@ ACCEPTED: list[Change] = [
     NO_SERVICE | {"mapping[0].switches": NOT_COMPARED},
     {"switches.made-up-names.appliesTo": ["s3", "lambda"]},
     {"switchAssessments[+]": effect("made-up-names", "none")},
+    {"switchAssessments[+]": effect("made-up-names", "changes"),
+     "gaps[3].switches[+]": "made-up-names"},
+    {"switchAssessments[+]": effect("made-up-names", "blocks"), f"{ROWS}[3]": USED[3] | {
+        "used": "no"}},
     {"switchAssessments[+]": effect("made-up-limits", "unknown")},
     {"switches.made-up-limits.options.object-storage.sources": ["made-up-page"]},
     {"gaps[3].origin": "catalog", "gaps[3].restores": None},
@@ -179,6 +187,11 @@ WEIGHTS: list[tuple[str, str, str | None, str | None, str, Change, str]] = [
     (YES, "differs", "work", WHEN, "no", AGREED, R),
     (YES, "absent", None, None, "no", AGREED, R),
     (UNREAD, "absent", None, None, "no", AGREED, R),
+    # the state same with an effect
+    (YES, "same", "changes", None, "no", AGREED, R),
+    (YES, "same", "none", WHEN, "no", AGREED, R),
+    (YES, "same", "blocks", None, "no", AGREED, B),
+    (UNREAD, "same", "none", WHEN, "yes", AGREED, B),
     # blocks, used: whoever declared what
     *((YES, "absent", "blocks", None, one, AGREED, B) for one in CRITICAL),
     (YES, "not-assessed", "blocks", None, "no", {}, B),
@@ -289,7 +302,14 @@ def test_the_verdict_of_every_combination() -> None:
             expected = "not_assessed"
         elif severity == "blocker":
             expected = "blocked"
-        elif value == "full" and severity == "accept" and (used == "no" or state == "same"):
+        elif (
+            value == "full"
+            and severity == "accept"
+            and (
+                used == "no"
+                or (state == "same" and (impact is None or (impact == "none" and when is None)))
+            )
+        ):
             expected = "feasible"
         assert summarize(made).verdict == expected, (used, state, value, severity)
         left_out = made.mapping[0].model_copy(

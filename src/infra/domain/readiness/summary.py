@@ -53,7 +53,7 @@ class Summary:
     to_confirm: tuple[tuple[str, v.Parameter], ...]  # protections that nobody assessed
     protection_not_applicable: int  # rows of mapping with such a protection, one or more
     parameters_not_assessed: int  # rows without parameters, although they have an equivalent
-    # Rows of settings that are used or were not read, and not the same at the target.
+    # Open rows of settings (SwitchRow.is_open).
     switches_unread: int
     switches_without_effect: int  # nobody assessed what the customer loses
     switches_not_assessed: int  # nobody knows the state at the target

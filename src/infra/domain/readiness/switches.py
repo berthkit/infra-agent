@@ -43,8 +43,10 @@ class SwitchRow:
 
     @property
     def is_open(self) -> bool:
-        """Used or not read, and not the same at the target."""
-        return self.use.used != "no" and (self.fact is None or self.fact.state != "same")
+        """Used or not read, and not the same at the target or with an assessed effect."""
+        effect = self.effect
+        felt = effect is not None and (effect.impact != "none" or effect.blocks_when is not None)
+        return self.use.used != "no" and (self.fact is None or self.fact.state != "same" or felt)
 
 
 def switch_rows(report: m.Readiness) -> Iterator[SwitchRow]:
@@ -177,7 +179,7 @@ def _covered(report: m.Readiness) -> Iterator[Hit]:
         here = (*row.path, "switch")
         gaps = [report.gaps[n] for n in by_item[row.item] & by_switch[row.use.switch]]
         if not gaps:
-            message = "This setting is used or was not read, and it is not the same: add a gap."
+            message = "This setting is used or not read, and differs or has an effect: add a gap."
             yield GAP, here, message
             continue
         declared = critical[row.item]
