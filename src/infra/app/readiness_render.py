@@ -34,6 +34,11 @@ class RenderedReport:
             "protection_not_applicable": counted.protection_not_applicable,
             "resources": counted.resources,
             "unassessed_resources": counted.unassessed_resources,
+            "switches_unread": counted.switches_unread,
+            "switches_without_effect": counted.switches_without_effect,
+            "switches_not_assessed": counted.switches_not_assessed,
+            "switches_blocking_condition": counted.switches_blocking_condition,
+            "not_compared": counted.not_compared,
         }
 
     def text(self, path: str) -> str:
@@ -43,6 +48,10 @@ class RenderedReport:
             f"verdict {counted.verdict}: {counted.rated} rows rated, {counted.not_rated} not "
             f"rated, {counted.outside} outside infra; {counted.unassessed_resources} of "
             f"{counted.resources} resources not assessed\n"
+            f"settings: {counted.switches_unread} not read, {counted.switches_without_effect} "
+            f"without an assessed effect, {counted.switches_not_assessed} in an unknown state, "
+            f"{counted.switches_blocking_condition} with a condition that blocks; "
+            f"{counted.not_compared} rows not compared\n"
             "The report is confidential: it describes a customer account. Do not commit it to a "
             "shared repository.\n"
         )

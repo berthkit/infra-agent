@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import get_args, get_origin
 
 from infra.domain.readiness import models as m
-from infra.domain.readiness import rules
+from infra.domain.readiness import rules, switches
 from infra.domain.readiness import values as v
 
 PAGE = Path(__file__).parents[2] / "docs" / "formats" / "readiness.md"
@@ -77,8 +77,9 @@ def test_the_words_are_the_words_of_the_code() -> None:
 
 def test_every_rule_is_on_both_pages() -> None:
     code = re.compile(r"READINESS-[A-Z]+-\d{3}")
-    known = {x for x in vars(rules).values() if isinstance(x, str) and code.fullmatch(x)}
-    assert len(known) == 9
+    names = [*vars(rules).values(), *vars(switches).values()]
+    known = {x for x in names if isinstance(x, str) and code.fullmatch(x)}
+    assert len(known) == 11
     assert {row[0].strip("`") for row in rows("Rules between the sections")} == known
     index = (PAGE.parents[1] / "codes.md").read_text(encoding="utf-8")
     listed = set(re.findall(r"^\| `(READINESS-[^`]+)` \|", index, flags=re.M))

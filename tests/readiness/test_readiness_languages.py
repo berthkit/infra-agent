@@ -61,6 +61,7 @@ def test_no_english_text_is_left_in_a_polish_report() -> None:
     english, polish = shown
     assert list(polish) == list(english)  # the same places, links and rows
     known = " ".join([str(full().model_dump(mode="json", by_alias=True)), *SAME, *STATEMENTS])
+    known += " Made up protection Made up interface "  # the titles of the groups
     known += str([*view.FIXED.values(), *view.FIXED_DATA.values()])
     same = {text for key, text in polish.items() if key.endswith(".text") and english[key] == text}
     words, allowed = (set(re.findall(r"[A-Za-z][\w-]+", text)) for text in (" ".join(same), known))

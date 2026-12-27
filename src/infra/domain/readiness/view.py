@@ -22,6 +22,7 @@ from pydantic import BaseModel, ConfigDict
 from infra.domain.readiness import models as m
 from infra.domain.readiness import values as v
 from infra.domain.readiness.summary import Summary, Total
+from infra.domain.readiness.switches import SwitchRow, switch_rows
 
 type Span = dict[str, str]
 type Line = list[Span]
@@ -95,6 +96,9 @@ class _View:
     def __init__(self, report: m.Readiness, summary: Summary, texts: Texts) -> None:
         self.report, self.summary, self.texts = report, summary, texts
         self.labels = {item.id: item.label for item in report.inventory.items}
+        self.settings: dict[str, list[SwitchRow]] = {}
+        for row in switch_rows(report):
+            self.settings.setdefault(row.item, []).append(row)
         self.all_compared = bool(report.mapping) and all(map(self.compared, report.mapping))
 
     # --- words and texts ---------------------------------------------------------------
@@ -226,6 +230,14 @@ class _View:
             ("versions", [_plain(versions)]),
             ("priority", [_plain(self.word("Priority", meta.priority))]),
             ("confirm", confirm),
+            (
+                "switches",
+                [
+                    self.say("switches_count", **vars(counted)),
+                    self.say("not_compared_count", count=counted.not_compared),
+                    self.say("own_facts"),
+                ],
+            ),
             ("critical", [critical]),
             ("amount_aws", self.total(counted.source)),
             ("amount_target", self.total(counted.target)),
@@ -252,13 +264,20 @@ class _View:
 
     def gap(self, anchor: str, name: Line, gap: m.Gap) -> Row:
         kinds = [("Parameter" if one in v.PARAMETERS else "Aspect", one) for one in gap.covers]
+        way = [self.text_or(gap.treatment, "no_solution")]
+        if gap.restores is not None:
+            said = self.say("restores" if gap.restores else "restores_not")
+            way.append([*said, self.origin(gap)])
+        if gap.consent is not None:
+            agreed = self.say("consent", date=_day(gap.consent.date))
+            way.append([*agreed, self.origin(gap), *self.sources(gap.consent.sources)])
         return self.row(
             anchor,
             [name, _strong(self.word("Severity", gap.severity)), self.kind("GapKind", gap.kind)],
             self.items(gap.items),
-            [self.kind(group, one) for group, one in kinds],
+            [*(self.kind(group, one) for group, one in kinds), *map(_plain, gap.switches)],
             self.claimed(gap.text, gap),
-            [self.text_or(gap.treatment, "no_solution")],
+            way,
         )
 
     def nothing(self, compared: bool) -> Line:
@@ -400,6 +419,7 @@ class _View:
         blocks = [_block(lines=[self.say("definition"), self.say("support_axis")])]
         for row in self.report.mapping:
             compared = self.compared(row)
+            has_table = not isinstance(row.switches, m.NotCompared)
             region = row.target_region or self.report.meta.target_region
             weaker = [self.kind("Aspect", one) for one in row.weaker]
             facts: list[tuple[str, Cell]] = [
@@ -411,6 +431,7 @@ class _View:
                 ("weaker", weaker or [self.nothing(compared)]),
                 ("differences", self.differences(row.differences, compared)),
                 ("parameters", self.parameters(row.parameters)),
+                ("switches", [self.say("own_facts" if has_table else "switches_not_compared")]),
             ]
             for other in row.alternatives:
                 has_states = not isinstance(other.parameters, m.NotAssessed)
@@ -430,7 +451,55 @@ class _View:
                 facts.append(("other_target", cell))
             title = f"{row.item} ({self.labels.get(row.item, '')})"
             blocks.append(self.facts(facts, title, f"map-{row.item}"))
+            blocks += self.switches(row.item)
         return blocks
+
+    def switches(self, item: str) -> Iterable[Block]:
+        """A table for each group of settings. The title of a group is its identifier, because
+        the file has no text for one."""
+        groups: dict[str, list[Row]] = {}
+        rows = self.settings.get(item, [])
+        for row in sorted(rows, key=lambda row: row.switch.row if row.switch else 0):
+            group = row.switch.group if row.switch else ""
+            groups.setdefault(group, []).append(self.switch(row))
+        for group, shown in groups.items():
+            title = group.replace("-", " ").capitalize()
+            head = map(self.label, ("setting", "used", "target", "effect"))
+            yield _block(title, (), head, shown)
+
+    def switch(self, row: SwitchRow) -> Row:
+        """One setting: what stands in the facts of the file, and what the customer loses or
+        that nobody assessed it. The use and the state of an open row are strong."""
+        mark = _strong if row.is_open else _plain
+        name, state = [_strong(row.use.switch)], []
+        if row.switch is not None:
+            origin = self.origin(row.switch)
+            aspects = ", ".join(self.word("SwitchAspect", one) for one in row.switch.aspects)
+            name += [self.free(row.switch.name, origin), _plain(aspects)]
+            name.append(self.sources(row.switch.aws_sources, fact=True))
+            if row.fact is not None:
+                state.append(mark(self.word("SwitchState", row.fact.state)))
+                if row.fact.basis is not None:
+                    state.append([_span("note", self.word("SwitchBasis", row.fact.basis))])
+                if row.fact.difference is not None:
+                    state.append(self.free(row.fact.difference, origin))
+                if row.fact.caveat is not None:
+                    state.append([*self.say("caveat"), *self.free(row.fact.caveat, origin)])
+                state.append(self.sources(row.fact.sources, fact=True))
+        used = [[*mark(self.word("Used", row.use.used)), self.origin(row.use)]]
+        if row.use.sources:
+            used.append(self.sources(row.use.sources, fact=True))
+        effect = [self.say("effect_not_assessed")]
+        if row.assessment is not None and row.effect is not None:
+            note = self.origin(row.assessment)
+            effect = [
+                [*self.say("gives"), *self.free(row.assessment.gives, note)],
+                [*self.say("loses"), *self.free(row.effect.loses, note)],
+                self.kind("Impact", row.effect.impact),
+            ]
+            if row.effect.blocks_when is not None:
+                effect.append([*self.say("blocks_when"), *self.free(row.effect.blocks_when, note)])
+        return self.row("", name, used, state, effect)
 
     def rating(self, found: m.Equivalent | m.NotAssessed) -> Cell:
         return self.either(

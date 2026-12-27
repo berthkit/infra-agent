@@ -8,6 +8,7 @@ from typing import Any, Literal, get_args
 import grimp
 import pytest
 from pydantic import TypeAdapter
+from test_readiness_check import data, findings, written
 
 import infra.domain.catalog
 import infra.domain.spec
@@ -16,7 +17,7 @@ from infra.cli.main import main
 from infra.domain.catalog import models as catalog
 from infra.domain.catalog.sizes import SIZES
 from infra.domain.readiness import values as v
-from infra.domain.readiness.models import DataClass, Meta
+from infra.domain.readiness.models import DataClass, Meta, Switch, SwitchOption
 from infra.domain.spec.components import COMPONENT_MODELS
 from infra.domain.spec.models import DataClass as SpecDataClass
 
@@ -91,6 +92,38 @@ def test_the_words_shared_with_the_catalogue() -> None:
     fields = [m.model_fields["type"] for m in COMPONENT_MODELS if "type" in m.model_fields]
     types = {word for field in fields for word in get_args(field.annotation)}
     assert types and words(v.Component) == types | {"service"}
+    setting, state = catalog.Switch.model_fields, catalog.SwitchOption.model_fields
+    assert words(v.SwitchState) == words(state["state"].annotation)
+    assert words(v.SwitchBasis) == words(get_args(state["basis"].annotation)[0])
+    assert words(v.SwitchAspect) == words(catalog.SwitchAspect) != words(v.Aspect)
+    # The fields of a setting too: the field aws of the catalogue is awsSources here.
+    assert set(SwitchOption.model_fields) == set(state)
+    assert set(Switch.model_fields) == {*setting} - {"aws"} | {"aws_sources", "origin"}
+
+
+def test_the_settings_of_the_catalogue_fit_the_report() -> None:
+    """All of them with one gap and no assessment, so no limit or known form stops a fact."""
+    [found] = [one for one in load_catalogs().values() if one.switches]
+    changed = data()
+    changed["switches"] = {
+        key: {
+            **{"row": one.row, "group": one.group, "name": one.name, "origin": "catalog"},
+            **{"appliesTo": [*one.applies_to], "aspects": [*one.aspects]},
+            "awsSources": [*one.aws.sources],
+            "options": {name: option.model_dump() for name, option in one.options.items()},
+        }
+        for key, one in found.switches.items()
+        if "s3" in one.applies_to
+    }
+    names = list(changed["switches"])
+    assert len(names) >= 40
+    for key, source in found.sources.items():
+        changed["sources"][key] = {**source.model_dump(mode="json", exclude_none=True)}
+    unread = {"used": "unknown", "origin": "manual", "sources": []}
+    changed["mapping"][0]["switches"]["rows"] = [{**unread, "switch": name} for name in names]
+    changed["switchAssessments"] = []
+    changed["gaps"][3]["switches"], changed["gaps"][5]["switches"] = names, []
+    assert findings(written(changed)) == []
 
 
 def test_the_ratings_are_those_of_the_catalogue() -> None:

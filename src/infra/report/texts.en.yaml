@@ -53,6 +53,18 @@ text:
   milestone: "milestone {milestone}"
   support_by_author: "This status was entered by the author and not compared with the released modules."
   support_axis: "The rating says whether the target has the service. The row infra says whether infra can deploy it."
+  switches_count: "settings that are used or were not read, and are not the same at the target or have an effect on the customer: not read {switches_unread}; without an assessed effect {switches_without_effect}; with an unknown state {switches_not_assessed}; with a condition that would block the exit {switches_blocking_condition}"
+  not_compared_count: "rows of the inventory not compared setting by setting: {count}"
+  switches_not_compared: "Not compared setting by setting."
+  own_facts: "The states, facts and list of settings come from this file. They were not compared with the catalogue of infra."
+  effect_not_assessed: "The effect on the customer was not assessed in this report."
+  gives: "What it gives:"
+  loses: "What the customer loses:"
+  blocks_when: "It blocks the exit when:"
+  caveat: "Note:"
+  restores: "Declared: this restores the function and the control."
+  restores_not: "Declared: this does not restore the function and the control."
+  consent: "The customer accepted this gap on {date}."
   other_target: "{provider}, outside infra"
   # Data, costs and plan.
   each_period: "{amount} each {period}"
@@ -112,6 +124,7 @@ label:
   differences: "Differences"
   downtime: "Tolerated downtime"
   duration: "Duration"
+  effect: "Effect on the customer"
   ends: "Ends"
   equivalent: "Rating"
   expected: "Expected evidence"
@@ -150,11 +163,13 @@ label:
   rollback: "Way back"
   scenario: "Scenario"
   service: "Service"
+  setting: "Setting"
   severity: "Weight"
   state_of: "State of"
   step: "Step"
   stores: "Moving the data"
   sum: "Sum"
+  switches: "Settings"
   target: "Target"
   tested: "Test"
   text: "Description"
@@ -162,6 +177,7 @@ label:
   treatment: "Way out"
   unassessed: "Listed, not assessed"
   until: "Until"
+  used: "Use"
   versions: "Versions of infra and its catalogue"
   volume: "Volume of data"
   weaker: "Weaker aspects"
@@ -183,7 +199,12 @@ words:
   Parameter: {size: "size", high-availability: "high availability", backups: "backups", encryption: "encryption", private-network: "private network", versions: "versions", limits: "limits"}
   ParameterState: {same: "same", differs: "differs", absent: "absent", not-assessed: "to be confirmed, not assessed", not-applicable: "not applicable"}
   Aspect: {availability: "availability", durability: "durability", outside-infra: "outside infra", security: "security"}
-  GapKind: {no_equivalent: "no equivalent", capability_difference: "difference in capability", field_unsupported: "unsupported field", tool_not_supported_yet: "not supported by infra yet", data_residency: "place of the data", operational: "operations", contractual: "contract"}
+  SwitchState: {same: "same", differs: "differs", absent: "absent", not-assessed: "to be confirmed, not assessed"}
+  SwitchBasis: {explicit: "the page says so", list: "not on the full list of the provider"}
+  SwitchAspect: {availability: "availability", compatibility: "compatibility", cost: "cost", durability: "durability", operations: "operations", scaling: "scaling", security: "security"}
+  Used: {"yes": "used", "no": "not used", unknown: "not read"}
+  Impact: {none: "nothing changes", changes: "the way of working changes", work: "needs work", blocks: "blocks the exit", unknown: "effect unknown"}
+  GapKind: {no_equivalent: "no equivalent", capability_difference: "difference in capability", field_unsupported: "unsupported field", tool_not_supported_yet: "not supported by infra yet", data_residency: "place of the data", operational: "operations", contractual: "contract", not_compared: "not compared"}
   Severity: {blocker: "blocker", redesign: "redesign", accept: "to be accepted"}
   CopyMethod: {object_copy: "copy of objects", dump_restore: "dump and restore", other: "other"}
   Verification: {manifest: "manifest", row_counts_checksums: "row counts and checksums"}

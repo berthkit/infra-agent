@@ -40,6 +40,12 @@ def data() -> Any:
     return parse(TEXT, "r.yaml").data
 
 
+def unused() -> Any:
+    """The rows of settings of the first resource, none of them used."""
+    rows = data()["mapping"][0]["switches"]["rows"]
+    return [{**row, "used": "no", "sources": ["made-up-export"]} for row in rows]
+
+
 def test_the_made_up_report_passes() -> None:
     report, found, _ = check_readiness(TEXT, "r.yaml")
     assert found == [] and report is not None
@@ -179,6 +185,33 @@ def test_a_key_of_a_map_is_checked_and_not_repeated(section: str) -> None:
     assert "CANARY" not in found.model_dump_json()
 
 
+def test_a_key_of_a_setting_and_of_its_option_is_hidden() -> None:
+    changed = data()
+    switches = changed["switches"]
+    switches["123456789012"] = switches["made-up-names"]
+    options = switches["made-up-locks"]["options"]
+    options["123456789012"] = options["object-storage"]
+    found = [f for f in findings(written(changed)) if f.code == "READINESS-REDACTION-001"]
+    assert fields(found) == ["switches.<key>.options.<key>", "switches.<key>"]
+    assert "123456789012" not in str([f.model_dump_json() for f in findings(written(changed))])
+    switches["123456789012"] = {**switches["made-up-names"], "options": {"1_2": {}}}
+    assert "123456789012" not in str([f.model_dump_json() for f in findings(written(changed))])
+
+
+def test_a_file_without_settings_is_a_finding_of_the_schema() -> None:
+    changed = data()
+    del changed["switches"], changed["switchAssessments"]
+    for row in changed["mapping"]:
+        del row["switches"]
+    for gap in changed["gaps"]:
+        del gap["switches"], gap["restores"], gap["consent"]
+    found = findings(written(changed))
+    assert {(f.code, f.message) for f in found} == {(SCHEMA, "This field is required.")}
+    assert {"switches", "switchAssessments", "mapping[0].switches", "gaps[0].consent"} <= set(
+        map(str, fields(found))
+    )
+
+
 @pytest.mark.parametrize("extra", ["&a ", "!!str ", "*a #"])
 def test_yaml_constructs_are_refused(extra: str) -> None:
     [found] = findings(TEXT.replace('reportId: "', f'reportId: {extra}"', 1))
@@ -223,7 +256,7 @@ def test_the_order_of_lists_and_keys_changes_nothing() -> None:
 def test_a_file_near_the_limit_is_checked_in_time() -> None:
     changed = data()
     gap = changed["gaps"][2]  # the rules need the three gaps of the fixture
-    changed["gaps"] += [{**gap, "id": f"gap-{n}", "text": "x" * 250} for n in range(1997)]
+    changed["gaps"] += [{**gap, "id": f"gap-{n}", "text": "x" * 200} for n in range(1994)]
     text = written(changed)
     assert 900_000 < len(text) < 1 << 20
     start = time.monotonic()
@@ -238,3 +271,30 @@ def test_a_file_near_the_limit_is_checked_in_time() -> None:
         "gaps",
         "sources",
     ]
+
+
+def test_many_gaps_with_many_settings_are_checked_in_time() -> None:
+    """Gaps that each name 2000 resources and 2000 settings: findings, not hours."""
+    changed = data()
+    names = [f"n{n}" for n in range(2000)]
+    setting = {**changed["switches"]["made-up-copies"], "name": "x", "group": "x"}
+    changed["switches"] = dict.fromkeys(names, setting)
+    changed["switchAssessments"] = []
+    unread = {"used": "unknown", "origin": "customer", "sources": []}
+    changed["mapping"][0]["switches"]["rows"] = [{**unread, "switch": name} for name in names]
+    gap = {**changed["gaps"][3], "items": ["inv-001", *names[1:]], "switches": names}
+    changed["gaps"][3:] = [
+        *[{**gap, "id": f"many-{n}"} for n in range(7)],
+        {**changed["gaps"][4], "items": [f"inv-00{n}" for n in range(1, 6)]},
+    ]
+    text = written(changed)
+    assert 900_000 < len(text) < 1 << 20
+    start = time.monotonic()
+    found = findings(text)
+    assert time.monotonic() - start < 60
+    assert {f.code for f in found} == {"READINESS-REF-001"} and len(found) == 7 * 1999
+
+
+def test_a_file_nested_too_deep_is_a_finding() -> None:
+    [found] = findings(TEXT.replace("switches: []", f"switches: {'[' * 40}{']' * 40}", 1))
+    assert "must not nest deeper than" in found.message

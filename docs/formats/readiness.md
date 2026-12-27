@@ -17,21 +17,40 @@ The data of a readiness report: what an organization runs on AWS, what stands in
 
 ## Rules between the sections
 
-What to do about each code is in [codes](../codes.md#readiness-codes). The field of a finding shows `<key>` in place of a key of `differences` or `sources`.
+What to do about each code is in [codes](../codes.md#readiness-codes). The field of a finding shows `<key>` in place of a key of a map.
 
 | Code | Rule |
 | --- | --- |
 | `READINESS-REDACTION-001` | no value, key or comment holds an identifier of the account, see [below](#identifiers-that-the-reader-finds) |
 | `READINESS-REF-001` | an id, a `seq`, and a resource or service in a list with one row for each, stands once; what an id points at exists; every resource has one row in `mapping` |
-| `READINESS-SOURCE-001` | a source is named by every `fact`, amount, `dataVolume` and rating, and by every parameter in the state `same`, `differs` or `absent`; `method: "billing"` has `origin: "customer"`; `mode: "manual"` excludes `origin: "tool"`; the origins `tool` and `catalog` need `toolVersion` and `catalogVersion` |
+| `READINESS-SOURCE-001` | a source is named by every `fact`, amount, `dataVolume` and rating, and by every parameter and every option of a setting in the state `same`, `differs` or `absent`; `method: "billing"` has `origin: "customer"`; `mode: "manual"` excludes `origin: "tool"`; the origins `tool` and `catalog` need `toolVersion` and `catalogVersion` |
 | `READINESS-EQUIVALENT-001` | the proof of a rating, of the chosen option and of each alternative. `full`: a `targetService`, no difference of the kind `fact`, no `weaker` aspect, assessed parameters, all of them `same`; only `size`, `versions` and `limits` may be `not-applicable`. `partial`: a `targetService` and at least one difference of the kind `fact` |
-| `READINESS-GAP-001` | a gap for the same resource exists: of the kind `no_equivalent` for the rating `none`; with the parameter in `covers` when `encryption`, `private-network`, `backups` or `high-availability` is `absent`; with the aspect in `covers` for each entry of `weaker` |
+| `READINESS-GAP-001` | a gap for the same resource exists: of the kind `no_equivalent` for the rating `none`; with the parameter in `covers` when `encryption`, `private-network`, `backups` or `high-availability` is `absent`; with the aspect in `covers` for each entry of `weaker`; with the setting in `switches` for each [open row](#settings-gaps-and-weights); of the kind `not_compared` for a resource with `not_compared` |
+| `READINESS-SWITCH-001` | the [settings](#settings) of a resource: each setting of its service has one row, and the chosen `option` is one of theirs; `not_compared` stands only without such settings, without an `option` or with the rating `none`; `yes` and `no` have a source and `unknown` has none; the impact `none` belongs to the state `same` only, `unknown` to `not-assessed` only |
+| `READINESS-WEIGHT-001` | the heaviest gap of an open row has at least the [lowest weight](#settings-gaps-and-weights); a gap `not_compared` is never `accept`; `restores` and `consent` have a value only in a gap of the origin `manual` or `customer` |
 | `READINESS-OPTION-001` | `priority` as the reason needs a declared `meta.priority`; `author` always needs a text, `default` when a priority is declared; without an `option`, `weaker` and `alternatives` are empty |
 | `READINESS-COST-001` | a row of `cost.source` has either `item` or `awsService`; a service and its own resources never both have a row; all amounts of `cost.source`, and all of `cost.target`, have one currency |
 | `READINESS-PLAN-001` | at most one point of no return; in a plan with a `cutover` it is the `cutover`; a step requires earlier steps only; `stores` names no other step as that point |
 | `READINESS-EVIDENCE-001` | `tested` is `true` exactly when a test has the result `verified` |
 
 The reader checks that a rating fits its proof, not that the proof is true.
+
+### Settings, gaps and weights
+
+A row of `mapping[].switches` is **open** when its setting is used (`yes`) or was not read (`unknown`) and at the chosen option its state is not `same`, or its assessment has an impact other than `none` or a `blocksWhen`. So an assessment that contradicts the state `same` needs a gap too. The gaps of a row are those with its resource in `items` and its setting in `switches`. The heaviest of them counts, never their sum; when several lines fit, the strictest one does.
+
+| Open row | Lowest weight |
+| --- | --- |
+| no assessment, the impact `unknown` or the state `not-assessed` | `redesign` |
+| `changes` or `work` | `redesign`; `accept` under the conditions below |
+| `blocks`, used | `blocker`; `redesign` when one of the gaps has `restores: true` and a `treatment` |
+| `blocks`, or any impact with `blocksWhen`, not read | the same; `redesign` is also enough when the customer declared `criticalFunction: no` (`origin: customer`) |
+
+`accept` needs all of these: the `consent` of the customer in each gap of the row, a used setting, the state `differs` or `absent`, the impact `changes` or `work`, and `blocksWhen: null`.
+
+**`infra` checks the file against itself, not against its catalogue.** The states, the facts and the list of settings are those of the file, and the report says so on its first page and beside the facts. Whether a `treatment` really restores the function is for a person to check: `restores` is a declaration, and the report shows it as one.
+
+**Two parts of a file.** The deterministic part is the report without `switchAssessments`, without the gaps of the origin `manual` or `customer`, and without the sources that only those two parts name. Compare it in one canonical form, not as a range of bytes. Assessments and gaps added by a person leave it as it was.
 
 ### Identifiers that the reader finds
 
@@ -45,7 +64,7 @@ Three groups of four digits with spaces or `-` between them are always read as t
 
 `infra` computes the first page and never reads it from the file.
 
-- **Verdict**, the first that fits: `not_assessed` when no resource has a rating; `blocked` with a gap `blocker`; `feasible_with_changes` with a rating `partial` or `none`, or a gap `redesign`; `feasible` when **every** resource has `full`; `not_assessed` in every other case. It always comes with the number of resources without a rating, the number that is `outside`, and the share of `inventory.unassessed`.
+- **Verdict**, the first that fits: `not_assessed` when no resource has a rating; `blocked` with a gap `blocker`; `feasible_with_changes` with a rating `partial` or `none`, or a gap `redesign`; `feasible` when **every** resource has `full`, no row of settings is [open](#settings-gaps-and-weights) and no resource has `not_compared`; with one of them `feasible_with_changes`, also with the consent of the customer; `not_assessed` in every other case. It always comes with the number of resources without a rating, the number that is `outside`, the share of `inventory.unassessed`, and the counts of open rows: not read, without an assessed effect, in the state `not-assessed` and with `blocksWhen`, and of resources with `not_compared`.
 - **Sums** of each side, for each currency and period on its own, without conversion. A sum is `complete` only when every resource has a known amount in one period, and one-off costs have one currency; else it is `partial`, or `unknown` when no amount is known. `inventory.unassessed` is in no sum but that of a whole service. There is no difference between the sides.
 
 ## Values
@@ -53,7 +72,7 @@ Three groups of four digits with spaces or `-` between them are always read as t
 | Value | Form |
 | --- | --- |
 | text | one line in any language, 1 to 1000 characters; spaces other than the plain one, control, invisible and direction characters and more than 4 combining marks in a row are refused; a character newer than the Unicode version of the Python that runs `infra` is refused too |
-| id | 1 to 63 lowercase letters, digits and `-`, not starting with `-`; also the keys of `differences` and `sources` |
+| id | 1 to 63 lowercase letters, digits and `-`, not starting with `-`; also the keys of `differences`, `sources`, `switches` and the `options` of a setting |
 | date | a day without quotes and without a time: `2026-11-02` |
 | amount | text of digits with at most 4 after the point: `"100.00"` |
 | digest | SHA-256, 64 lowercase hex digits |
@@ -77,8 +96,10 @@ A name in *italics* is a list of [words](#words). `origin`, `claim` and `sources
 | `format` | `infra.readiness/v0` |
 | `meta`, `scope`, `inventory`, `mapping`, `gaps`, `dataAndState`, `cost`, `evidence`, `limitations`, `attestation` | sections below |
 | `differences` | map from an id to `{kind, text, sources}`: each difference used in `mapping`, a `fact` of the target or a `boundary` of `infra` (*DifferenceKind*) |
+| `switches` | map from an id to a [setting](#settings) |
 | `exitPlan`, `testPlan` | sections below, or not assessed |
 | `sources` | map from an id to `{title, ref, read, via}`: a text, a [ref](#values), the date of reading and *Via*, which is optional |
+| `switchAssessments` | [assessments](#settings) of settings, written by a person; `infra` writes `[]` |
 
 ### `meta`
 
@@ -147,6 +168,14 @@ One row for each resource, also for one without an assessment.
 | `parameters` | `rows` `{parameter, state, reason, sources}` with *Parameter* and *ParameterState*, or not assessed. **Every parameter stands once.** `not-assessed` and `not-applicable` need a `reason` |
 | `alternatives` | `{id, targetService, equivalent, differences, parameters, sources}`: the options that were not chosen |
 | `otherTargets` | `{provider, targetService, equivalent, toolScope: "outside"}`: another provider, e.g. `provider-b` |
+| `switches` | `{status: "assessed", rows}` with rows `{switch, used, origin, sources}`: a [setting](#settings) and *Used*; or `{status: "not_compared"}` |
+
+### Settings
+
+The facts of a setting of an AWS service stand once in `switches`, whether a resource uses it stands in `mapping`, and what the customer loses in `switchAssessments`.
+
+- **Facts:** `{row, group, name, appliesTo, aspects, awsSources, options, origin}`: the place in the table (1 to 1000), the id of its group, a text, ids of AWS services, *SwitchAspect*, sources of the AWS side, and a map from the id of an option to `{state, basis, difference, caveat, sources}` with *SwitchState*, *SwitchBasis* or `null`, and two texts or `null`. The report shows the option that was chosen.
+- **Assessments:** `{switch, gives, options, origin: "manual", claim: "assessment"}`: what the setting gives, and for each option `{option, loses, impact, blocksWhen}`: a text, *Impact*, and the condition under which it blocks the exit, or `null`.
 
 ### Support by infra
 
@@ -166,6 +195,9 @@ One row for each resource, also for one without an assessment.
 | `text` | what is missing |
 | `severity` | *Severity* |
 | `treatment` | text of the author, or `null` when no solution is known |
+| `switches` | ids of the [settings](#settings) the gap is about |
+| `restores` | whether `treatment` restores the function and the control, or `null` when nobody declared it |
+| `consent` | `{date, sources}` with at least one source: the customer accepts the gap; or `null` |
 | `origin`, `claim`, `sources` | of the row |
 
 ### `dataAndState`
@@ -242,7 +274,12 @@ What to test. This is not a proof of a test.
 | *Parameter* | `size`, `high-availability`, `backups`, `encryption`, `private-network`, `versions`, `limits` |
 | *ParameterState* | `same`, `differs`, `absent`, `not-assessed`, `not-applicable` |
 | *Aspect* | `availability`, `durability`, `outside-infra`, `security` |
-| *GapKind* | `no_equivalent`, `capability_difference`, `field_unsupported`, `tool_not_supported_yet`, `data_residency`, `operational`, `contractual` |
+| *SwitchState* | `same`, `differs`, `absent`, `not-assessed` |
+| *SwitchBasis* | `explicit` (the page says so), `list` (missing from a complete list of the provider) |
+| *SwitchAspect* | `availability`, `compatibility`, `cost`, `durability`, `operations`, `scaling`, `security` |
+| *Used* | `yes`, `no`, `unknown` |
+| *Impact* | `none`, `changes`, `work`, `blocks`, `unknown` |
+| *GapKind* | `no_equivalent`, `capability_difference`, `field_unsupported`, `tool_not_supported_yet`, `data_residency`, `operational`, `contractual`, `not_compared` |
 | *Severity* | `blocker`, `redesign`, `accept` |
 | *CopyMethod* | `object_copy`, `dump_restore`, `other` |
 | *Verification* | `manifest`, `row_counts_checksums` |
