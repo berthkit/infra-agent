@@ -177,6 +177,8 @@ _POINTS_AT: Final = {
     "aws_sources": "source",
     "switch": "switch",
     "switches": "switch",
+    "condition": "difference",
+    "conditions": "difference",
 }
 _NOWHERE: Final = {
     "item": "No resource in inventory.items has this id. Correct it, or add the resource.",
@@ -243,6 +245,8 @@ def _identifiers(report: m.Readiness) -> Iterator[Hit]:
                 message = "The setting has no such option in switches. Correct it, or add it."
                 yield REF, (*path, number, "option"), message
     for index, row in enumerate(report.mapping):
+        conditions = [one.condition for one in row.conditions]
+        once.append((("mapping", index, "conditions"), "condition", conditions))
         used = {row.option}  # the chosen option is no alternative to itself
         for number, other in enumerate(row.alternatives):
             if other.id in used:
@@ -287,7 +291,7 @@ def _needs_source(row: m.Model) -> bool:
         return row.kind == "fact"
     if isinstance(row, m.ParameterRow | m.SwitchOption):
         return row.state in {"same", "differs", "absent"}
-    return isinstance(row, (m.KnownAmount, m.DataVolume, m.Equivalent))
+    return isinstance(row, (m.KnownAmount, m.DataVolume, m.Equivalent, m.AspectEffect))
 
 
 def _sources(report: m.Readiness) -> Iterator[Hit]:
@@ -296,9 +300,17 @@ def _sources(report: m.Readiness) -> Iterator[Hit]:
         if _needs_source(row) and not getattr(row, "sources", ()):
             message = (
                 "This value needs a source: a fact, an amount, a volume, a rating and a compared "
-                "parameter or setting name at least one entry of sources."
+                "parameter, setting or aspect name at least one entry of sources."
             )
             yield SOURCE, (*path, "sources"), message
+        if isinstance(row, m.Condition) and (row.met == "unknown") == bool(row.sources):
+            message = "The values yes and no need a source, and unknown has none."
+            yield SOURCE, (*path, "sources"), message
+        if isinstance(row, m.ProtectionEffect):
+            carried = (row.effect == "loss", row.effect == "neutral")
+            if carried != (bool(row.differences), bool(row.sources)):
+                message = "loss has differences and no sources, neutral the reverse, unknown none."
+                yield SOURCE, (*path, "effect"), message
         origin = getattr(row, "origin", None)
         if origin == "tool" and meta.mode == "manual":
             message = "A report with the mode manual has no value from the tool. Correct one."
@@ -314,6 +326,13 @@ def _sources(report: m.Readiness) -> Iterator[Hit]:
 
 
 # --- ratings and gaps ---------------------------------------------------------------------
+
+
+def _protections(option: m.Mapping | m.Alternative) -> Iterator[tuple[str, m.ProtectionEffect]]:
+    for name in m.Profile.model_fields:
+        effect = getattr(getattr(option, "profile", None), name, None)
+        if isinstance(effect, m.ProtectionEffect):
+            yield name, effect
 
 
 def _proof(report: m.Readiness, path: DataPath, option: m.Mapping | m.Alternative) -> Iterator[Hit]:
@@ -340,6 +359,10 @@ def _proof(report: m.Readiness, path: DataPath, option: m.Mapping | m.Alternativ
     if isinstance(option, m.Mapping) and option.weaker:
         message = "The rating full excludes a weaker aspect. Write partial."
         yield EQUIVALENT, (*path, "weaker"), message
+    for aspect, effect in _protections(option):
+        if effect.effect != "neutral":
+            message = "The rating full excludes a loss or an unknown effect of a protection."
+            yield EQUIVALENT, (*path, "profile", aspect, "effect"), message
     if isinstance(option.parameters, m.NotAssessed):
         message = "The rating full needs the state of every parameter. Assess them or the rating."
         yield EQUIVALENT, (*path, "parameters", "status"), message
@@ -398,6 +421,8 @@ def _gaps(report: m.Readiness) -> Iterator[Hit]:
 
 def _options(report: m.Readiness) -> Iterator[Hit]:
     declared = report.meta.priority != "undeclared"
+    service_of = {item.id: item.aws_service for item in report.inventory.items}
+    sets: dict[tuple[str, str], set[str]] = {}
     for index, row in enumerate(report.mapping):
         path, reason = ("mapping", index), row.option_reason
         if reason.value == "priority" and not declared:
@@ -411,7 +436,36 @@ def _options(report: m.Readiness) -> Iterator[Hit]:
                 "despite a priority, need a text."
             )
             yield OPTION, (*path, "optionReason", "text"), message
-        for name in ("weaker", "alternatives"):
+        unmet = any(one.met == "no" for one in row.conditions)
+        if reason.value == "priority" and unmet:
+            message = (
+                "The resource does not meet a condition of this option, so the priority is no "
+                "reason for it. Name another reason, or another option."
+            )
+            yield OPTION, (*path, "optionReason", "value"), message
+        named = set(row.differences)
+        for number, one in enumerate(row.conditions):
+            found = report.differences.get(one.condition)
+            fits = found is None or (one.condition in named and found.kind == "fact")
+            if row.option is not None and not fits:
+                message = "A condition is a fact that stands in differences of the same row."
+                yield OPTION, (*path, "conditions", number, "condition"), message
+        for aspect, effect in _protections(row):
+            for number, key in enumerate(effect.differences):
+                if key in report.differences and key not in named:
+                    message = "A profile names only what stands in differences of the same row."
+                    yield OPTION, (*path, "profile", aspect, "differences", number), message
+        if row.option is None and row.profile is not None:
+            yield OPTION, (*path, "profile"), "Without an option of the catalogue write null."
+        if row.option is not None and row.item in service_of:
+            mine = {one.condition for one in row.conditions}
+            if sets.setdefault((service_of[row.item], row.option), mine) != mine:
+                message = (
+                    "An earlier resource of this service has other conditions for the same "
+                    "option. Write the same list in both rows."
+                )
+                yield OPTION, (*path, "conditions"), message
+        for name in ("weaker", "alternatives", "conditions"):
             if row.option is None and getattr(row, name):
                 message = "Without an option of the catalogue this list is empty."
                 yield OPTION, (*path, name), message

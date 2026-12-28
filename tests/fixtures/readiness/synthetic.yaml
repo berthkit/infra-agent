@@ -217,6 +217,8 @@ mapping:
     targetService: "Object Storage"
     option: "object-storage"
     optionReason: {value: "priority", text: null}
+    conditions: []
+    profile: null
     weaker: []
     equivalent:
       status: "assessed"
@@ -251,6 +253,8 @@ mapping:
     targetService: "Object Storage"
     option: null
     optionReason: {value: "author", text: "Made-up: nobody asked about these buckets yet"}
+    conditions: []
+    profile: null
     weaker: []
     equivalent: {status: "not_assessed", reason: "no_access"}
     supported: {status: "after_parameter_change", module: "scaleway/bucket",
@@ -264,6 +268,19 @@ mapping:
     targetService: "Managed Database for PostgreSQL"
     option: "managed-postgres"
     optionReason: {value: "priority", text: null}
+    conditions:
+      - {condition: "made-up-one-zone", met: "yes", origin: "customer", sources: ["made-up-interview"]}
+    profile:
+      origin: "catalog"
+      claim: "assessment"
+      compatibility:
+        {effect: "loss", text: "Made-up: some queries change.", sources: ["made-up-page"]}
+      migration: {effect: "neutral", text: "Made-up: a dump is enough.", sources: ["made-up-page"]}
+      operations: {effect: "gain", text: "Made-up: fewer updates.", sources: ["made-up-page"]}
+      scaling: {effect: "loss", text: "Made-up: no larger node.", sources: ["made-up-page"]}
+      security: {effect: "loss", differences: ["made-up-no-disk-key"], sources: []}
+      durability: {effect: "unknown", differences: [], sources: []}
+      availability: {effect: "loss", differences: ["made-up-one-zone"], sources: []}
     weaker: []
     equivalent:
       status: "assessed"
@@ -314,6 +331,9 @@ mapping:
     targetRegion: "fr-par"
     option: "managed-postgres"
     optionReason: {value: "default", text: "Made-up: no option fits the priority better"}
+    conditions:
+      - {condition: "made-up-fixed-size", met: "no", origin: "customer", sources: ["made-up-interview"]}
+    profile: null
     weaker: ["availability"]
     equivalent:
       status: "assessed"
@@ -331,6 +351,9 @@ mapping:
     targetService: "VPC and Private Networks"
     option: "private-networks"
     optionReason: {value: "priority", text: null}
+    conditions:
+      - {condition: "made-up-one-zone", met: "unknown", origin: "customer", sources: []}
+    profile: null
     weaker: []
     equivalent:
       status: "assessed"
@@ -348,6 +371,8 @@ mapping:
     targetService: null
     option: null
     optionReason: {value: "author", text: "Made-up: the author found no service of this kind"}
+    conditions: []
+    profile: null
     weaker: []
     equivalent:
       status: "assessed"
@@ -373,6 +398,7 @@ gaps:
     claim: "fact"
     sources: ["made-up-page"]
     switches: []
+    conditions: []
     restores: null
     consent: null
   - id: "gap-002"
@@ -386,6 +412,7 @@ gaps:
     claim: "assessment"
     sources: ["made-up-page"]
     switches: []
+    conditions: []
     restores: null
     consent: null
   - id: "gap-003"
@@ -399,6 +426,7 @@ gaps:
     claim: "assessment"
     sources: ["made-up-page"]
     switches: []
+    conditions: []
     restores: null
     consent: null
   - id: "gap-004"
@@ -412,6 +440,7 @@ gaps:
     claim: "assessment"
     sources: []
     switches: ["made-up-copies", "made-up-limits"]
+    conditions: []
     restores: false
     consent: null
   - id: "gap-005"
@@ -425,6 +454,7 @@ gaps:
     claim: "assessment"
     sources: []
     switches: []
+    conditions: []
     restores: null
     consent: null
   - id: "gap-006"
@@ -438,8 +468,51 @@ gaps:
     claim: "assessment"
     sources: []
     switches: ["made-up-notices"]
+    conditions: []
     restores: null
     consent: {date: 2026-11-02, sources: ["made-up-interview"]}
+  - id: "gap-007"
+    kind: "capability_difference"
+    items: ["inv-004", "inv-005"]
+    covers: ["backups", "encryption", "high-availability", "private-network"]
+    text: "Made-up: nobody compared the protection of these resources."
+    severity: "redesign"
+    treatment: null
+    origin: "manual"
+    claim: "assessment"
+    sources: []
+    switches: []
+    conditions: []
+    restores: null
+    consent: null
+  - id: "gap-008"
+    kind: "capability_difference"
+    items: ["inv-003"]
+    covers: ["backups"]
+    text: "Made-up: nobody found a page about the copies of the database."
+    severity: "redesign"
+    treatment: null
+    origin: "manual"
+    claim: "assessment"
+    sources: []
+    switches: []
+    conditions: []
+    restores: null
+    consent: null
+  - id: "gap-009"
+    kind: "capability_difference"
+    items: ["inv-004", "inv-005"]
+    covers: []
+    text: "Made-up: one resource does not fit its option, the other was not read."
+    severity: "redesign"
+    treatment: null
+    origin: "manual"
+    claim: "assessment"
+    sources: []
+    switches: []
+    conditions: ["made-up-fixed-size", "made-up-one-zone"]
+    restores: null
+    consent: null
 dataAndState:
   stores:
     status: "assessed"

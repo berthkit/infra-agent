@@ -255,8 +255,8 @@ def test_the_order_of_lists_and_keys_changes_nothing() -> None:
 
 def test_a_file_near_the_limit_is_checked_in_time() -> None:
     changed = data()
-    gap = changed["gaps"][2]  # the rules need the three gaps of the fixture
-    changed["gaps"] += [{**gap, "id": f"gap-{n}", "text": "x" * 200} for n in range(1994)]
+    gap = changed["gaps"][2]  # the rules need the nine gaps of the fixture
+    changed["gaps"] += [{**gap, "id": f"gap-{n}", "text": "x" * 180} for n in range(1991)]
     text = written(changed)
     assert 900_000 < len(text) < 1 << 20
     start = time.monotonic()
@@ -282,10 +282,12 @@ def test_many_gaps_with_many_settings_are_checked_in_time() -> None:
     changed["switchAssessments"] = []
     unread = {"used": "unknown", "origin": "customer", "sources": []}
     changed["mapping"][0]["switches"]["rows"] = [{**unread, "switch": name} for name in names]
+    compared = changed["gaps"][6:]
     gap = {**changed["gaps"][3], "items": ["inv-001", *names[1:]], "switches": names}
     changed["gaps"][3:] = [
         *[{**gap, "id": f"many-{n}"} for n in range(7)],
         {**changed["gaps"][4], "items": [f"inv-00{n}" for n in range(1, 6)]},
+        *compared,
     ]
     text = written(changed)
     assert 900_000 < len(text) < 1 << 20
@@ -293,6 +295,27 @@ def test_many_gaps_with_many_settings_are_checked_in_time() -> None:
     found = findings(text)
     assert time.monotonic() - start < 60
     assert {f.code for f in found} == {"READINESS-REF-001"} and len(found) == 7 * 1999
+
+
+def test_many_gaps_with_many_conditions_are_checked_in_time() -> None:
+    """Each condition of many rows is in many gaps, and each row has many differences."""
+    changed = data()
+    names = [f"n{n}" for n in range(1000)]
+    changed["differences"] |= dict.fromkeys(names, changed["differences"]["made-up-one-zone"])
+    for number in (3, 4):
+        row = changed["mapping"][number]
+        row["differences"] += names
+        unread = {"met": "unknown", "origin": "customer", "sources": []}
+        row["conditions"] += [{**unread, "condition": name} for name in names]
+    gap = {**changed["gaps"][8], "severity": "accept"}
+    gap["items"], gap["conditions"] = ["inv-004", "inv-005"], names
+    changed["gaps"] += [{**gap, "id": f"many-{n}"} for n in range(80)]
+    text = written(changed)
+    assert 900_000 < len(text) < 1 << 20
+    start = time.monotonic()
+    found = findings(text)
+    assert time.monotonic() - start < 60
+    assert {f.code for f in found} == {"READINESS-WEIGHT-001"} and len(found) == 2000
 
 
 def test_a_file_nested_too_deep_is_a_finding() -> None:

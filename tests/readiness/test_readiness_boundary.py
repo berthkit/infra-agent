@@ -17,7 +17,15 @@ from infra.cli.main import main
 from infra.domain.catalog import models as catalog
 from infra.domain.catalog.sizes import SIZES
 from infra.domain.readiness import values as v
-from infra.domain.readiness.models import DataClass, Meta, Switch, SwitchOption
+from infra.domain.readiness.models import (
+    AspectEffect,
+    DataClass,
+    Meta,
+    Profile,
+    ProtectionEffect,
+    Switch,
+    SwitchOption,
+)
 from infra.domain.spec.components import COMPONENT_MODELS
 from infra.domain.spec.models import DataClass as SpecDataClass
 
@@ -124,6 +132,58 @@ def test_the_settings_of_the_catalogue_fit_the_report() -> None:
     changed["switchAssessments"] = []
     changed["gaps"][3]["switches"], changed["gaps"][5]["switches"] = names, []
     assert findings(written(changed)) == []
+
+
+def test_the_words_of_a_profile_are_those_of_the_catalogue() -> None:
+    assert set(Profile.model_fields) - {"origin", "claim"} == set(catalog.Profile.model_fields)
+    assert words(v.ProfileAspect) == set(catalog.Profile.model_fields)
+    for own, theirs, word in (
+        (AspectEffect, catalog.AspectEffect, v.Effect),
+        (ProtectionEffect, catalog.ProtectionEffect, v.ProtectionEffect),
+    ):
+        assert set(own.model_fields) == set(theirs.model_fields)
+        assert words(theirs.model_fields["effect"].annotation) == words(word)
+
+
+def test_the_conditions_and_profiles_of_the_catalogue_fit_the_report() -> None:
+    """Every option with one of them, with made-up gaps and nothing read or assessed."""
+    count = 0
+    for found in load_catalogs().values():
+        for service, equivalent in found.equivalents.items():
+            for option in equivalent.options:
+                chosen = [one for _, one in equivalent.recommended.items() if one]
+                conditions = {
+                    c for one in chosen if one.option == option.id for c in one.conditions
+                }
+                if option.profile is None:
+                    assert not conditions
+                    continue
+                made = data()
+                made["switchAssessments"] = []
+                for gap in made["gaps"]:
+                    gap["severity"], gap["consent"] = "redesign", None
+                made["sources"] |= {
+                    key: one.model_dump(mode="json", exclude_none=True)
+                    for key, one in found.sources.items()
+                }
+                for key in option.differences:
+                    made["differences"][key] = {
+                        **{"kind": found.differences[key].kind, "text": "Made-up: a difference."},
+                        "sources": ["made-up-page"],
+                    }
+                for number, name in ((3, "made-up-service"), (4, service)):
+                    made["inventory"]["items"][number]["awsService"] = name
+                unread = {"met": "unknown", "origin": "customer", "sources": []}
+                profile = option.profile.model_dump(mode="json")
+                made["mapping"][4] |= {
+                    **{"option": option.id, "differences": [*option.differences]},
+                    "conditions": [{**unread, "condition": key} for key in sorted(conditions)],
+                    "profile": {**profile, "origin": "catalog", "claim": "assessment"},
+                }
+                made["gaps"][8]["conditions"] += sorted(conditions)
+                assert findings(written(made)) == [], (service, option.id)
+                count += 1
+    assert count >= 4
 
 
 def test_the_ratings_are_those_of_the_catalogue() -> None:

@@ -23,12 +23,12 @@ What to do about each code is in [codes](../codes.md#readiness-codes). The field
 | --- | --- |
 | `READINESS-REDACTION-001` | no value, key or comment holds an identifier of the account, see [below](#identifiers-that-the-reader-finds) |
 | `READINESS-REF-001` | an id, a `seq`, and a resource or service in a list with one row for each, stands once; what an id points at exists; every resource has one row in `mapping` |
-| `READINESS-SOURCE-001` | a source is named by every `fact`, amount, `dataVolume` and rating, and by every parameter and every option of a setting in the state `same`, `differs` or `absent`; `method: "billing"` has `origin: "customer"`; `mode: "manual"` excludes `origin: "tool"`; the origins `tool` and `catalog` need `toolVersion` and `catalogVersion` |
-| `READINESS-EQUIVALENT-001` | the proof of a rating, of the chosen option and of each alternative. `full`: a `targetService`, no difference of the kind `fact`, no `weaker` aspect, assessed parameters, all of them `same`; only `size`, `versions` and `limits` may be `not-applicable`. `partial`: a `targetService` and at least one difference of the kind `fact` |
-| `READINESS-GAP-001` | a gap for the same resource exists: of the kind `no_equivalent` for the rating `none`; with the parameter in `covers` when `encryption`, `private-network`, `backups` or `high-availability` is `absent`; with the aspect in `covers` for each entry of `weaker`; with the setting in `switches` for each [open row](#settings-gaps-and-weights); of the kind `not_compared` for a resource with `not_compared` |
+| `READINESS-SOURCE-001` | a source is named by every `fact`, amount, `dataVolume` and rating, and by every parameter and every option of a setting in the state `same`, `differs` or `absent`; `met` of a [condition](#conditions-of-an-option) has a source for `yes` and `no` and none for `unknown`; every aspect with a text in a [profile](#profile-of-an-option) has a source; in `security`, `durability` and `availability` a `loss` has differences and no source, `neutral` the reverse and `unknown` neither; `method: "billing"` has `origin: "customer"`; `mode: "manual"` excludes `origin: "tool"`; the origins `tool` and `catalog` need `toolVersion` and `catalogVersion` |
+| `READINESS-EQUIVALENT-001` | the proof of a rating, of the chosen option and of each alternative. `full`: a `targetService`, no difference of the kind `fact`, no `weaker` aspect, no effect other than `neutral` in `security`, `durability` and `availability` of the profile, assessed parameters, all of them `same`; only `size`, `versions` and `limits` may be `not-applicable`. `partial`: a `targetService` and at least one difference of the kind `fact` |
+| `READINESS-GAP-001` | a gap for the same resource exists: of the kind `no_equivalent` for the rating `none`; with the parameter in `covers` when `encryption`, `private-network`, `backups` or `high-availability` is `absent`; with the aspect in `covers` for each entry of `weaker`; with the setting in `switches` for each [open row](#settings-gaps-and-weights); of the kind `not_compared` for a resource with `not_compared`; for a [condition or a protection](#conditions-of-an-option) that needs one |
 | `READINESS-SWITCH-001` | the [settings](#settings) of a resource: each setting of its service has one row, and the chosen `option` is one of theirs; `not_compared` stands only without such settings, without an `option` or with the rating `none`; `yes` and `no` have a source and `unknown` has none; the impact `none` belongs to the state `same` only, `unknown` to `not-assessed` only |
-| `READINESS-WEIGHT-001` | the heaviest gap of an open row has at least the [lowest weight](#settings-gaps-and-weights); a gap `not_compared` is never `accept`; `restores` and `consent` have a value only in a gap of the origin `manual` or `customer` |
-| `READINESS-OPTION-001` | `priority` as the reason needs a declared `meta.priority`; `author` always needs a text, `default` when a priority is declared; without an `option`, `weaker` and `alternatives` are empty |
+| `READINESS-WEIGHT-001` | the heaviest gap of an open row has at least the [lowest weight](#settings-gaps-and-weights); a gap `not_compared` is never `accept`, and neither is the heaviest gap of a [condition or a protection](#conditions-of-an-option) that needs one; `restores` and `consent` have a value only in a gap of the origin `manual` or `customer` |
+| `READINESS-OPTION-001` | `priority` as the reason needs a declared `meta.priority` and no condition with `met: no`; `author` always needs a text, `default` when a priority is declared; without an `option`, `weaker`, `alternatives` and `conditions` are empty and `profile` is `null`; the differences of a profile stand in `differences` of the same row; a condition stands in `differences` of the same row and is a `fact`; resources of one AWS service with the same `option` have the same conditions |
 | `READINESS-COST-001` | a row of `cost.source` has either `item` or `awsService`; a service and its own resources never both have a row; all amounts of `cost.source`, and all of `cost.target`, have one currency |
 | `READINESS-PLAN-001` | at most one point of no return; in a plan with a `cutover` it is the `cutover`; a step requires earlier steps only; `stores` names no other step as that point |
 | `READINESS-EVIDENCE-001` | `tested` is `true` exactly when a test has the result `verified` |
@@ -52,6 +52,25 @@ A row of `mapping[].switches` is **open** when its setting is used (`yes`) or wa
 
 **Two parts of a file.** The deterministic part is the report without `switchAssessments`, without the gaps of the origin `manual` or `customer`, and without the sources that only those two parts name. Compare it in one canonical form, not as a range of bytes. Assessments and gaps added by a person leave it as it was.
 
+### Conditions of an option
+
+A condition is a fact of the chosen option that the resource has to fit, for example a fixed size. `met` says whether it does: `yes`, `no` or `unknown`.
+
+- **A condition with `no` or `unknown` needs a gap** with the resource in `items` and the condition in `conditions`.
+- **A protection that nobody assessed needs a gap** with the resource in `items` and the parameter in `covers`: `encryption`, `private-network`, `backups` or `high-availability` in the state `not-assessed`. `parameters` that were not assessed at all count as all four. This holds for a resource with an `option` and a rating other than `none`, and not for `alternatives`. Without an `option` the gap `not_compared` stands for it.
+- **The heaviest of these gaps is at least `redesign`,** also with `consent` or `restores`. A protection that is `absent` is known, so its gap may be `accept`.
+
+A condition is a `fact`, so it excludes the rating `full` and with it the verdict `feasible`, also when it is met. A resource without a rating that has such a gap gives `feasible_with_changes` when all the others are `full`.
+
+`infra` does not compare the conditions and the profile with its catalogue, and an empty list is no proof that the option fits. A protection in the state `not-applicable` is a statement of the author, which `infra` does not compare with the catalogue either: it excludes `full`, and the first page counts it.
+
+### Profile of an option
+
+`{origin, claim: "assessment", compatibility, migration, operations, scaling, security, durability, availability}`: the chosen option against the AWS service, with the origin `catalog` or `manual`. `null` when the option has none; the report then points at the differences.
+
+- `compatibility`, `migration`, `operations` and `scaling` are `{effect, text, sources}` with *Effect*.
+- `security`, `durability` and `availability` are `{effect, differences, sources}` with *ProtectionEffect*. **They have no `gain`.**
+
 ### Identifiers that the reader finds
 
 An ARN; 12 digits as the number of an account, also as `1234-5678-9012` or with spaces; a UUID; an e-mail address; the identifier of an AWS resource (any prefix with 17 hex digits; with 8 only a known one, such as `vpc-`, `subnet-`, `sg-`, `i-`, `vol-`, `eni-` or `fs-`); a host of `amazonaws.com`; an IPv4 address.
@@ -64,7 +83,7 @@ Three groups of four digits with spaces or `-` between them are always read as t
 
 `infra` computes the first page and never reads it from the file.
 
-- **Verdict**, the first that fits: `not_assessed` when no resource has a rating; `blocked` with a gap `blocker`; `feasible_with_changes` with a rating `partial` or `none`, or a gap `redesign`; `feasible` when **every** resource has `full`, no row of settings is [open](#settings-gaps-and-weights) and no resource has `not_compared`; with one of them `feasible_with_changes`, also with the consent of the customer; `not_assessed` in every other case. It always comes with the number of resources without a rating, the number that is `outside`, the share of `inventory.unassessed`, and the counts of open rows: not read, without an assessed effect, in the state `not-assessed` and with `blocksWhen`, and of resources with `not_compared`.
+- **Verdict**, the first that fits: `not_assessed` when no resource has a rating; `blocked` with a gap `blocker`; `feasible_with_changes` with a rating `partial` or `none`, or a gap `redesign`; `feasible` when **every** resource has `full`, no row of settings is [open](#settings-gaps-and-weights) and no resource has `not_compared`; with one of them `feasible_with_changes`, also with the consent of the customer; `not_assessed` in every other case. It always comes with the number of resources without a rating, the number that is `outside`, the share of `inventory.unassessed`, and the counts of open rows: not read, without an assessed effect, in the state `not-assessed` and with `blocksWhen`, and of resources with `not_compared`; and with the counts of conditions that are not known and not met.
 - **Sums** of each side, for each currency and period on its own, without conversion. A sum is `complete` only when every resource has a known amount in one period, and one-off costs have one currency; else it is `partial`, or `unknown` when no amount is known. `inventory.unassessed` is in no sum but that of a whole service. There is no difference between the sides.
 
 ## Values
@@ -161,7 +180,9 @@ One row for each resource, also for one without an assessment.
 | `targetRegion` | region; left out when it is `meta.targetRegion` |
 | `option` | id of the option in the catalogue, or `null` when the author mapped without it |
 | `optionReason` | `{value, text}` with *OptionReason* and a text or `null` |
-| `weaker` | *Aspect*: where the option is weaker than the first one |
+| `conditions` | rows `{condition, met, origin, sources}`: the id of a difference and *Met*, see [conditions](#conditions-of-an-option); the origin `catalog` is refused. `[]` when the option has none |
+| `profile` | the [profile](#profile-of-an-option) of the option, or `null` |
+| `weaker` | *Aspect*: where the option is weaker than the first one; an empty list compares with the first option only, not with AWS |
 | `equivalent` | `{status: "assessed", value, origin, claim, sources}` with a *Rating*, or not assessed |
 | `supported` | whether `infra` can deploy it, see [below](#support-by-infra) |
 | `differences` | ids of `differences` |
@@ -196,6 +217,7 @@ The facts of a setting of an AWS service stand once in `switches`, whether a res
 | `severity` | *Severity* |
 | `treatment` | text of the author, or `null` when no solution is known |
 | `switches` | ids of the [settings](#settings) the gap is about |
+| `conditions` | ids of the [conditions](#conditions-of-an-option) the gap is about |
 | `restores` | whether `treatment` restores the function and the control, or `null` when nobody declared it |
 | `consent` | `{date, sources}` with at least one source: the customer accepts the gap; or `null` |
 | `origin`, `claim`, `sources` | of the row |
@@ -279,6 +301,9 @@ What to test. This is not a proof of a test.
 | *SwitchAspect* | `availability`, `compatibility`, `cost`, `durability`, `operations`, `scaling`, `security` |
 | *Used* | `yes`, `no`, `unknown` |
 | *Impact* | `none`, `changes`, `work`, `blocks`, `unknown` |
+| *Met* | `yes`, `no`, `unknown` |
+| *Effect* | `gain`, `neutral`, `loss` |
+| *ProtectionEffect* | `loss`, `neutral`, `unknown` |
 | *GapKind* | `no_equivalent`, `capability_difference`, `field_unsupported`, `tool_not_supported_yet`, `data_residency`, `operational`, `contractual`, `not_compared` |
 | *Severity* | `blocker`, `redesign`, `accept` |
 | *CopyMethod* | `object_copy`, `dump_restore`, `other` |

@@ -57,7 +57,7 @@ def monthly(**change: object) -> dict[str, object]:
 REFUSED: list[tuple[str, Change, list[str]]] = [
     # an identifier that is there twice
     (REF, {"inventory.items[+]": ITEM}, ["inventory.items[6].id"]),
-    (REF, {"gaps[+]": GAP_3}, ["gaps[6].id"]),
+    (REF, {"gaps[+]": GAP_3}, ["gaps[9].id"]),
     (REF, {"mapping[+]": data()["mapping"][1]}, ["mapping[6].item"]),
     (
         REF,
@@ -96,7 +96,7 @@ REFUSED: list[tuple[str, Change, list[str]]] = [
     (REF, {"cost.target.rows[1].item": "x"}, ["cost.target.rows[1].item"]),
     (REF, {"exitPlan.steps[1].items": ["x"]}, ["exitPlan.steps[1].items[0]"]),
     (REF, {"exitPlan.steps[3].requires": ["step-9"]}, ["exitPlan.steps[3].requires[0]"]),
-    (REF, {"exitPlan.steps[3].requires": ["gap-009"]}, ["exitPlan.steps[3].requires[0]"]),
+    (REF, {"exitPlan.steps[3].requires": ["gap-099"]}, ["exitPlan.steps[3].requires[0]"]),
     (REF, {"testPlan.rows[0].items": ["x"]}, ["testPlan.rows[0].items[0]"]),
     (REF, {"testPlan.rows[0].requires": ["step-1"]}, ["testPlan.rows[0].requires[0]"]),
     (REF, {"evidence.tests[0].scope": ["x"]}, ["evidence.tests[0].scope[0]"]),
@@ -131,7 +131,7 @@ REFUSED: list[tuple[str, Change, list[str]]] = [
         {"meta.catalogVersion": None},
         [f"mapping[{n}].{x}.origin" for n, x in [
             (0, "equivalent"), (0, "supported"), (2, "equivalent"), (2, "supported"),
-            (3, "supported"), (4, "supported")]] + ["switches.<key>.origin"] * 5,
+            (2, "profile"), (3, "supported"), (4, "supported")]] + ["switches.<key>.origin"] * 5,
     ),
     # a gap that has to be there
     (GAP, {"gaps[2].kind": "operational"}, ["mapping[5].equivalent.value"]),
@@ -146,8 +146,10 @@ REFUSED: list[tuple[str, Change, list[str]]] = [
         [f"mapping[{n}].optionReason.value" for n in (0, 2, 4)]),
     (OPTION, {"mapping[1].optionReason.text": None}, ["mapping[1].optionReason.text"]),
     (OPTION, {"mapping[3].optionReason.text": None}, ["mapping[3].optionReason.text"]),
-    (OPTION, {"mapping[3].option": None}, ["mapping[3].weaker"]),
-    (OPTION, {"mapping[2].option": None}, ["mapping[2].alternatives"]),
+    (OPTION, {"mapping[3].option": None, "mapping[3].conditions": []}, ["mapping[3].weaker"]),
+    (OPTION, {"mapping[2].option": None, "mapping[2].conditions": [],
+        "mapping[2].profile": None},
+        ["mapping[2].alternatives"]),
     # costs that cannot be added
     (COST, {"cost.source.rows[1].item": None}, ["cost.source.rows[1]"]),
     (COST, {"cost.source.rows[1].awsService": "s3"}, ["cost.source.rows[1]"]),
@@ -437,8 +439,9 @@ def test_a_finding_points_at_the_place_before_sorting() -> None:
     first, last = text.index('  - id: "gap-001"'), text.index('  - id: "gap-003"')
     end = text.index("dataAndState:")
     moved = text[:first] + text[last:end] + text[first:last] + text[end:]
-    moved = moved.replace('items: ["inv-003"]\n    covers', 'items: ["inv-003", "x"]\n    covers')
+    old = 'items: ["inv-003"]\n    covers: ["encryption"'
+    moved = moved.replace(old, old.replace('"]', '", "x"]', 1))
     _, [found], _ = check_readiness(moved, "r.yaml")
-    assert fields([found]) == ["gaps[4].items[1]"]
+    assert fields([found]) == ["gaps[7].items[1]"]
     assert found.location is not None
     assert found.location.line == moved[: moved.index('"x"]')].count("\n") + 1

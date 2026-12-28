@@ -57,6 +57,11 @@ text:
   not_compared_count: "rows of the inventory not compared setting by setting: {count}"
   switches_not_compared: "Not compared setting by setting."
   own_facts: "The states, facts and list of settings come from this file. They were not compared with the catalogue of infra."
+  conditions_count: "conditions of the chosen options that a resource does not meet or that nobody knows: not known {conditions_unknown}; not met {conditions_not_met}"
+  no_conditions: "The file names no condition for this option. That does not show that the option fits."
+  own_conditions: "The conditions and the profile come from this file too. They were not compared with the catalogue of infra."
+  no_profile: "The file has no profile of this option against AWS. Its differences show what is lost."
+  weaker_first: "This compares with the first option only, not with AWS."
   effect_not_assessed: "The effect on the customer was not assessed in this report."
   gives: "What it gives:"
   loses: "What the customer loses:"
@@ -114,6 +119,7 @@ label:
   call_list: "List of calls"
   commitments: "Commitments"
   comparison: "Target minus AWS"
+  conditions: "Conditions"
   confirm: "To be confirmed"
   covers: "Concerns"
   critical: "Critical or important functions"
@@ -147,6 +153,7 @@ label:
   plan: "Row of the test plan"
   prepared: "Prepared by"
   priority: "Priority"
+  profile: "Against AWS"
   proof: "Proof of the declaration"
   provenance: "Origin"
   read: "Read"
@@ -204,6 +211,10 @@ words:
   SwitchAspect: {availability: "availability", compatibility: "compatibility", cost: "cost", durability: "durability", operations: "operations", scaling: "scaling", security: "security"}
   Used: {"yes": "used", "no": "not used", unknown: "not read"}
   Impact: {none: "nothing changes", changes: "the way of working changes", work: "needs work", blocks: "blocks the exit", unknown: "effect unknown"}
+  Met: {"yes": "the resource fits", "no": "the resource does not fit", unknown: "nobody knows whether the resource fits"}
+  ProfileAspect: {availability: "availability", compatibility: "compatibility", durability: "durability", migration: "migration", operations: "operations", scaling: "scaling", security: "security"}
+  Effect: {gain: "gain", neutral: "no change", loss: "loss"}
+  ProtectionEffect: {loss: "loss", neutral: "no change", unknown: "unknown"}
   GapKind: {no_equivalent: "no equivalent", capability_difference: "difference in capability", field_unsupported: "unsupported field", tool_not_supported_yet: "not supported by infra yet", data_residency: "place of the data", operational: "operations", contractual: "contract", not_compared: "not compared"}
   Severity: {blocker: "blocker", redesign: "redesign", accept: "to be accepted"}
   CopyMethod: {object_copy: "copy of objects", dump_restore: "dump and restore", other: "other"}

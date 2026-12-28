@@ -57,6 +57,11 @@ text:
   not_compared_count: "pozycje inwentarza, których nie porównano na poziomie przełączników: {count}"
   switches_not_compared: "Nie porównano na poziomie przełączników."
   own_facts: "Stany, fakty i lista ustawień pochodzą z tego pliku. Nie porównano ich z katalogiem infra."
+  conditions_count: "warunki wybranych opcji, których zasób nie spełnia albo których nikt nie zna: nieznane {conditions_unknown}; niespełnione {conditions_not_met}"
+  no_conditions: "Plik nie podaje warunków dla tej opcji. To nie dowodzi, że opcja pasuje."
+  own_conditions: "Warunki i profil też pochodzą z tego pliku. Nie porównano ich z katalogiem infra."
+  no_profile: "Plik nie ma profilu tej opcji wobec AWS. Stratę pokazują różnice."
+  weaker_first: "To porównanie tylko z pierwszą opcją, nie z AWS."
   effect_not_assessed: "Skutek dla klienta nie został oceniony w tym raporcie."
   gives: "Co daje:"
   loses: "Co klient traci:"
@@ -114,6 +119,7 @@ label:
   call_list: "Lista wywołań"
   commitments: "Zobowiązania"
   comparison: "Cel minus AWS"
+  conditions: "Warunki"
   confirm: "Do potwierdzenia"
   covers: "Dotyczy"
   critical: "Funkcje krytyczne lub istotne"
@@ -147,6 +153,7 @@ label:
   plan: "Wiersz planu testu"
   prepared: "Kto przygotował"
   priority: "Priorytet"
+  profile: "Wobec AWS"
   proof: "Dowód deklaracji"
   provenance: "Pochodzenie"
   read: "Odczyt"
@@ -204,6 +211,10 @@ words:
   SwitchAspect: {availability: "dostępność", compatibility: "kompatybilność", cost: "koszt", durability: "trwałość", operations: "eksploatacja", scaling: "skalowanie", security: "bezpieczeństwo"}
   Used: {"yes": "używany", "no": "nieużywany", unknown: "nie odczytano"}
   Impact: {none: "nic się nie zmienia", changes: "zmienia się sposób pracy", work: "wymaga pracy", blocks: "blokuje wyjście", unknown: "skutek nieznany"}
+  Met: {"yes": "zasób spełnia warunek", "no": "zasób nie spełnia warunku", unknown: "nie wiadomo, czy zasób spełnia warunek"}
+  ProfileAspect: {availability: "dostępność", compatibility: "kompatybilność", durability: "trwałość", migration: "przeniesienie", operations: "eksploatacja", scaling: "skalowanie", security: "bezpieczeństwo"}
+  Effect: {gain: "zysk", neutral: "bez zmian", loss: "strata"}
+  ProtectionEffect: {loss: "strata", neutral: "bez zmian", unknown: "nieznane"}
   GapKind: {no_equivalent: "brak odpowiednika", capability_difference: "różnica możliwości", field_unsupported: "nieobsługiwane pole", tool_not_supported_yet: "infra jeszcze tego nie obsługuje", data_residency: "miejsce danych", operational: "eksploatacja", contractual: "umowa", not_compared: "nie porównano"}
   Severity: {blocker: "blokada", redesign: "przeprojektowanie", accept: "do przyjęcia"}
   CopyMethod: {object_copy: "kopia obiektów", dump_restore: "zrzut i odtworzenie", other: "inna"}

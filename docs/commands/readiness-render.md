@@ -27,11 +27,13 @@ infra readiness render FILE [--json]
 
 One page without scripts, images, fonts and links to other pages. Its content security policy allows nothing but its own style sheet, and every text of the file is shown as text, also when it holds HTML. The address of a source is text and not a link.
 
-- **First page:** the verdict in one sentence with the number of rated and unrated rows, the rows outside `infra` and the resources that were not assessed; blockers and decisions; what has to be confirmed; the [settings](../formats/readiness.md#settings-gaps-and-weights) that limit the verdict; [sums](../formats/readiness.md#the-first-page) with their state; whether the plan was tested; whether the provider pays the authors.
+- **First page:** the verdict in one sentence with the number of rated and unrated rows, the rows outside `infra` and the resources that were not assessed; blockers and decisions; what has to be confirmed; the [settings](../formats/readiness.md#settings-gaps-and-weights) that limit the verdict; the counts of [conditions](../formats/readiness.md#conditions-of-an-option) that are not known and not met; [sums](../formats/readiness.md#the-first-page) with their state; whether the plan was tested; whether the provider pays the authors.
 - **Every section** repeats that the report is confidential, and that its data is synthetic when `meta.synthetic` is `true`.
 - **Every text of the author** has a note about its origin. A value that is missing or was not assessed says so, and a comparison that nobody made is "not compared", never "none".
 - **Every difference and gap** shows its source and the date it was read. A fact that stands on search results only is "to be confirmed".
 - **Settings:** each one with its use, its state at the target with the source, and what the customer loses, or the sentence that the effect was not assessed. The page says that the states, the facts and the list of settings come from the file and were not compared with the catalogue.
+- **Conditions:** whether the resource fits each [condition](../formats/readiness.md#conditions-of-an-option) of its option, with the origin and the source. The page says that the conditions and the profile come from the file, and that an empty list is no proof that the option fits.
+- **Against AWS:** what the option gains, keeps or loses in seven aspects, or the sentence that the file has no profile.
 - **Costs:** a difference is shown only for one resource with both amounts in one currency and period, never between the two sums.
 - **Fixed statements** about the limits of the report are always there. No field of the file removes one.
 
@@ -39,12 +41,12 @@ The fixed texts are in the language of `meta.language`: English (`en`) or Polish
 
 ## Result
 
-Text (not a contract): the path of the report, the verdict with its numbers, the line `settings:` with the counts of open rows and of rows that were not compared, and the reminder that the report is confidential.
+Text (not a contract): the path of the report, the verdict with its numbers, the line `settings:` with the counts of open rows and of rows that were not compared, the line `conditions:` with the counts of conditions that are not known and not met, and the reminder that the report is confidential.
 
 The `--json` data ([README.md](README.md#--json)):
 
 ```json
-{"path": "readiness.html", "sha256": "<64 hex digits>", "verdict": "feasible_with_changes", "rated": 5, "not_rated": 1, "outside": 1, "protection_not_applicable": 0, "resources": 19, "unassessed_resources": 10, "switches_unread": 2, "switches_without_effect": 2, "switches_not_assessed": 1, "switches_blocking_condition": 0, "not_compared": 5}
+{"path": "readiness.html", "sha256": "<64 hex digits>", "verdict": "feasible_with_changes", "rated": 5, "not_rated": 1, "outside": 1, "protection_not_applicable": 0, "resources": 19, "unassessed_resources": 10, "switches_unread": 2, "switches_without_effect": 2, "switches_not_assessed": 1, "switches_blocking_condition": 0, "not_compared": 5, "conditions_unknown": 1, "conditions_not_met": 1}
 ```
 
 | Field | Meaning |
@@ -57,5 +59,6 @@ The `--json` data ([README.md](README.md#--json)):
 | `resources`, `unassessed_resources` | all resources, counted with `count`; those of `inventory.unassessed` |
 | `switches_unread`, `switches_without_effect`, `switches_not_assessed`, `switches_blocking_condition` | [open rows](../formats/readiness.md#settings-gaps-and-weights) of settings: not read; without an assessment; in the state `not-assessed`; with `blocksWhen`. One row can count in several |
 | `not_compared` | rows of `mapping` with `not_compared` |
+| `conditions_unknown`, `conditions_not_met` | conditions of the chosen options with `met: unknown` and with `met: no` |
 
 Codes: [READINESS](../codes.md#readiness-codes), [INPUT](../codes.md#input-codes).

@@ -174,7 +174,7 @@ def test_nothing_compared_is_not_nothing_found() -> None:
         assert "Weaker aspects not compared" in mapped(found, item)
         assert "none recorded" not in mapped(found, item)
 
-    def no_gaps(file: Any, count: int) -> None:
+    def no_gaps(file: Any) -> None:
         rated = file["mapping"][0]
         file["mapping"][1:] = []
         rated["switches"]["rows"] = unused()
@@ -182,20 +182,24 @@ def test_nothing_compared_is_not_nothing_found() -> None:
         file["inventory"]["dependencies"]["rows"] = file["cost"]["target"]["rows"] = []
         file["cost"]["source"]["rows"] = file["gaps"] = file["dataAndState"]["stores"]["rows"] = []
         file["testPlan"]["rows"][1:] = file["exitPlan"]["steps"] = []
-        if count == 0:
-            missing = {"status": "not_assessed", "reason": "no_source"}
-            rated.update(equivalent=missing, parameters=missing)
 
     def accepted(file: Any) -> None:
         gap = {**file["gaps"][2], "items": ["inv-001"], "severity": "accept"}
-        no_gaps(file, 1)
+        no_gaps(file)
         file["gaps"] = [gap]
 
     first = shown(accepted)["summary"]
     assert "Feasible, for 1 rated rows" in first and "none recorded" not in first
     assert "Gaps with the weight to be accepted: 1. gap-003" in first
-    for count, text in ((1, "none recorded"), (0, "not compared")):
-        found = shown(partial(no_gaps, count=count))
+    changed = data()
+    no_gaps(changed)
+    compared = report(changed)
+    # The reader asks for a gap here, so the second page is made past it.
+    nothing = m.NotAssessed(status="not_assessed", reason="no_source")
+    row = compared.mapping[0].model_copy(update={"equivalent": nothing, "parameters": nothing})
+    left_out = compared.model_copy(update={"mapping": (row,)})
+    for made, text in ((compared, "none recorded"), (left_out, "not compared")):
+        found = sections(render(made))
         assert found["gaps"].endswith(text)
         assert f"Blockers and decisions to make {text}" in found["summary"]
 

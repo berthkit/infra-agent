@@ -317,12 +317,50 @@ class OptionReason(Model):
     text: v.Text | None
 
 
+class Condition(Model):
+    """Whether the resource fits a fact of its option, which stands in ``differences``."""
+
+    ORDER = ("condition",)
+    condition: v.Id
+    met: v.Met
+    origin: Literal["tool", "customer", "manual"]  # read or declared, never of the catalogue
+    sources: v.Distinct[v.Id]
+
+
+class AspectEffect(Model):
+    effect: v.Effect
+    text: v.Text
+    sources: v.Distinct[v.Id]
+
+
+class ProtectionEffect(Model):
+    effect: v.ProtectionEffect
+    differences: v.Distinct[v.Id]
+    sources: v.Distinct[v.Id]
+
+
+class Profile(Model):
+    """The option against the AWS service: an assessment, by the catalogue or by a person."""
+
+    origin: Literal["catalog", "manual"]
+    claim: Literal["assessment"]
+    compatibility: AspectEffect
+    migration: AspectEffect
+    operations: AspectEffect
+    scaling: AspectEffect
+    security: ProtectionEffect
+    durability: ProtectionEffect
+    availability: ProtectionEffect
+
+
 class Mapping(_Option):
     ORDER = ("item",)
     item: v.Id
     target_region: v.Region | None = None  # left out: meta.targetRegion
     option: v.Id | None
     option_reason: OptionReason
+    conditions: v.Many[Condition]
+    profile: Profile | None  # null: the option has none
     weaker: v.Distinct[v.Aspect]
     supported: ModuleSupport | PlannedSupport | OutsideSupport = _STATUS
     alternatives: v.Many[Alternative]
@@ -344,6 +382,7 @@ class Gap(_Claimed):
     severity: v.Severity
     treatment: v.Text | None
     switches: v.Distinct[v.Id]
+    conditions: v.Distinct[v.Id]
     restores: StrictBool | None  # whether treatment restores the function and the control
     consent: Consent | None
 

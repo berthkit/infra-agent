@@ -238,6 +238,7 @@ class _View:
                     self.say("own_facts"),
                 ],
             ),
+            ("conditions", [self.say("conditions_count", **vars(counted))]),
             ("critical", [critical]),
             ("amount_aws", self.total(counted.source)),
             ("amount_target", self.total(counted.target)),
@@ -275,7 +276,10 @@ class _View:
             anchor,
             [name, _strong(self.word("Severity", gap.severity)), self.kind("GapKind", gap.kind)],
             self.items(gap.items),
-            [*(self.kind(group, one) for group, one in kinds), *map(_plain, gap.switches)],
+            [
+                *(self.kind(group, one) for group, one in kinds),
+                *map(_plain, (*gap.switches, *gap.conditions)),
+            ],
             self.claimed(gap.text, gap),
             way,
         )
@@ -421,14 +425,18 @@ class _View:
             compared = self.compared(row)
             has_table = not isinstance(row.switches, m.NotCompared)
             region = row.target_region or self.report.meta.target_region
-            weaker = [self.kind("Aspect", one) for one in row.weaker]
+            weaker = [self.kind("Aspect", one) for one in row.weaker] or [self.nothing(compared)]
+            if compared and not row.weaker:
+                weaker.append(self.say("weaker_first"))
             facts: list[tuple[str, Cell]] = [
                 ("resource", [self.item(row.item)]),
                 ("target", [self.text_or(row.target_service, "no_service"), _plain(region)]),
                 ("equivalent", self.rating(row.equivalent)),
                 ("infra", self.support(row.supported)),
                 ("option", self.choice(row)),
-                ("weaker", weaker or [self.nothing(compared)]),
+                ("conditions", self.conditions(row)),
+                ("profile", self.profile(row)),
+                ("weaker", weaker),
                 ("differences", self.differences(row.differences, compared)),
                 ("parameters", self.parameters(row.parameters)),
                 ("switches", [self.say("own_facts" if has_table else "switches_not_compared")]),
@@ -528,6 +536,43 @@ class _View:
         if reason.text is None:
             return [option, why]
         return [option, why, self.free(reason.text, self.note("author_assessment"))]
+
+    def conditions(self, row: m.Mapping) -> Cell:
+        """Each condition with its state, where that comes from and its source. A condition
+        that is not met or not known is strong, and an empty list says that it proves nothing.
+        What comes from the file and not from the catalogue says so, also for the profile."""
+        if row.option is None:
+            return [self.nothing(compared=False)]
+        cell: Cell = []
+        for one in row.conditions:
+            fact = self.report.differences.get(one.condition)
+            cell.append(_plain(one.condition) if fact is None else self.free(fact.text))
+            mark = _plain if one.met == "yes" else _strong
+            sources = self.sources(one.sources, fact=True)
+            cell.append([*mark(self.word("Met", one.met)), self.origin(one), *sources])
+        own = [self.say("own_conditions")] if row.conditions or row.profile else []
+        return (cell or [self.say("no_conditions")]) + own
+
+    def profile(self, row: m.Mapping) -> Cell:
+        """The chosen option against AWS, aspect by aspect, also when it is the first one."""
+        if row.option is None:
+            return [self.nothing(compared=False)]
+        if row.profile is None:
+            return [self.say("no_profile")]
+        cell: Cell = [[self.origin(row.profile)]]
+        for name in type(row.profile).model_fields:
+            one = getattr(row.profile, name)
+            if not isinstance(one, m.AspectEffect | m.ProtectionEffect):
+                continue
+            words = "Effect" if isinstance(one, m.AspectEffect) else "ProtectionEffect"
+            aspect = _plain(f"{self.texts.words['ProfileAspect'][name]}:")
+            line = [*aspect, *_strong(self.word(words, one.effect))]
+            if isinstance(one, m.AspectEffect):
+                line += self.free(one.text, self.origin(row.profile))
+            cell.append(line + (self.sources(one.sources) if one.sources else []))
+            if isinstance(one, m.ProtectionEffect) and one.differences:
+                cell += self.differences(one.differences, compared=True)
+        return cell
 
     def differences(self, keys: Iterable[str], compared: bool) -> Cell:
         cell: Cell = []
