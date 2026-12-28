@@ -177,7 +177,7 @@ def full(language: str = "en") -> m.Readiness:
 def test_a_payload_in_every_text_is_shown_and_does_not_run(payload: str, language: str) -> None:
     spoiled = clean = full(language)
     found = sorted(places(clean, is_text))
-    assert len(found) > 75
+    assert len(found) > 88
     marks = {path: f"[{n}]{payload}[{n}]" for n, path in enumerate(found)}
     for path, mark in marks.items():
         spoiled = replaced(spoiled, path, mark)
@@ -206,7 +206,7 @@ def test_a_payload_past_the_model_does_not_run(payload: str, language: str) -> N
     """Dates, numbers, words, identifiers and keys, which the reader never lets through."""
     spoiled = clean = full(language)
     found = [path for path in places(clean, is_other) if path != ".meta.language"]
-    assert len(found) > 200
+    assert len(found) > 620
     for number, path in enumerate(found):
         spoiled = replaced(spoiled, path, f"[{number}]{payload}")
     page = assert_inert(render(spoiled, clean))

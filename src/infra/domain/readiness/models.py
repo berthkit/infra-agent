@@ -327,6 +327,32 @@ class Condition(Model):
     sources: v.Distinct[v.Id]
 
 
+class AspectEffect(Model):
+    effect: v.Effect
+    text: v.Text
+    sources: v.Distinct[v.Id]
+
+
+class ProtectionEffect(Model):
+    effect: v.ProtectionEffect
+    differences: v.Distinct[v.Id]
+    sources: v.Distinct[v.Id]
+
+
+class Profile(Model):
+    """The option against the AWS service: an assessment, by the catalogue or by a person."""
+
+    origin: Literal["catalog", "manual"]
+    claim: Literal["assessment"]
+    compatibility: AspectEffect
+    migration: AspectEffect
+    operations: AspectEffect
+    scaling: AspectEffect
+    security: ProtectionEffect
+    durability: ProtectionEffect
+    availability: ProtectionEffect
+
+
 class Mapping(_Option):
     ORDER = ("item",)
     item: v.Id
@@ -334,6 +360,7 @@ class Mapping(_Option):
     option: v.Id | None
     option_reason: OptionReason
     conditions: v.Many[Condition]
+    profile: Profile | None  # null: the option has none
     weaker: v.Distinct[v.Aspect]
     supported: ModuleSupport | PlannedSupport | OutsideSupport = _STATUS
     alternatives: v.Many[Alternative]

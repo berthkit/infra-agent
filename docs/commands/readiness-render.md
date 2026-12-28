@@ -32,7 +32,8 @@ One page without scripts, images, fonts and links to other pages. Its content se
 - **Every text of the author** has a note about its origin. A value that is missing or was not assessed says so, and a comparison that nobody made is "not compared", never "none".
 - **Every difference and gap** shows its source and the date it was read. A fact that stands on search results only is "to be confirmed".
 - **Settings:** each one with its use, its state at the target with the source, and what the customer loses, or the sentence that the effect was not assessed. The page says that the states, the facts and the list of settings come from the file and were not compared with the catalogue.
-- **Conditions:** whether the resource fits each [condition](../formats/readiness.md#conditions-of-an-option) of its option, with the origin and the source. The page says that the conditions come from the file, and that an empty list is no proof that the option fits.
+- **Conditions:** whether the resource fits each [condition](../formats/readiness.md#conditions-of-an-option) of its option, with the origin and the source. The page says that the conditions and the profile come from the file, and that an empty list is no proof that the option fits.
+- **Against AWS:** what the option gains, keeps or loses in seven aspects, or the sentence that the file has no profile.
 - **Costs:** a difference is shown only for one resource with both amounts in one currency and period, never between the two sums.
 - **Fixed statements** about the limits of the report are always there. No field of the file removes one.
 

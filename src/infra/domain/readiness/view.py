@@ -435,6 +435,7 @@ class _View:
                 ("infra", self.support(row.supported)),
                 ("option", self.choice(row)),
                 ("conditions", self.conditions(row)),
+                ("profile", self.profile(row)),
                 ("weaker", weaker),
                 ("differences", self.differences(row.differences, compared)),
                 ("parameters", self.parameters(row.parameters)),
@@ -538,7 +539,8 @@ class _View:
 
     def conditions(self, row: m.Mapping) -> Cell:
         """Each condition with its state, where that comes from and its source. A condition
-        that is not met or not known is strong, and an empty list says that it proves nothing."""
+        that is not met or not known is strong, and an empty list says that it proves nothing.
+        What comes from the file and not from the catalogue says so, also for the profile."""
         if row.option is None:
             return [self.nothing(compared=False)]
         cell: Cell = []
@@ -548,7 +550,29 @@ class _View:
             mark = _plain if one.met == "yes" else _strong
             sources = self.sources(one.sources, fact=True)
             cell.append([*mark(self.word("Met", one.met)), self.origin(one), *sources])
-        return [*cell, self.say("own_conditions")] if cell else [self.say("no_conditions")]
+        own = [self.say("own_conditions")] if row.conditions or row.profile else []
+        return (cell or [self.say("no_conditions")]) + own
+
+    def profile(self, row: m.Mapping) -> Cell:
+        """The chosen option against AWS, aspect by aspect, also when it is the first one."""
+        if row.option is None:
+            return [self.nothing(compared=False)]
+        if row.profile is None:
+            return [self.say("no_profile")]
+        cell: Cell = [[self.origin(row.profile)]]
+        for name in type(row.profile).model_fields:
+            one = getattr(row.profile, name)
+            if not isinstance(one, m.AspectEffect | m.ProtectionEffect):
+                continue
+            words = "Effect" if isinstance(one, m.AspectEffect) else "ProtectionEffect"
+            aspect = _plain(f"{self.texts.words['ProfileAspect'][name]}:")
+            line = [*aspect, *_strong(self.word(words, one.effect))]
+            if isinstance(one, m.AspectEffect):
+                line += self.free(one.text, self.origin(row.profile))
+            cell.append(line + (self.sources(one.sources) if one.sources else []))
+            if isinstance(one, m.ProtectionEffect) and one.differences:
+                cell += self.differences(one.differences, compared=True)
+        return cell
 
     def differences(self, keys: Iterable[str], compared: bool) -> Cell:
         cell: Cell = []

@@ -60,6 +60,11 @@ SwitchAspect = Literal[
 Used = Literal["yes", "no", "unknown"]
 Impact = Literal["none", "changes", "work", "blocks", "unknown"]
 Met = Literal["yes", "no", "unknown"]
+ProfileAspect = Literal[
+    "availability", "compatibility", "durability", "migration", "operations", "scaling", "security"
+]
+Effect = Literal["gain", "neutral", "loss"]
+ProtectionEffect = Literal["loss", "neutral", "unknown"]  # a protection is never a gain
 GapKind = Literal[
     "no_equivalent",
     "capability_difference",

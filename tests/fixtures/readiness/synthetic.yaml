@@ -218,6 +218,7 @@ mapping:
     option: "object-storage"
     optionReason: {value: "priority", text: null}
     conditions: []
+    profile: null
     weaker: []
     equivalent:
       status: "assessed"
@@ -253,6 +254,7 @@ mapping:
     option: null
     optionReason: {value: "author", text: "Made-up: nobody asked about these buckets yet"}
     conditions: []
+    profile: null
     weaker: []
     equivalent: {status: "not_assessed", reason: "no_access"}
     supported: {status: "after_parameter_change", module: "scaleway/bucket",
@@ -268,6 +270,17 @@ mapping:
     optionReason: {value: "priority", text: null}
     conditions:
       - {condition: "made-up-one-zone", met: "yes", origin: "customer", sources: ["made-up-interview"]}
+    profile:
+      origin: "catalog"
+      claim: "assessment"
+      compatibility:
+        {effect: "loss", text: "Made-up: some queries change.", sources: ["made-up-page"]}
+      migration: {effect: "neutral", text: "Made-up: a dump is enough.", sources: ["made-up-page"]}
+      operations: {effect: "gain", text: "Made-up: fewer updates.", sources: ["made-up-page"]}
+      scaling: {effect: "loss", text: "Made-up: no larger node.", sources: ["made-up-page"]}
+      security: {effect: "loss", differences: ["made-up-no-disk-key"], sources: []}
+      durability: {effect: "unknown", differences: [], sources: []}
+      availability: {effect: "loss", differences: ["made-up-one-zone"], sources: []}
     weaker: []
     equivalent:
       status: "assessed"
@@ -320,6 +333,7 @@ mapping:
     optionReason: {value: "default", text: "Made-up: no option fits the priority better"}
     conditions:
       - {condition: "made-up-fixed-size", met: "no", origin: "customer", sources: ["made-up-interview"]}
+    profile: null
     weaker: ["availability"]
     equivalent:
       status: "assessed"
@@ -339,6 +353,7 @@ mapping:
     optionReason: {value: "priority", text: null}
     conditions:
       - {condition: "made-up-one-zone", met: "unknown", origin: "customer", sources: []}
+    profile: null
     weaker: []
     equivalent:
       status: "assessed"
@@ -357,6 +372,7 @@ mapping:
     option: null
     optionReason: {value: "author", text: "Made-up: the author found no service of this kind"}
     conditions: []
+    profile: null
     weaker: []
     equivalent:
       status: "assessed"

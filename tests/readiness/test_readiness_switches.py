@@ -169,9 +169,12 @@ def test_a_rule_accepts(change: Change) -> None:
 MET, UNMET, UNKNOWN = (f"mapping[{n}].conditions" for n in (2, 3, 4))
 ZONE = data()["mapping"][2]["conditions"][0]
 PAGE = ["made-up-page"]
+PROFILE = data()["mapping"][2]["profile"]
+ASPECTS = ("security", "durability", "availability")
 SAME_SERVICE: Change = {"inventory.items[3].awsService": "rds-postgresql"}
 NO_OPTION: Change = {  # what the gaps of the resource no longer have to cover
     **{"mapping[2].option": None, "mapping[2].alternatives": [], MET: []},
+    "mapping[2].profile": None,
     "gaps[7].items": ["inv-001"],
 }
 UNSURE: list[tuple[str, Change, list[str]]] = [
@@ -185,6 +188,29 @@ UNSURE: list[tuple[str, Change, list[str]]] = [
         "made-up-tool-limit"}, [f"{UNKNOWN}[0].condition"]),
     (OPTION, SAME_SERVICE, [UNMET]),
     (OPTION, SAME_SERVICE | {UNMET: []}, [UNMET]),
+    # the profile belongs to an option, and its differences are those of the row
+    (OPTION, NO_OPTION | {"mapping[2].profile": PROFILE}, ["mapping[2].profile"]),
+    (OPTION, {"mapping[2].profile.security.differences": ["made-up-fixed-size"]},
+        ["mapping[2].profile.security.differences[0]"]),
+    (REF, {"mapping[2].profile.security.differences": ["x"]},
+        ["mapping[2].profile.security.differences[0]"]),
+    (REF, {"mapping[2].profile.scaling.sources": ["x"]},
+        ["mapping[2].profile.scaling.sources[0]"]),
+    # an effect and what carries it
+    (SOURCE, {"mapping[2].profile.migration.sources": []},
+        ["mapping[2].profile.migration.sources"]),
+    *(
+        (SOURCE, at(place, carried), [f"{place}.effect"])
+        for place in (f"mapping[2].profile.{aspect}" for aspect in ASPECTS)
+        for carried in (
+            {"effect": "loss", "differences": [], "sources": []},
+            {"effect": "loss", "differences": ["made-up-one-zone"], "sources": PAGE},
+            {"effect": "neutral", "differences": [], "sources": []},
+            {"effect": "neutral", "differences": ["made-up-one-zone"], "sources": PAGE},
+            {"effect": "unknown", "differences": [], "sources": PAGE},
+            {"effect": "unknown", "differences": ["made-up-one-zone"], "sources": []},
+        )
+    ),
     # what was read has a source
     (SOURCE, {f"{MET}[0].sources": []}, [f"{MET}[0].sources"]),
     (SOURCE, {f"{UNMET}[0].sources": []}, [f"{UNMET}[0].sources"]),
@@ -233,6 +259,7 @@ SURE: list[Change] = [
     {f"{UNKNOWN}[0].met": "yes", f"{UNKNOWN}[0].sources": PAGE, "gaps[8].items": ["inv-004"]},
     SAME_SERVICE | {UNMET: [ZONE], "mapping[3].differences[+]": "made-up-one-zone"},
     {f"{UNMET}[0].origin": "manual"},
+    {"mapping[2].profile.origin": "manual"},
     {"mapping[5].option": "x"},  # the rating none has a gap of its own
     # an alternative needs no gap for what nobody assessed about it
     {"mapping[2].alternatives[0].parameters": NOT_ASSESSED},
@@ -275,17 +302,29 @@ def test_what_nobody_knows_is_never_accepted(index: int) -> None:
         assert findings(written(changed(both))) == []
 
 
-@pytest.mark.parametrize("field", ["mapping[0].conditions", "gaps[0].conditions"])
-def test_a_file_without_a_list_of_conditions_is_refused(field: str) -> None:
-    made, (section, _) = data(), field.split("[")
-    del made[section][0]["conditions"]
+@pytest.mark.parametrize(
+    "field", ["mapping[0].conditions", "mapping[0].profile", "gaps[0].conditions"]
+)
+def test_a_file_without_a_new_field_is_refused(field: str) -> None:
+    made, (section, name) = data(), field.split("[0].")
+    del made[section][0][name]
     [found] = findings(written(made))
     assert (found.code, fields([found])) == (SCHEMA, [field])
 
 
-def test_the_state_of_a_condition_never_comes_from_the_catalogue() -> None:
-    [found] = findings(written(changed({f"{MET}[0].origin": "catalog"})))
-    assert (found.code, fields([found])) == (SCHEMA, [f"{MET}[0].origin"])
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        (f"{MET}[0].origin", "catalog"),  # a statement about the resource, never of the catalogue
+        ("mapping[2].profile.origin", "tool"),
+        ("mapping[2].profile.origin", "customer"),
+        ("mapping[2].profile.claim", "fact"),
+        *((f"mapping[2].profile.{aspect}.effect", "gain") for aspect in ASPECTS),
+    ],
+)
+def test_a_word_that_the_field_does_not_have(field: str, value: str) -> None:
+    [found] = findings(written(changed({field: value})))
+    assert (found.code, fields([found])) == (SCHEMA, [field])
 
 
 # --- the lowest weight -----------------------------------------------------------------------
@@ -512,6 +551,28 @@ def test_a_condition_excludes_feasible_in_every_combination() -> None:
     assert count == 3 * 3 * 3 * 4
 
 
+def test_full_excludes_a_loss_and_an_unknown_effect_of_a_protection() -> None:
+    kept = {"effect": "neutral", "differences": [], "sources": PAGE}
+    base = ALONE | {
+        "gaps": [],
+        "mapping[1].profile": {**PROFILE, **dict.fromkeys(ASPECTS, kept)},
+        "mapping[1].differences": ["made-up-tool-limit"],  # a boundary, which full allows
+    }
+    assert verdict_of(base) == "feasible"
+    lost = {"effect": "loss", "differences": ["made-up-tool-limit"], "sources": []}
+    unknown = {"effect": "unknown", "differences": [], "sources": []}
+    for aspect, effect_ in product(ASPECTS, (lost, unknown)):
+        [found] = findings(written(changed(base | {f"mapping[1].profile.{aspect}": effect_})))
+        place = f"mapping[1].profile.{aspect}.effect"
+        assert (found.code, fields([found])) == (EQUIVALENT, [place])
+        partial = {
+            f"mapping[1].profile.{aspect}": effect_,
+            "mapping[1].equivalent": {**RATED, "value": "partial"},
+            "mapping[1].differences[+]": "made-up-one-zone",
+        }
+        assert verdict_of(base | partial) == "feasible_with_changes"
+
+
 def test_a_protection_called_not_applicable_is_counted_and_shown() -> None:
     row = {"parameter": "backups", "state": "not-applicable", "reason": "Made-up", "sources": []}
     before = render_report(written(data()), "r.yaml", load_report()).data("x")
@@ -569,13 +630,14 @@ def test_the_report_says_what_was_not_assessed_and_not_compared(language: str) -
 OF_CONDITIONS = {
     "en": (
         "The file names no condition for this option. That does not show that the option fits.",
-        "The conditions come from this file too. They were not compared with the catalogue of "
-        "infra.",
+        "The conditions and the profile come from this file too. They were not compared with the "
+        "catalogue of infra.",
         "This compares with the first option only, not with AWS.",
+        "The file has no profile of this option against AWS. Its differences show what is lost.",
     ),
     "pl": tuple(
         load_report().texts["pl"].text[key]
-        for key in ("no_conditions", "own_conditions", "weaker_first")
+        for key in ("no_conditions", "own_conditions", "weaker_first", "no_profile")
     ),
 }
 
@@ -584,12 +646,29 @@ OF_CONDITIONS = {
 def test_the_report_shows_each_condition_and_what_the_lists_do_not_prove(language: str) -> None:
     made = render_report(written(changed({"meta.language": language})), "r.yaml", load_report())
     html, words = made.html.decode(), load_report().texts[language].words
-    empty, own, first_option = OF_CONDITIONS[language]
+    empty, own, first_option, no_profile = OF_CONDITIONS[language]
     parts = [part.split("<h3")[0] for part in html.split('id="map-')[1:]]
     # One without a condition, one without an option, three with a condition, one without both.
     assert [part.count(empty) for part in parts] == [1, 0, 0, 0, 0, 0]
     assert [part.count(own) for part in parts] == [0, 0, 1, 1, 1, 0]
     assert [part.count(first_option) for part in parts] == [1, 0, 1, 0, 0, 0]
+    assert [part.count(no_profile) for part in parts] == [1, 0, 0, 1, 1, 0]
+    # The first option, with no weaker aspect, still shows each effect against AWS.
+    label = load_report().texts[language].label["profile"]
+    [profile] = [one for one in parts[2].split("<tr>") if f"<strong>{label}</strong>" in one]
+    for aspect, group in ((one, "Effect" if "text" in PROFILE[one] else "ProtectionEffect")
+                          for one in [*PROFILE][2:]):  # fmt: skip
+        said = PROFILE[aspect]
+        line = profile.split(f"{words['ProfileAspect'][aspect]}:")[1]
+        assert line.split("</strong>")[0].endswith(words[group][said["effect"]])
+        for text in [said.get("text"), *(data()["differences"][x]["text"]
+                                         for x in said.get("differences", []))]:  # fmt: skip
+            assert text is None or text in line
+    assert f"({words['Claim']['assessment']}, {words['Origin']['catalog']})" in profile
+    # A profile without a condition has the sentence too.
+    alone: Change = {"mapping[2].conditions": [], "meta.language": language}
+    page = render_report(written(changed(alone)), "r.yaml", load_report()).html.decode()
+    assert page.count(own) == 3
     differences, interview = data()["differences"], "made-up-interview"
     for number, met, key in ((2, "yes", "one-zone"), (3, "no", "fixed-size"), (4, UNREAD, "one-z")):
         [row] = [one for one in parts[number].split("<tr>") if own in one]

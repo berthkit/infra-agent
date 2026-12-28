@@ -131,7 +131,7 @@ REFUSED: list[tuple[str, Change, list[str]]] = [
         {"meta.catalogVersion": None},
         [f"mapping[{n}].{x}.origin" for n, x in [
             (0, "equivalent"), (0, "supported"), (2, "equivalent"), (2, "supported"),
-            (3, "supported"), (4, "supported")]] + ["switches.<key>.origin"] * 5,
+            (2, "profile"), (3, "supported"), (4, "supported")]] + ["switches.<key>.origin"] * 5,
     ),
     # a gap that has to be there
     (GAP, {"gaps[2].kind": "operational"}, ["mapping[5].equivalent.value"]),
@@ -147,7 +147,8 @@ REFUSED: list[tuple[str, Change, list[str]]] = [
     (OPTION, {"mapping[1].optionReason.text": None}, ["mapping[1].optionReason.text"]),
     (OPTION, {"mapping[3].optionReason.text": None}, ["mapping[3].optionReason.text"]),
     (OPTION, {"mapping[3].option": None, "mapping[3].conditions": []}, ["mapping[3].weaker"]),
-    (OPTION, {"mapping[2].option": None, "mapping[2].conditions": []},
+    (OPTION, {"mapping[2].option": None, "mapping[2].conditions": [],
+        "mapping[2].profile": None},
         ["mapping[2].alternatives"]),
     # costs that cannot be added
     (COST, {"cost.source.rows[1].item": None}, ["cost.source.rows[1]"]),
