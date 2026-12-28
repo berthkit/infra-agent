@@ -47,6 +47,8 @@ def test_the_report_and_its_data(source: Path, capsys: pytest.CaptureFixture[str
         "switches_not_assessed": 1,
         "switches_blocking_condition": 0,
         "not_compared": 5,
+        "conditions_unknown": 1,
+        "conditions_not_met": 1,
     }
     assert main(["readiness", "render", str(source)]) == 0  # replaces its own report
     out, err = capsys.readouterr()
@@ -54,6 +56,7 @@ def test_the_report_and_its_data(source: Path, capsys: pytest.CaptureFixture[str
     assert "feasible_with_changes: 5 rows rated, 1 not rated, 1 outside infra; 10 of 19" in out
     line = "settings: 2 not read, 2 without an assessed effect, 1 in an unknown state, 0 with a "
     assert line + "condition that blocks; 5 rows not compared\n" in out
+    assert "conditions: 1 not known, 1 not met\n" in out
 
 
 @pytest.mark.parametrize(

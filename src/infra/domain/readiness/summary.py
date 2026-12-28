@@ -59,6 +59,8 @@ class Summary:
     switches_not_assessed: int  # nobody knows the state at the target
     switches_blocking_condition: int  # a condition would make the setting block the exit
     not_compared: int  # resources without a table of settings
+    conditions_unknown: int  # rows of the conditions of the chosen options
+    conditions_not_met: int
     critical: int
     critical_without_test: int  # critical rows that no row of testPlan has
     tested: bool
@@ -147,6 +149,7 @@ def summarize(report: m.Readiness) -> Summary:
     verified = [test for test in report.evidence.tests if test.result == "verified"]
     unassessed = sum(row.count for row in report.inventory.unassessed)
     settings = [row for row in switch_rows(report) if row.is_open]
+    met = Counter(one.met for row in report.mapping for one in row.conditions)
     plan, remains = report.exit_plan, report.data_and_state.remains_in_aws
     return Summary(
         verdict=verdict(report, ratings),
@@ -177,6 +180,8 @@ def summarize(report: m.Readiness) -> Summary:
             row.effect is not None and row.effect.blocks_when is not None for row in settings
         ),
         not_compared=sum(isinstance(row.switches, m.NotCompared) for row in report.mapping),
+        conditions_unknown=met["unknown"],
+        conditions_not_met=met["no"],
         critical=len(critical),
         critical_without_test=len(critical - planned),
         tested=report.evidence.tested,

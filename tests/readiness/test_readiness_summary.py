@@ -39,6 +39,7 @@ def test_the_summary_of_the_made_up_report() -> None:
     assert made.to_confirm == (("inv-003", "backups"),)
     assert made.protection_not_applicable == 0
     assert made.parameters_not_assessed == 3  # not the one without an equivalent
+    assert (made.conditions_unknown, made.conditions_not_met) == (1, 1)
     assert (made.critical, made.critical_without_test) == (2, 0)
     assert (made.tested, made.tested_items, made.remains_in_aws) == (True, 1, 3)
     assert isinstance(made.duration, m.Duration)

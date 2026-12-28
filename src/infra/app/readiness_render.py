@@ -39,6 +39,8 @@ class RenderedReport:
             "switches_not_assessed": counted.switches_not_assessed,
             "switches_blocking_condition": counted.switches_blocking_condition,
             "not_compared": counted.not_compared,
+            "conditions_unknown": counted.conditions_unknown,
+            "conditions_not_met": counted.conditions_not_met,
         }
 
     def text(self, path: str) -> str:
@@ -52,6 +54,8 @@ class RenderedReport:
             f"without an assessed effect, {counted.switches_not_assessed} in an unknown state, "
             f"{counted.switches_blocking_condition} with a condition that blocks; "
             f"{counted.not_compared} rows not compared\n"
+            f"conditions: {counted.conditions_unknown} not known, "
+            f"{counted.conditions_not_met} not met\n"
             "The report is confidential: it describes a customer account. Do not commit it to a "
             "shared repository.\n"
         )

@@ -76,7 +76,7 @@ Three groups of four digits with spaces or `-` between them are always read as t
 
 `infra` computes the first page and never reads it from the file.
 
-- **Verdict**, the first that fits: `not_assessed` when no resource has a rating; `blocked` with a gap `blocker`; `feasible_with_changes` with a rating `partial` or `none`, or a gap `redesign`; `feasible` when **every** resource has `full`, no row of settings is [open](#settings-gaps-and-weights) and no resource has `not_compared`; with one of them `feasible_with_changes`, also with the consent of the customer; `not_assessed` in every other case. It always comes with the number of resources without a rating, the number that is `outside`, the share of `inventory.unassessed`, and the counts of open rows: not read, without an assessed effect, in the state `not-assessed` and with `blocksWhen`, and of resources with `not_compared`.
+- **Verdict**, the first that fits: `not_assessed` when no resource has a rating; `blocked` with a gap `blocker`; `feasible_with_changes` with a rating `partial` or `none`, or a gap `redesign`; `feasible` when **every** resource has `full`, no row of settings is [open](#settings-gaps-and-weights) and no resource has `not_compared`; with one of them `feasible_with_changes`, also with the consent of the customer; `not_assessed` in every other case. It always comes with the number of resources without a rating, the number that is `outside`, the share of `inventory.unassessed`, and the counts of open rows: not read, without an assessed effect, in the state `not-assessed` and with `blocksWhen`, and of resources with `not_compared`; and with the counts of conditions that are not known and not met.
 - **Sums** of each side, for each currency and period on its own, without conversion. A sum is `complete` only when every resource has a known amount in one period, and one-off costs have one currency; else it is `partial`, or `unknown` when no amount is known. `inventory.unassessed` is in no sum but that of a whole service. There is no difference between the sides.
 
 ## Values
@@ -174,7 +174,7 @@ One row for each resource, also for one without an assessment.
 | `option` | id of the option in the catalogue, or `null` when the author mapped without it |
 | `optionReason` | `{value, text}` with *OptionReason* and a text or `null` |
 | `conditions` | rows `{condition, met, origin, sources}`: the id of a difference and *Met*, see [conditions](#conditions-of-an-option); the origin `catalog` is refused. `[]` when the option has none |
-| `weaker` | *Aspect*: where the option is weaker than the first one |
+| `weaker` | *Aspect*: where the option is weaker than the first one; an empty list compares with the first option only, not with AWS |
 | `equivalent` | `{status: "assessed", value, origin, claim, sources}` with a *Rating*, or not assessed |
 | `supported` | whether `infra` can deploy it, see [below](#support-by-infra) |
 | `differences` | ids of `differences` |

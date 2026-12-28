@@ -566,6 +566,54 @@ def test_the_report_says_what_was_not_assessed_and_not_compared(language: str) -
     assert "2026-11-02" in gap and "made-up-interview" in gap and "made-up-notices" in gap
 
 
+OF_CONDITIONS = {
+    "en": (
+        "The file names no condition for this option. That does not show that the option fits.",
+        "The conditions come from this file too. They were not compared with the catalogue of "
+        "infra.",
+        "This compares with the first option only, not with AWS.",
+    ),
+    "pl": tuple(
+        load_report().texts["pl"].text[key]
+        for key in ("no_conditions", "own_conditions", "weaker_first")
+    ),
+}
+
+
+@pytest.mark.parametrize("language", ["en", "pl"])
+def test_the_report_shows_each_condition_and_what_the_lists_do_not_prove(language: str) -> None:
+    made = render_report(written(changed({"meta.language": language})), "r.yaml", load_report())
+    html, words = made.html.decode(), load_report().texts[language].words
+    empty, own, first_option = OF_CONDITIONS[language]
+    parts = [part.split("<h3")[0] for part in html.split('id="map-')[1:]]
+    # One without a condition, one without an option, three with a condition, one without both.
+    assert [part.count(empty) for part in parts] == [1, 0, 0, 0, 0, 0]
+    assert [part.count(own) for part in parts] == [0, 0, 1, 1, 1, 0]
+    assert [part.count(first_option) for part in parts] == [1, 0, 1, 0, 0, 0]
+    differences, interview = data()["differences"], "made-up-interview"
+    for number, met, key in ((2, "yes", "one-zone"), (3, "no", "fixed-size"), (4, UNREAD, "one-z")):
+        [row] = [one for one in parts[number].split("<tr>") if own in one]
+        [text] = [one["text"] for name, one in differences.items() if key in name]
+        assert text in row and words["Met"][met] in row
+        assert f"({words['Origin']['customer']})" in row
+        assert (interview in row) == (met != UNREAD)
+        open_ = f"<strong>{words['Met'][met]}</strong>" in row
+        assert open_ == (met != "yes")
+    counted = made.data("x")
+    assert (counted["conditions_unknown"], counted["conditions_not_met"]) == (1, 1)
+    two: Change = {f"{UNMET}[0].met": UNREAD, f"{UNMET}[0].sources": [], "meta.language": language}
+    both = render_report(written(changed(two)), "r.yaml", load_report())
+    numbers = {"conditions_unknown": 2, "conditions_not_met": 0}
+    assert numbers.items() <= both.data("x").items()
+    assert "conditions: 2 not known, 0 not met\n" in both.text("x")
+    said = load_report().texts[language].text["conditions_count"].format(**numbers)
+    assert said in both.html.decode()
+    page = html[: html.index('<section id="sec-scope">')]
+    [line] = re.findall(load_report().texts[language].text["conditions_count"].split("{")[0], page)
+    gap = html[html.index('id="gap-gap-009"') :].split("</tr>")[0]
+    assert line and "made-up-fixed-size" in gap and "made-up-one-zone" in gap
+
+
 def test_a_condition_that_blocks_is_counted_on_its_own() -> None:
     change: Change = {
         "switchAssessments[+]": effect("made-up-copies", "changes", WHEN),
