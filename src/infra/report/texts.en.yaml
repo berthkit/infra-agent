@@ -204,6 +204,7 @@ words:
   SwitchAspect: {availability: "availability", compatibility: "compatibility", cost: "cost", durability: "durability", operations: "operations", scaling: "scaling", security: "security"}
   Used: {"yes": "used", "no": "not used", unknown: "not read"}
   Impact: {none: "nothing changes", changes: "the way of working changes", work: "needs work", blocks: "blocks the exit", unknown: "effect unknown"}
+  Met: {"yes": "the resource fits", "no": "the resource does not fit", unknown: "nobody knows whether the resource fits"}
   GapKind: {no_equivalent: "no equivalent", capability_difference: "difference in capability", field_unsupported: "unsupported field", tool_not_supported_yet: "not supported by infra yet", data_residency: "place of the data", operational: "operations", contractual: "contract", not_compared: "not compared"}
   Severity: {blocker: "blocker", redesign: "redesign", accept: "to be accepted"}
   CopyMethod: {object_copy: "copy of objects", dump_restore: "dump and restore", other: "other"}

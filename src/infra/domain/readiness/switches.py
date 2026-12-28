@@ -1,9 +1,12 @@
-"""The settings of a service in a readiness report, and the verdict of the whole report.
+"""The gaps of settings and of conditions in a readiness report, and the verdict of all of it.
 
 The rules here say whether the rows of settings are all there, which of them need a gap and
-how heavy that gap is at least. The verdict stands beside them, because an open row limits it.
-This module names no setting, group, service or text of a report: it knows the words of the
-format only, and the order of the weights stands nowhere else.
+how heavy that gap is at least. The same goes for a condition of the chosen option that is not
+met or not known, and for a protection of that option that nobody assessed; the gap of a
+protection that is absent and that of a weaker aspect are in ``rules.py``. The verdict stands
+beside them, because an open row limits it. This module names no setting, group, service or
+text of a report: it knows the words of the format only, and the order of the weights stands
+nowhere else.
 
 ``infra`` checks the file against itself, not against its catalogue. Lookups go through maps
 and sets, so the cost grows with the size of the file.
@@ -199,10 +202,64 @@ def _covered(report: m.Readiness) -> Iterator[Hit]:
             yield GAP, ("mapping", index, "switches", "status"), message
 
 
+def _unsure(report: m.Readiness) -> Iterator[Hit]:
+    """Of an option that was chosen: a condition that is not met or not known, and a
+    protection that nobody assessed, has a gap of its resource, never one to be accepted."""
+    weights = [_LIGHTEST_FIRST.index(gap.severity) for gap in report.gaps]
+    by_item: dict[str, set[int]] = defaultdict(set)
+    by_condition: dict[str, set[int]] = defaultdict(set)
+    protected: dict[tuple[str, str], int] = {}  # the heaviest gap of a resource and protection
+    for index, gap in enumerate(report.gaps):
+        covers = [one for one in v.PROTECTIVE if one in gap.covers]
+        for condition in gap.conditions:
+            by_condition[condition].add(index)
+        for item in gap.items:
+            by_item[item].add(index)
+            for one in covers:
+                protected[item, one] = max(weights[index], protected.get((item, one), 0))
+    items = {item.id for item in report.inventory.items}
+    for index, mapped in enumerate(report.mapping):
+        if mapped.option is None or mapped.item not in items:
+            continue  # nothing was chosen, or the row has its own finding
+        path: DataPath = ("mapping", index)
+        needed: list[tuple[DataPath, list[int | None]]] = []  # a place and its heaviest gaps
+        for number, row in enumerate(mapped.conditions):
+            if row.met != "yes" and row.condition in report.differences:
+                gaps = by_item[mapped.item] & by_condition[row.condition]
+                here = (*path, "conditions", number, "condition")
+                needed.append((here, [max((weights[n] for n in gaps), default=None)]))
+        unassessed: dict[DataPath, tuple[str, ...]] = {}
+        if isinstance(mapped.parameters, m.NotAssessed):
+            unassessed["parameters", "status"] = v.PROTECTIVE
+        else:
+            for number, state in enumerate(mapped.parameters.rows):
+                if state.state == "not-assessed" and state.parameter in v.PROTECTIVE:
+                    unassessed["parameters", "rows", number, "state"] = (state.parameter,)
+        if not _is_none(mapped):
+            for place, names in unassessed.items():
+                heaviest = [protected.get((mapped.item, name)) for name in names]
+                needed.append(((*path, *place), heaviest))
+        for here, heaviest in needed:
+            if None in heaviest:
+                message = (
+                    "Nobody knows this about the chosen option, or the resource does not fit it: "
+                    "add a gap for this resource that names the condition in conditions, or each "
+                    "protection in covers."
+                )
+                yield GAP, here, message
+            elif _LIGHTEST_FIRST.index("accept") in heaviest:
+                message = (
+                    "The heaviest gap of a condition that is not met or not known, and of a "
+                    "protection that nobody assessed, is at least redesign."
+                )
+                yield WEIGHT, here, message
+
+
 def switch_hits(report: m.Readiness) -> Iterator[Hit]:
     yield from _complete(report)
     yield from _proven(report)
     yield from _covered(report)
+    yield from _unsure(report)
 
 
 def verdict(report: m.Readiness, ratings: Iterable[v.Rating | None]) -> Verdict:

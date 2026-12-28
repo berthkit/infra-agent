@@ -204,6 +204,7 @@ words:
   SwitchAspect: {availability: "dostępność", compatibility: "kompatybilność", cost: "koszt", durability: "trwałość", operations: "eksploatacja", scaling: "skalowanie", security: "bezpieczeństwo"}
   Used: {"yes": "używany", "no": "nieużywany", unknown: "nie odczytano"}
   Impact: {none: "nic się nie zmienia", changes: "zmienia się sposób pracy", work: "wymaga pracy", blocks: "blokuje wyjście", unknown: "skutek nieznany"}
+  Met: {"yes": "zasób spełnia warunek", "no": "zasób nie spełnia warunku", unknown: "nie wiadomo, czy zasób spełnia warunek"}
   GapKind: {no_equivalent: "brak odpowiednika", capability_difference: "różnica możliwości", field_unsupported: "nieobsługiwane pole", tool_not_supported_yet: "infra jeszcze tego nie obsługuje", data_residency: "miejsce danych", operational: "eksploatacja", contractual: "umowa", not_compared: "nie porównano"}
   Severity: {blocker: "blokada", redesign: "przeprojektowanie", accept: "do przyjęcia"}
   CopyMethod: {object_copy: "kopia obiektów", dump_restore: "zrzut i odtworzenie", other: "inna"}

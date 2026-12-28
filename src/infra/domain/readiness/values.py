@@ -59,6 +59,7 @@ SwitchAspect = Literal[
 ]
 Used = Literal["yes", "no", "unknown"]
 Impact = Literal["none", "changes", "work", "blocks", "unknown"]
+Met = Literal["yes", "no", "unknown"]
 GapKind = Literal[
     "no_equivalent",
     "capability_difference",

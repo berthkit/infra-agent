@@ -177,6 +177,8 @@ _POINTS_AT: Final = {
     "aws_sources": "source",
     "switch": "switch",
     "switches": "switch",
+    "condition": "difference",
+    "conditions": "difference",
 }
 _NOWHERE: Final = {
     "item": "No resource in inventory.items has this id. Correct it, or add the resource.",
@@ -243,6 +245,8 @@ def _identifiers(report: m.Readiness) -> Iterator[Hit]:
                 message = "The setting has no such option in switches. Correct it, or add it."
                 yield REF, (*path, number, "option"), message
     for index, row in enumerate(report.mapping):
+        conditions = [one.condition for one in row.conditions]
+        once.append((("mapping", index, "conditions"), "condition", conditions))
         used = {row.option}  # the chosen option is no alternative to itself
         for number, other in enumerate(row.alternatives):
             if other.id in used:
@@ -298,6 +302,9 @@ def _sources(report: m.Readiness) -> Iterator[Hit]:
                 "This value needs a source: a fact, an amount, a volume, a rating and a compared "
                 "parameter or setting name at least one entry of sources."
             )
+            yield SOURCE, (*path, "sources"), message
+        if isinstance(row, m.Condition) and (row.met == "unknown") == bool(row.sources):
+            message = "The values yes and no need a source, and unknown has none."
             yield SOURCE, (*path, "sources"), message
         origin = getattr(row, "origin", None)
         if origin == "tool" and meta.mode == "manual":
@@ -398,6 +405,8 @@ def _gaps(report: m.Readiness) -> Iterator[Hit]:
 
 def _options(report: m.Readiness) -> Iterator[Hit]:
     declared = report.meta.priority != "undeclared"
+    service_of = {item.id: item.aws_service for item in report.inventory.items}
+    sets: dict[tuple[str, str], set[str]] = {}
     for index, row in enumerate(report.mapping):
         path, reason = ("mapping", index), row.option_reason
         if reason.value == "priority" and not declared:
@@ -411,7 +420,29 @@ def _options(report: m.Readiness) -> Iterator[Hit]:
                 "despite a priority, need a text."
             )
             yield OPTION, (*path, "optionReason", "text"), message
-        for name in ("weaker", "alternatives"):
+        unmet = any(one.met == "no" for one in row.conditions)
+        if reason.value == "priority" and unmet:
+            message = (
+                "The resource does not meet a condition of this option, so the priority is no "
+                "reason for it. Name another reason, or another option."
+            )
+            yield OPTION, (*path, "optionReason", "value"), message
+        named = set(row.differences)
+        for number, one in enumerate(row.conditions):
+            found = report.differences.get(one.condition)
+            fits = found is None or (one.condition in named and found.kind == "fact")
+            if row.option is not None and not fits:
+                message = "A condition is a fact that stands in differences of the same row."
+                yield OPTION, (*path, "conditions", number, "condition"), message
+        if row.option is not None and row.item in service_of:
+            mine = {one.condition for one in row.conditions}
+            if sets.setdefault((service_of[row.item], row.option), mine) != mine:
+                message = (
+                    "An earlier resource of this service has other conditions for the same "
+                    "option. Write the same list in both rows."
+                )
+                yield OPTION, (*path, "conditions"), message
+        for name in ("weaker", "alternatives", "conditions"):
             if row.option is None and getattr(row, name):
                 message = "Without an option of the catalogue this list is empty."
                 yield OPTION, (*path, name), message

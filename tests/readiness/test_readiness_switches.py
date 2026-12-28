@@ -1,4 +1,4 @@
-"""The settings of a service: complete rows, their gaps, the weights and the verdict.
+"""The settings and the conditions of an option: their rows, gaps, weights and the verdict.
 
 Every rule is read here through ``check_readiness`` and ``summarize``, and every fixed
 sentence through ``render_report``, so this file fails also when a rule is not called.
@@ -14,7 +14,7 @@ from typing import Any, get_args
 
 import pytest
 from test_readiness_check import data, fields, findings, unused, written
-from test_readiness_rules import NOT_ASSESSED, RATED, SAME, Change, changed
+from test_readiness_rules import EQUIVALENT, NOT_ASSESSED, RATED, SAME, Change, changed
 
 from infra.adapters.catalog import load_catalogs
 from infra.adapters.report import load_report
@@ -25,7 +25,8 @@ from infra.domain.readiness import values as v
 from infra.domain.readiness.check import check_readiness
 from infra.domain.readiness.summary import summarize
 
-REF, SOURCE = "READINESS-REF-001", "READINESS-SOURCE-001"
+REF, SOURCE, OPTION = "READINESS-REF-001", "READINESS-SOURCE-001", "READINESS-OPTION-001"
+SCHEMA = "INPUT-SCHEMA-001"
 SWITCH, GAP, WEIGHT = "READINESS-SWITCH-001", "READINESS-GAP-001", "READINESS-WEIGHT-001"
 NOT_COMPARED = {"status": "not_compared"}
 ROWS = "mapping[0].switches.rows"
@@ -140,7 +141,7 @@ NO_SERVICE: Change = {  # one gap more, so that the rating is none
 }
 ACCEPTED: list[Change] = [
     {},
-    {"mapping[4].option": None},
+    {"mapping[4].option": None, "mapping[4].conditions": []},
     {"mapping[0].option": None, "mapping[0].switches": NOT_COMPARED,
      "gaps[4].items[+]": "inv-001"},
     NO_SERVICE,
@@ -161,6 +162,130 @@ ACCEPTED: list[Change] = [
 @pytest.mark.parametrize("change", ACCEPTED)
 def test_a_rule_accepts(change: Change) -> None:
     assert findings(written(changed(change))) == []
+
+
+# --- the conditions of an option and the protections that nobody assessed ---------------------
+
+MET, UNMET, UNKNOWN = (f"mapping[{n}].conditions" for n in (2, 3, 4))
+ZONE = data()["mapping"][2]["conditions"][0]
+PAGE = ["made-up-page"]
+SAME_SERVICE: Change = {"inventory.items[3].awsService": "rds-postgresql"}
+NO_OPTION: Change = {  # what the gaps of the resource no longer have to cover
+    **{"mapping[2].option": None, "mapping[2].alternatives": [], MET: []},
+    "gaps[7].items": ["inv-001"],
+}
+UNSURE: list[tuple[str, Change, list[str]]] = [
+    # the reason of the choice, and what the list may hold
+    (OPTION, {f"{UNKNOWN}[0].met": "no", f"{UNKNOWN}[0].sources": PAGE},
+        ["mapping[4].optionReason.value"]),
+    (OPTION, {"mapping[4].option": None}, [UNKNOWN]),
+    (OPTION, {f"{UNKNOWN}[0].condition": "made-up-fixed-size"}, [f"{UNKNOWN}[0].condition"]),
+    (OPTION, {f"{UNKNOWN}[0].condition": "made-up-tool-limit",
+        "mapping[4].differences[+]": "made-up-tool-limit", "gaps[8].conditions[+]":
+        "made-up-tool-limit"}, [f"{UNKNOWN}[0].condition"]),
+    (OPTION, SAME_SERVICE, [UNMET]),
+    (OPTION, SAME_SERVICE | {UNMET: []}, [UNMET]),
+    # what was read has a source
+    (SOURCE, {f"{MET}[0].sources": []}, [f"{MET}[0].sources"]),
+    (SOURCE, {f"{UNMET}[0].sources": []}, [f"{UNMET}[0].sources"]),
+    (SOURCE, {f"{UNKNOWN}[0].sources": PAGE}, [f"{UNKNOWN}[0].sources"]),
+    # each condition once, and every identifier exists
+    (REF, {f"{MET}[+]": ZONE}, [f"{MET}[1].condition"]),
+    (REF, {f"{UNKNOWN}[0].condition": "x"}, [f"{UNKNOWN}[0].condition"]),
+    (REF, {f"{MET}[0].sources": ["x"]}, [f"{MET}[0].sources[0]"]),
+    (REF, {"gaps[8].conditions[+]": "x"}, ["gaps[8].conditions[2]"]),
+    # a gap with the resource and the condition at once
+    (GAP, {"gaps[8].conditions": []}, [f"{UNMET}[0].condition", f"{UNKNOWN}[0].condition"]),
+    (GAP, {"gaps[8].conditions": ["made-up-one-zone"]}, [f"{UNMET}[0].condition"]),
+    (GAP, {"gaps[8].items": ["inv-004"], "gaps[0].conditions": ["made-up-one-zone"]},
+        [f"{UNKNOWN}[0].condition"]),
+    # a gap with the resource and the protection at once
+    (GAP, {"gaps[7].covers": []}, ["mapping[2].parameters.rows[0].state"]),
+    (GAP, {"gaps[7].items": ["inv-004"]}, ["mapping[2].parameters.rows[0].state"]),
+    (GAP, {"gaps[6].items": ["inv-005"]}, ["mapping[3].parameters.status"]),
+    *(
+        (GAP, at("gaps[6].covers", [one for one in v.PROTECTIVE if one != left_out]),
+            [f"mapping[{n}].parameters.status" for n in (3, 4)])
+        for left_out in v.PROTECTIVE
+    ),
+    # one heavy gap does not carry a protection that has only one to be accepted
+    (WEIGHT, {"gaps[6].covers": ["backups"], "gaps[+]": {**data()["gaps"][6], "id": "light",
+        "covers": [*{*v.PROTECTIVE} - {"backups"}], "severity": "accept", "consent": CONSENT}},
+        ["mapping[3].parameters.status", "mapping[4].parameters.status"]),
+    *(  # full needs each protection in the state same
+        (EQUIVALENT, at(f"mapping[0].parameters.rows[{n}]", {**SAME["rows"][n], "reason": "x",
+            "state": "not-applicable"}), [f"mapping[0].parameters.rows[{n}].state"])
+        for n in (0, 1, 2, 4)
+    ),
+    # without an option the gap is that of the kind not_compared, and it stays heavy
+    (GAP, NO_OPTION | {"gaps[4].items": ["inv-002", "inv-004", "inv-005"]},
+        ["mapping[2].switches.status"]),
+    (WEIGHT, NO_OPTION | {"gaps[4].severity": "accept"}, ["gaps[4].severity"]),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("code", "change", "expected"), UNSURE)
+def test_a_rule_of_the_option_refuses(code: str, change: Change, expected: list[str]) -> None:
+    test_a_rule_refuses(code, change, expected)
+
+
+SURE: list[Change] = [
+    {f"{UNKNOWN}[0].met": "yes", f"{UNKNOWN}[0].sources": PAGE, "gaps[8].items": ["inv-004"]},
+    SAME_SERVICE | {UNMET: [ZONE], "mapping[3].differences[+]": "made-up-one-zone"},
+    {f"{UNMET}[0].origin": "manual"},
+    {"mapping[5].option": "x"},  # the rating none has a gap of its own
+    # an alternative needs no gap for what nobody assessed about it
+    {"mapping[2].alternatives[0].parameters": NOT_ASSESSED},
+    # a protection that is absent may be accepted, one that nobody assessed may not
+    {"gaps[0].severity": "accept"},
+    {"gaps[8].severity": "blocker", "gaps[7].severity": "blocker"},
+]
+
+
+@pytest.mark.parametrize("change", SURE)
+def test_a_rule_of_the_option_accepts(change: Change) -> None:
+    test_a_rule_accepts(change)
+
+
+def test_a_resource_without_an_option_keeps_its_open_protection_on_the_first_page() -> None:
+    report, found, _ = check_readiness(written(changed(NO_OPTION)), "r.yaml")
+    assert report is not None, found
+    assert summarize(report).to_confirm == (("inv-003", "backups"),)
+
+
+HEAVY = {  # the gap of the fixture, and the places it holds
+    6: ["mapping[3].parameters.status", "mapping[4].parameters.status"],
+    7: ["mapping[2].parameters.rows[0].state"],
+    8: [f"{UNMET}[0].condition", f"{UNKNOWN}[0].condition"],
+}
+
+
+@pytest.mark.parametrize("index", HEAVY)
+def test_what_nobody_knows_is_never_accepted(index: int) -> None:
+    gap = {**data()["gaps"][index], "treatment": "x"}
+    for severity, consent, restores in product((A, R, B), (None, CONSENT), (None, True)):
+        said = {"severity": severity, "consent": consent, "restores": restores}
+        found = findings(written(changed({f"gaps[{index}]": {**gap, **said}})))
+        assert fields(found) == (HEAVY[index] if severity == A else []), said
+        assert {f.code for f in found} <= {WEIGHT}
+    # The heaviest gap counts, in any order.
+    light, heavy = ({**gap, "severity": one, "consent": CONSENT} for one in (A, R))
+    for first, second in ((light, heavy), (heavy, light)):
+        both: Change = {f"gaps[{index}]": first, "gaps[+]": {**second, "id": "second"}}
+        assert findings(written(changed(both))) == []
+
+
+@pytest.mark.parametrize("field", ["mapping[0].conditions", "gaps[0].conditions"])
+def test_a_file_without_a_list_of_conditions_is_refused(field: str) -> None:
+    made, (section, _) = data(), field.split("[")
+    del made[section][0]["conditions"]
+    [found] = findings(written(made))
+    assert (found.code, fields([found])) == (SCHEMA, [field])
+
+
+def test_the_state_of_a_condition_never_comes_from_the_catalogue() -> None:
+    [found] = findings(written(changed({f"{MET}[0].origin": "catalog"})))
+    assert (found.code, fields([found])) == (SCHEMA, [f"{MET}[0].origin"])
 
 
 # --- the lowest weight -----------------------------------------------------------------------
@@ -338,6 +463,68 @@ def test_from_a_file_with_an_accepted_gap_to_the_verdict() -> None:
     assert verdict_of(one | {"mapping[0].switches.rows[4]": USED[4]}) == "feasible_with_changes"
 
 
+ALONE: Change = {  # the first two resources, compared and rated full, and one gap
+    **{"inventory.items": data()["inventory"]["items"][:2], "inventory.dependencies": NOT_ASSESSED},
+    **{"inventory.items[1].awsService": "made-up-service", "exitPlan": NOT_ASSESSED},
+    **{f"switches.{key}.appliesTo": ["s3", "made-up-service"] for key in data()["switches"]},
+    "mapping": [
+        {**data()["mapping"][0], "item": item, "equivalent": {**RATED, "value": "full"},
+         "parameters": SAME, "switches": {"status": "assessed", "rows": unused()}}
+        for item in ("inv-001", "inv-002")
+    ],
+    "gaps": [{**data()["gaps"][8], "items": ["inv-002"], "kind": "no_equivalent",
+              "conditions": ["made-up-one-zone"], "consent": CONSENT}],
+    **{"dataAndState.stores": NOT_ASSESSED, "testPlan": NOT_ASSESSED},
+    **{"cost.source": NOT_ASSESSED, "cost.target": NOT_ASSESSED},
+    "evidence": {"tested": False, "tests": [], "requirements": []},
+}  # fmt: skip
+
+
+def test_a_condition_excludes_feasible_in_every_combination() -> None:
+    """Through the reader: a finding, or the verdict of the report, for each combination."""
+    assert verdict_of(ALONE | {"gaps": []}) == "feasible"
+    count = 0
+    for met, reason, severity, rating in product(
+        *(get_args(v.Met), get_args(v.OptionReason), (A, R, B), (None, *get_args(v.Rating)))
+    ):
+        sources = [] if met == "unknown" else PAGE
+        change: Change = {
+            "mapping[1].conditions": [{**ZONE, "met": met, "sources": sources}],
+            "mapping[1].differences": ["made-up-one-zone"],
+            "mapping[1].optionReason": {"value": reason, "text": "x"},
+            "mapping[1].equivalent": NOT_ASSESSED if rating is None else {**RATED, "value": rating},
+        }
+        made = changed(ALONE)
+        made["gaps"][0]["severity"] = severity
+        for field, value in change.items():
+            made["mapping"][1][field.rpartition(".")[2]] = value
+        report, found, _ = check_readiness(written(made), "r.yaml")
+        expected = {"READINESS-EQUIVALENT-001"} if rating == "full" else set()
+        expected |= {OPTION} if met == "no" and reason == "priority" else set()
+        expected |= {WEIGHT} if met != "yes" and severity == A else set()
+        assert {f.code for f in found} == expected, (met, reason, severity, rating)
+        if report is not None:
+            verdict = "blocked" if severity == B else "feasible_with_changes"
+            if rating is None and severity == A:
+                verdict = "not_assessed"  # the condition is met, and nobody gave a rating
+            assert summarize(report).verdict == verdict, (met, reason, severity, rating)
+        count += 1
+    assert count == 3 * 3 * 3 * 4
+
+
+def test_a_protection_called_not_applicable_is_counted_and_shown() -> None:
+    row = {"parameter": "backups", "state": "not-applicable", "reason": "Made-up", "sources": []}
+    before = render_report(written(data()), "r.yaml", load_report()).data("x")
+    made = render_report(
+        written(changed({"mapping[2].parameters.rows[0]": row, "gaps[7].covers": []})),
+        *("r.yaml", load_report()),
+    )
+    assert before["protection_not_applicable"] == 0
+    assert made.data("x")["protection_not_applicable"] == 1
+    table = made.html.decode().split('id="map-inv-003"')[1].split('id="map-inv-004"')[0]
+    assert "backups: not applicable" in table
+
+
 # --- the fixed sentences and the module ------------------------------------------------------
 
 SENTENCES = {
@@ -403,12 +590,18 @@ def test_the_module_knows_words_and_no_setting() -> None:
     names = {key for key, _ in catalogue} | {one.group for _, one in catalogue}
     names |= {service for _, one in catalogue for service in one.applies_to}
     made_up = data()["switches"]
-    names |= {*made_up, *(one["group"] for one in made_up.values())}
-    assert words & names == set()
+    names |= {*made_up, *(one["group"] for one in made_up.values()), *data()["differences"]}
+    for one in load_catalogs().values():
+        names |= {*one.differences}
+        for service, equivalent in one.equivalents.items():
+            names |= {service, *(option.id for option in equivalent.options if option.id)}
+    assert {"managed-postgres", "serverless-containers", "container-single"} <= names
+    assert words & (names | {*v.PROTECTIVE}) == set()
 
 
 def test_more_rows_read_the_gaps_no_more_often() -> None:
-    """Counts, not seconds: the lists of the gaps are read once, however many rows there are."""
+    """Counts, not seconds: the lists of the gaps are read once, however many rows of settings
+    and of conditions there are."""
     reads = 0
 
     class Counted(tuple[Any, ...]):
@@ -425,7 +618,12 @@ def test_more_rows_read_the_gaps_no_more_often() -> None:
     report, _, _ = check_readiness(written(data()), "r.yaml")
     assert report is not None
     gaps = [
-        gap.model_copy(update={"items": Counted(gap.items), "switches": Counted(gap.switches)})
+        gap.model_copy(
+            update={
+                name: Counted(getattr(gap, name))
+                for name in ("items", "covers", "switches", "conditions")
+            }
+        )
         for gap in report.gaps
     ]
     first, *others = report.mapping
@@ -433,7 +631,13 @@ def test_more_rows_read_the_gaps_no_more_often() -> None:
     counts = []
     for times in (1, 50):
         table = first.switches.model_copy(update={"rows": first.switches.rows * times})
-        mapping = (first.model_copy(update={"switches": table}), *others)
+        mapping = (
+            first.model_copy(update={"switches": table}),
+            *(
+                row.model_copy(update={"conditions": row.conditions * times})
+                for row in [*others] * times
+            ),
+        )
         made = report.model_copy(update={"gaps": Counted(gaps), "mapping": mapping})
         reads = 0
         assert [hit for hit in switches.switch_hits(made) if hit[0] != SWITCH] == []

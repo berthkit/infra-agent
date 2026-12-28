@@ -285,7 +285,7 @@ def test_the_page_is_the_same_bytes() -> None:
 def test_a_file_near_the_limit_is_rendered_in_time() -> None:
     changed = data()
     gap = changed["gaps"][2]
-    changed["gaps"] += [{**gap, "id": f"gap-{n}", "text": "x" * 200} for n in range(1994)]
+    changed["gaps"] += [{**gap, "id": f"gap-{n}", "text": "x" * 200} for n in range(1991)]
     checked = report(changed)
     start = time.monotonic()
     assert len(render(checked)) > 900_000

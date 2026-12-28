@@ -13,6 +13,7 @@ from test_readiness_rules import KNOWN, NOT_ASSESSED, Change, changed, monthly
 from infra.domain.readiness import models as m
 from infra.domain.readiness.check import check_readiness
 from infra.domain.readiness.summary import Summary, Total, summarize
+from infra.domain.readiness.values import PROTECTIVE
 
 UNKNOWN = {"status": "unknown", "reason": "no_source"}
 
@@ -34,7 +35,7 @@ def test_the_summary_of_the_made_up_report() -> None:
     )
     assert (made.resources, made.unassessed_resources, made.outside) == (19, 10, 1)
     assert made.blockers == ()
-    assert [gap.id for gap in made.decisions] == ["gap-001", "gap-003", "gap-004", "gap-005"]
+    assert [gap.id for gap in made.decisions] == [f"gap-00{n}" for n in (1, 3, 4, 5, 7, 8, 9)]
     assert made.to_confirm == (("inv-003", "backups"),)
     assert made.protection_not_applicable == 0
     assert made.parameters_not_assessed == 3  # not the one without an equivalent
@@ -107,6 +108,7 @@ def test_a_resource_without_a_row_is_not_rated() -> None:
     assert (made.verdict, made.rated, made.not_rated) == (N, 1, 1)
 
 
+UNASSESSED = {"covers": [*PROTECTIVE], "severity": "redesign"}
 SMALL: Change = {  # one resource with the proof of its rating
     **{"inventory.items": changed({})["inventory"]["items"][:1]},
     **{"mapping": changed({})["mapping"][:1], "gaps": []},
@@ -133,7 +135,7 @@ def test_the_way_from_a_file_to_feasible() -> None:
     gap = {**changed({})["gaps"][0], "items": ["inv-001"], "severity": "accept"}
     for change in (
         {"mapping[0].parameters.rows[1]": absent, "gaps": [gap]},
-        {"mapping[0].parameters": NOT_ASSESSED},
+        {"mapping[0].parameters": NOT_ASSESSED, "gaps": [{**gap, **UNASSESSED}]},
     ):
         checked, found, _ = check_readiness(written(changed(SMALL | change)), "r.yaml")
         assert checked is None and {f.code for f in found} == {"READINESS-EQUIVALENT-001"}
@@ -159,7 +161,7 @@ def test_a_verdict_never_comes_without_its_counts() -> None:
             {"outside": 1, "verdict": C},
         ),
         (
-            {"mapping[2].parameters": NOT_ASSESSED},
+            {"mapping[2].parameters": NOT_ASSESSED, "gaps[7].covers": [*PROTECTIVE]},
             {"parameters_not_assessed": 4, "to_confirm": ()},
         ),
         (
@@ -273,7 +275,7 @@ def test_an_assessment_leaves_the_deterministic_part_as_it_was() -> None:
         made["sources"] = {k: x for k, x in made["sources"].items() if k not in only}
         return json.dumps(made, sort_keys=True)
 
-    gap = {**changed({})["gaps"][3], "id": "gap-007", "sources": ["made-up-talk"]}
+    gap = {**changed({})["gaps"][3], "id": "gap-010", "sources": ["made-up-talk"]}
     gap |= {"switches": ["made-up-copies"], "severity": "blocker", "restores": None}
     assessed = changed({})["switchAssessments"]
     blocks = {**assessed[0], "switch": "made-up-copies"}
@@ -281,7 +283,7 @@ def test_an_assessment_leaves_the_deterministic_part_as_it_was() -> None:
     source = {"title": "Made-up talk", "ref": "customer:made-up-talk", "read": "2026-11-02"}
     person: Change = {"gaps[+]": gap, "sources.made-up-talk": source}
     assert fixed({}) == fixed(added | person) == fixed({"switchAssessments": assessed[:1]})
-    assert '"gap-004"' in fixed({}) and '"gap-007"' not in fixed(added | person)
+    assert '"gap-004"' in fixed({}) and '"gap-010"' not in fixed(added | person)
     # The gap of the tool alone is too light for the assessment.
     _, found, _ = check_readiness(written(changed(TOOL | added)), "r.yaml")
     assert [f.code for f in found] == ["READINESS-WEIGHT-001"]
