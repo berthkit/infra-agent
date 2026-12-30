@@ -5,7 +5,7 @@ it; ``DONE`` holds those that run today. While ``REQUIRED`` has a check outside 
 ``ScalewayAccountGuard`` ends every Scaleway stage, and the bootstrap stage of a project
 with ``identities.scaleway``, with ``GUARD-INCOMPLETE-001`` (N1, ``blocked``), whatever the
 checks found: ``main`` of the public repository never lets a Scaleway stage through a
-weaker guard while the other parts are being built (now c, d, t, e and f).
+weaker guard while the other parts are being built (now v, d, t, e and f).
 
 The rule for every part: a check enters ``DONE`` only together with the function that runs
 it on the path of a Scaleway stage and with its tests of a hit and of a miss.
@@ -52,7 +52,9 @@ INCOMPLETE: Final = "GUARD-INCOMPLETE-001"
 # split after the size threshold of part a moved scw-env and scw-profile to part j, the
 # split of part j moved scw-profile on to part k) and 2026-12-14 (part b split into b, p, n, o,
 # and part q took audit-alerts from n), 2026-12-23 (identity-changes, so that N1 cannot go
-# without the check of changes of the identities).
+# without the check of changes of the identities) and 2026-12-29 (part c split: it reads the events
+# and judges who created a key for whom; part v adds the login before it and puts key-creations
+# into DONE. Until then the phase runs, but its proof says nothing about a login).
 REQUIRED: Final[tuple[tuple[str, str], ...]] = (
     ("scw-env", "j"),
     ("scw-profile", "k"),
@@ -63,7 +65,7 @@ REQUIRED: Final[tuple[tuple[str, str], ...]] = (
     ("audit-alerts", "q"),
     ("org-projects", "b"),
     ("bootstrap-eu", "o"),
-    ("key-creations", "c"),
+    ("key-creations", "v"),
     ("creation-baseline", "d"),
     ("identity-changes", "t"),
     ("project-buckets", "e"),

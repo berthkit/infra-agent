@@ -31,8 +31,10 @@ A Scaleway stage has two identities: the plan role of the project's backend acco
    - each of its lists is read also after a finding of the one before, so the user sees them
      all at once, unless that finding ends the reads (``ends_reads``);
    - a phase that did not run leaves no finding, so the text of tofu's profile needs the proof
-     that the list came as far as the check of the alerts (``organization_read``), not only a
-     result that stops nothing. A list read only in part is a finding, not a missing proof;
+     that the list came as far as the check of the alerts (``organization_read``) and that every
+     creation of a key was read and compared with the active keys (``creations_checked``; plan
+     Z1.2.5c), not only a result that stops nothing. A list read only in part is a finding, not
+     a missing proof;
 6. ``GUARD-INCOMPLETE-001`` while ``REQUIRED`` has a check outside ``DONE`` (N1);
 7. only when the whole result, N1 included, lets tofu run and ``guard_aws`` handed out both
    ``tool_env`` and ``worker``: the profile in a file (``ScwConfigStore``) and the stage's
@@ -73,6 +75,7 @@ from typing import Final
 
 from infra.app import guard as aws_guard
 from infra.app.guard import AwsGuardPorts
+from infra.app.scw_events import online_key_creations
 from infra.app.scw_organization import (
     online_audit_alerts,
     online_iam_keys_users,
@@ -90,6 +93,7 @@ from infra.domain.guard.aws_rules import (
 from infra.domain.guard.enforce import STOPPING, enforce_finding
 from infra.domain.guard.platform import stage_platform
 from infra.domain.guard.scw_env import SCW_TLS, config_paths, scw_env_findings
+from infra.domain.guard.scw_events import events_window
 from infra.domain.guard.scw_identity import (
     ScwIdentityCheck,
     api_key_request,
@@ -161,10 +165,13 @@ class _Phases:
     counter: ReadCounter = field(default_factory=ReadCounter, init=False)
     key_clean: bool = field(default=False, init=False)
     reader: Holder | None = field(default=None, init=False)  # whose key reads
-    # Every active key of the organization, for part c; ``None``: no proof, never "no keys".
+    # Every active key of the organization, for the events; ``None``: no proof, never "no keys".
     active_keys: tuple[ListedKey, ...] | None = field(default=None, init=False)
     no_application: bool = field(default=False, init=False)  # the proof of the first bootstrap
     organization_read: bool = field(default=False, init=False)
+    # Who created every key; until part v it says nothing about the login before a creation, so
+    # ``key-creations`` is not in ``DONE``.
+    creations_checked: bool = field(default=False, init=False)
     config: ScwToolConfig | None = field(default=None, init=False)
 
 
@@ -234,8 +241,24 @@ def _audit_alerts(now: _Phases) -> tuple[Finding, ...] | None:
     return findings
 
 
+def _key_creations(now: _Phases) -> tuple[Finding, ...] | None:
+    if ends_reads(now.last):
+        return None
+    if now.reader is None:
+        return (not_plan_key(),)
+    date_ns = now.counter.last_date_ns
+    if date_ns is None:  # no list was read whole, and each of them has a finding of its own
+        return None
+    checked = online_key_creations(
+        now.api, now.key, now.tenancy, now.active_keys, events_window(date_ns)
+    )
+    now.creations_checked = checked.checked
+    return checked.findings
+
+
 def _tofu_env(now: _Phases) -> tuple[Finding, ...] | None:
-    if not now.organization_read or not tool_env_allowed(now.found):
+    proved = now.organization_read and now.creations_checked
+    if not proved or not tool_env_allowed(now.found):
         return None
     approved = any(finding.code == BOOTSTRAP for finding in now.found)
     if now.reader is None or (now.reader.issues_keys and not (approved and now.no_application)):
@@ -250,6 +273,7 @@ ONLINE: Final[tuple[_Phase, ...]] = (
     _iam_keys_users,
     _iam_policies,
     _audit_alerts,
+    _key_creations,
     _tofu_env,
 )
 # One list for both stages but for the phase of the key: a later part adds its phase once.

@@ -65,6 +65,7 @@ from scw_guard_fixtures import (
     ALERT_MARK,
     ANSWER_SECRET,
     APPLICATION,
+    EVENT_MARK,
     IAM_MARK,
     KEY_QUERY,
     OPERATORS,
@@ -74,6 +75,7 @@ from scw_guard_fixtures import (
     PROJECT_NAME,
     PROJECTS,
     SCALEWAY,
+    TOKEN_MARK,
     TOOL_PROFILE_OF_PLAN,
     ScwApiStub,
     ScwFiles,
@@ -84,6 +86,9 @@ from scw_guard_fixtures import (
     application,
     backend_facts,
     backend_profile,
+    creation_events,
+    event,
+    events_page,
     first_bootstrap,
     iam_id,
     iam_policies,
@@ -779,6 +784,22 @@ def test_the_missing_alerts_are_reported_without_a_value(
         assert codes(json.loads(output)) == expected
     else:
         assert output.count("GUARD-ALERT-001") == 2
+
+
+def test_a_takeover_is_reported_without_a_text_of_the_event_or_the_token(
+    scw_repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Plan Z1.2.5c, D9, W3, W4: the second page repeats the first one, so the read fails as well.
+    asked = {"user_id": ADMIN, "note": EVENT_MARK, EVENT_MARK: 1}
+    taken = event(1, principal={"id": OPERATORS[0]}, request_body=asked)
+    page = events_page([*creation_events([listed_key()]), taken], TOKEN_MARK)
+    api = ScwApiStub(lists={"ListEvents": page})
+    code, output = scw_online_run(scw_repo, monkeypatch, capsys, api, Store(), True)
+    assert (code, api.calls[-1][0], set(api.secrets)) == (1, "ListEvents", {PROFILE_SECRET})
+    assert sorted(codes(json.loads(output))) == ["GUARD-API-003", "GUARD-CREATION-001", N1]
+    assert taken["id"] in output and "2026-12-11T09:59:58Z" in output
+    for value in (PROFILE_SECRET, EVENT_MARK, "marker", access_key(0), access_key(1)):
+        assert value not in output
 
 
 @pytest.mark.parametrize("json_mode", [True, False], ids=["json", "text"])

@@ -4,10 +4,13 @@ ADR-029 A1).
 ``read_events`` is for every check of events (parts c, v and t): it knows no rule, no point of
 reference in the decision log and no code of a used-up budget. It starts only after the key of the
 profile was checked, like the lists of ``scw_organization``.
+
+``online_key_creations`` is the check of the key creations in ``ScalewayAccountGuard``.
 """
 
 from collections.abc import Sequence
 
+from infra.domain.guard.scw_creations import MAX_CREATION_READS, CreationsCheck, check_creations
 from infra.domain.guard.scw_events import (
     EventAnswer,
     EventBudget,
@@ -17,8 +20,10 @@ from infra.domain.guard.scw_events import (
     add_events_page,
 )
 from infra.domain.guard.scw_identity import EventMethod, events_request
+from infra.domain.guard.scw_keys import ListedKey
 from infra.domain.guard.scw_profile import IsolatedScwProfile
 from infra.domain.results import Finding
+from infra.domain.tenancy.check import Tenancy
 from infra.ports.scaleway import ScwApi
 
 
@@ -63,3 +68,17 @@ def read_events(
         failed=failed,
         over_budget=over_budget,
     )
+
+
+def online_key_creations(
+    api: ScwApi,
+    profile: IsolatedScwProfile,
+    tenancy: Tenancy,
+    active: tuple[ListedKey, ...] | None,
+    window: EventWindow,
+) -> CreationsCheck:
+    """The events of the key creations in ``window``, then the rules of ``scw_creations``.
+    ``active``: the active keys from the phase of the keys, ``None`` without that proof."""
+    budget = EventBudget(MAX_CREATION_READS)
+    read = read_events(api, profile, ("CreateAPIKey",), window, budget)
+    return check_creations(tenancy, active, window, read)

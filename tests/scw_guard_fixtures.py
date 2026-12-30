@@ -404,6 +404,22 @@ def events_page(events: object, token: object = None) -> ScwResponse:
     return answer(json.dumps({k: v for k, v in body.items() if v is not ...}).encode())
 
 
+def creation_events(keys: Sequence[Json]) -> list[Json]:
+    """The event of the creation of every key but one of a strange application, the newest first: a
+    user for themselves, the administrator for a plan application."""
+    found = []
+    for number, key in enumerate(keys):
+        user, app = key.get("user_id"), key.get("application_id")
+        if app not in (None, APPLICATION, OTHER_APPLICATION):
+            continue
+        made = event(number, recorded_at=key.get("created_at") or CREATED)
+        made["principal"], made["request_body"] = {"id": user or ADMIN}, {"user_id": user}
+        made["request_body"]["application_id"] = app
+        made["resources"] = [{"type": "iam_api_key", "id": key["access_key"]}]
+        found.append(made)
+    return sorted(found, key=lambda one: str(one["recorded_at"]), reverse=True)
+
+
 def with_identities(**changes: object) -> Tenancy:
     """``scw_tenancy`` with other lists in identities.scaleway (model_copy skips the checks)."""
     tenancy = scw_tenancy()
@@ -427,7 +443,8 @@ def two_applications() -> Tenancy:
 class ScwApiStub:
     """A stand-in ``ScwApi``: answers per operation, ``projects`` per page, the other lists from
     ``keys``, ``applications``, ``groups``, ``policies`` and ``alerts`` and the people from
-    ``users`` unless ``lists`` has an answer for the operation or a list of them per page, and
+    ``users``, the events from ``events`` (by default those of ``keys``) unless ``lists`` has an
+    answer for the operation or a list of them per page, and
     records every call and secret (W2; the wiring tests of Z1.2.5m in tests/app/test_scw_guard.py
     and the CLI tests). Without arguments: a clean stage (plan Z1.2.5b, W-B13)."""
 
@@ -443,9 +460,11 @@ class ScwApiStub:
         keys: Sequence[Json] | None = None,
         applications: Sequence[Json] | None = None,
         users: Mapping[str, ScwResponse | Finding] | None = None,
+        events: Sequence[Json] | None = None,
     ) -> None:
         self.alerts, self.users = alerts, users or {}
         self.keys = [listed_key()] if keys is None else keys
+        self.events = creation_events(self.keys) if events is None else events
         self.applications = [application(APPLICATION)] if applications is None else applications
         self.groups, self.policies = groups, iam_policies() if policies is None else policies
         self.projects = [answer(projects_body())] if projects is None else list(projects)
@@ -484,6 +503,11 @@ class ScwApiStub:
             return answer(list_body("policies", self.policies))
         if request.operation == "ListCustomAlertRules":
             return answer(list_body("custom_alert_rules", self.alerts))
+        if request.operation == "ListEvents":
+            token = re.search(r"&page_token=([0-9]+)$", request.path)
+            start = 0 if token is None else int(token[1])
+            following = str(start + 100) if start + 100 < len(self.events) else None
+            return events_page(self.events[start : start + 100], following)
         (rules,) = (one["rules"] for one in self.policies if one["id"] in request.path)
         return answer(list_body("rules", rules))
 

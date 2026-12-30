@@ -162,6 +162,10 @@ def test_two_methods_share_the_budget_and_the_latest_border(
 def test_no_clock_of_the_machine_is_read() -> None:
     # WA6, D3: domain/ has its own contract; app/ has none, so the text of the module is searched.
     root = Path(infra.__file__).parent
-    for name in ("app/scw_events.py", "domain/guard/scw_events.py"):
+    for name in (
+        "app/scw_events.py",
+        "domain/guard/scw_events.py",
+        "domain/guard/scw_creations.py",
+    ):
         text = (root / name).read_text(encoding="utf-8")
         assert re.search(r"\b(import time|from time|datetime|now\(|monotonic)\b", text) is None

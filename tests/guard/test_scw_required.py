@@ -20,8 +20,9 @@ from infra.domain.guard.scw_required import (
 # (check, part of Z1.2.5 that builds it): human decisions 2026-12-03 and 2026-12-07;
 # scw-env and scw-profile moved from a to j with the split after the size threshold, and
 # scw-profile on to k with the split of j (plan Z1.2.5j); 2026-12-14: b split into b, p, n, o,
-# and audit-alerts moved from n to q; 2026-12-23: identity-changes; c, d, t, e and f are still
-# to come.
+# and audit-alerts moved from n to q; 2026-12-23: identity-changes; 2026-12-29:
+# c split into c, which reads the events, and v, which checks the logins and puts key-creations
+# into DONE; v, d, t, e and f are still to come.
 EXPECTED_REQUIRED = (
     ("scw-env", "j"),
     ("scw-profile", "k"),
@@ -32,7 +33,7 @@ EXPECTED_REQUIRED = (
     ("audit-alerts", "q"),
     ("org-projects", "b"),
     ("bootstrap-eu", "o"),
-    ("key-creations", "c"),
+    ("key-creations", "v"),
     ("creation-baseline", "d"),
     ("identity-changes", "t"),
     ("project-buckets", "e"),  # W-R19: e, not "e or b"
