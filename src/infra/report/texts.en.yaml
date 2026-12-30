@@ -248,3 +248,7 @@ fixed:
   F1: "According to the provider's documentation, a request for data at the target cannot be attributed to a key or an identity from the request logs. These logs carry the names of objects and the source address and are kept for 7 days by default (a setting from 1 to 1825 days)."
   F2: "When a person runs the copy from a workstation, the data passes through that workstation."
   F3: "The migration is partial as long as the state, the keys and the log stay in AWS."
+# The lowercase letters that a text of a model may hold, and what each is compared as.
+letters:
+  allowed: "abcdefghijklmnopqrstuvwxyz"
+  latin: "abcdefghijklmnopqrstuvwxyz"

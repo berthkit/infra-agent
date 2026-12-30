@@ -248,3 +248,7 @@ fixed:
   F1: "Według dokumentacji dostawcy na podstawie logów żądań u celu żądań do danych nie da się przypisać do klucza ani tożsamości; logi te zawierają nazwy obiektów i adres źródłowy i trwają domyślnie 7 dni (ustawienie od 1 do 1825 dni)."
   F2: "Gdy człowiek uruchamia kopiowanie ze swojej stacji roboczej, dane przechodzą przez tę stację."
   F3: "Dopóki stan, klucze i log zostają w AWS, przeniesienie jest tylko częściowe."
+# The lowercase letters that a text of a model may hold, and what each is compared as.
+letters:
+  allowed: "aąbcćdeęfghijklłmnńoópqrsśtuvwxyzźż"
+  latin: "aabccdeefghijkllmnnoopqrsstuvwxyzzz"

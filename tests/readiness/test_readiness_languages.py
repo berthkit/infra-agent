@@ -5,12 +5,14 @@ from pathlib import Path
 from string import Formatter
 from typing import Any
 
+import pytest
 from test_readiness_check import data
 from test_readiness_html import ASSETS, full, render, report
 from test_readiness_view import STATEMENTS, sections
 
 from infra.domain.readiness import view
 from infra.domain.readiness.html import LANGUAGES
+from infra.domain.readiness.model_text import text_problem
 from infra.domain.readiness.summary import summarize
 from infra.domain.readiness.view import build_view
 from test_public_docs import private
@@ -66,6 +68,41 @@ def test_no_english_text_is_left_in_a_polish_report() -> None:
     same = {text for key, text in polish.items() if key.endswith(".text") and english[key] == text}
     words, allowed = (set(re.findall(r"[A-Za-z][\w-]+", text)) for text in (" ".join(same), known))
     assert len(words) > 50 and words - allowed == set()
+
+
+def test_the_letters_of_both_languages() -> None:
+    """The exact pairs: one digit or sign more here would let a model write it."""
+    latin = "abcdefghijklmnopqrstuvwxyz"
+    letters = {one: ASSETS.texts[one].letters.model_dump() for one in LANGUAGES}
+    assert letters == {
+        "en": {"allowed": latin, "latin": latin},
+        "pl": {
+            "allowed": "aąbcćdeęfghijklłmnńoópqrsśtuvwxyzźż",
+            "latin": "aabccdeefghijkllmnnoopqrsstuvwxyzzz",
+        },
+    }
+
+
+@pytest.mark.parametrize(
+    ("refused", "reason", "accepted"),
+    [
+        ("Połowa kopii przepadnie.", "count", "Część kopii przepadnie."),
+        ("Utrata dwóch blokad.", "count", "Utrata wielu ważnych plików."),
+        ("Klient traci pięćdziesiąt kopii.", "count", "Ten plik traci kopię."),
+        ("DWUKROTNIE większy koszt.", "count", "Wielokrotnie większy koszt."),
+        ("Half of the copies.", "count", "Źródło zostaje."),
+        ("Klient zaoszczędzi.", "savings", "Klient zapłaci."),
+        ("Łatwo o certyfikację.", "certification", "Łatwo o błąd."),
+        ("Luka zamknięta.", "settled", "Luka pozostaje otwarta, żółć i jaźń."),
+        ("Zagrożenie zniknęło; zostaje kopia.", "settled", "Zagrożenie zostaje; kopia zniknęła."),
+        ("Usunięto tę lukę.", "settled", "Usunięto tę kopię."),
+        ("Der Schlüssel fehlt.", "letters", "Klucza brakuje."),
+    ],
+)
+def test_a_polish_text_of_a_model(refused: str, reason: str, accepted: str) -> None:
+    problem = text_problem(refused, POLISH.letters)
+    assert problem is not None and reason in problem
+    assert text_problem(accepted, POLISH.letters) is None
 
 
 def test_the_statements_about_request_logs_in_polish() -> None:
