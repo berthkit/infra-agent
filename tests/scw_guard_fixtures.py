@@ -374,6 +374,36 @@ def user_body(identifier: str, **changes: object) -> bytes:
     return json.dumps({k: v for k, v in fields.items() if v is not ...}).encode()
 
 
+# --- the events of Audit Trail (plan Z1.2.5c): the form of the SDK (rsch, F11, F15), synthetic --
+
+EVENT_MARK = "text-of-an-event-marker"
+TOKEN_MARK = "Token-marker/+"  # noqa: S105 (synthetic)
+
+
+def event(number: int, **changes: object) -> Json:
+    """The creation of ``access_key(number)``, the newest first; ``...`` removes a field."""
+    fields: Json = {
+        "id": f"01a20000-0000-7000-8000-{number:012x}",
+        "recorded_at": f"2026-12-11T09:{59 - number // 60:02}:{59 - number % 60:02}.500000Z",
+        "organization_id": ORGANIZATION,
+        "principal": {"id": ADMIN},
+        "user_agent": EVENT_MARK,
+        "product_name": "iam",
+        "method_name": "CreateAPIKey",
+        "resources": [{"type": "iam_api_key", "id": access_key(number)}],
+        "request_body": {"application_id": APPLICATION, "description": EVENT_MARK},
+        "status_code": 200,
+    }
+    fields.update(changes)
+    return {k: v for k, v in fields.items() if v is not ...}
+
+
+def events_page(events: object, token: object = None) -> ScwResponse:
+    """A page of ListEvents; ``...`` leaves a field out."""
+    body = {"events": events, "next_page_token": token}
+    return answer(json.dumps({k: v for k, v in body.items() if v is not ...}).encode())
+
+
 def with_identities(**changes: object) -> Tenancy:
     """``scw_tenancy`` with other lists in identities.scaleway (model_copy skips the checks)."""
     tenancy = scw_tenancy()
