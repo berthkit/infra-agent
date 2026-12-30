@@ -1012,6 +1012,17 @@ def test_without_any_whole_list_no_event_is_read_and_tofu_gets_nothing(
     assert (scw_store.materialized, outcome.tool_env, outcome.worker) == ([], None, None)
 
 
+@pytest.mark.parametrize("date", ["Mon, 01 Jan 0001 00:00:00 GMT", "Mon, 30 Mar 1970 00:00:00 GMT"])
+def test_a_date_that_gives_no_window_is_a_finding(date: str) -> None:
+    # Both are good IMF-fixdate, but the window would start before 1970, the first before year 1.
+    ancient = answer(list_body("custom_alert_rules", ALERTS), dates=(date,))
+    api = ScwApiStub(lists={"ListCustomAlertRules": ancient})
+    outcome = run(eu_context(), scw_tenancy(), Store(), Source(backend_facts()), api=api)
+    assert codes(outcome) == ["GUARD-API-003", N1]
+    assert outcome.findings[0].location == Location(field="scaleway-api ListEvents")
+    assert "ListEvents" not in dict(api.calls)
+
+
 def test_without_the_proof_of_the_creations_tofu_gets_nothing(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

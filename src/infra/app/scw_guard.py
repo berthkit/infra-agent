@@ -93,13 +93,14 @@ from infra.domain.guard.aws_rules import (
 from infra.domain.guard.enforce import STOPPING, enforce_finding
 from infra.domain.guard.platform import stage_platform
 from infra.domain.guard.scw_env import SCW_TLS, config_paths, scw_env_findings
-from infra.domain.guard.scw_events import events_window
+from infra.domain.guard.scw_events import AVAILABLE_NS, events_window
 from infra.domain.guard.scw_identity import (
     ScwIdentityCheck,
     api_key_request,
     check_key_identity,
     not_plan_key,
     project_request,
+    response_finding,
     stops_reads,
 )
 from infra.domain.guard.scw_keys import ListedKey
@@ -249,6 +250,8 @@ def _key_creations(now: _Phases) -> tuple[Finding, ...] | None:
     date_ns = now.counter.last_date_ns
     if date_ns is None:  # no list was read whole, and each of them has a finding of its own
         return None
+    if date_ns < AVAILABLE_NS:  # a window from before 1970: no real ``Date``
+        return (response_finding("ListEvents"),)
     checked = online_key_creations(
         now.api, now.key, now.tenancy, now.active_keys, events_window(date_ns)
     )

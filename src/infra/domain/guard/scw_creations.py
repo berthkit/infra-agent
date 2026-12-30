@@ -56,6 +56,8 @@ TOO_MANY: Final = "GUARD-CREATION-004"
 TOO_NEW: Final = "GUARD-RETRY-001"
 
 # D4: 20 pages of 100 are 2000 events in 90 days; the sandbox had 32 in 30 days (2026-12-18).
+# At 30 s each they add at most 10 minutes to the 30 of ``MAX_ORGANIZATION_READS``: 40 minutes of
+# a key that lives at most one hour. A part that adds a budget counts the sum again.
 MAX_CREATION_READS: Final = 20
 # Events came after 4 s to about 7 minutes (Z1.2.7, 2026-11-30; Z1.2.5g, 2026-12-18), and some.
 LATE_NS: Final = 600 * 1_000_000_000

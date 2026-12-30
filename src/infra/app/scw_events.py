@@ -38,7 +38,9 @@ def read_events(
     by one name. The first finding or a used-up budget ends the reading and leaves the events read
     so far (D5). ``read_after_ns`` is the latest of the borders of the methods, the end of the
     window for a method not read at all; part c sets this rule without a caller that has two
-    methods, so part v may change it (WA5)."""
+    methods, so part v may change it (WA5). No method at all is a mistake of the caller."""
+    if not methods:
+        raise ValueError("no method to read the events of")
     events: list[EventAnswer] = []
     borders, dates = [window.after_ns], list[int]()
     failed: Finding | None = None

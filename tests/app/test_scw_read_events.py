@@ -159,6 +159,15 @@ def test_two_methods_share_the_budget_and_the_latest_border(
     assert (len(result.events), result.date_ns) == (asked, BEFORE)
 
 
+def test_a_read_of_no_method_is_refused() -> None:
+    # It would be "complete" without a single request.
+    with pytest.raises(ValueError, match="no method"):
+        read_events(Events(paged(0)), TOOL_PROFILE_OF_PLAN, (), WINDOW, EventBudget(20))
+
+
+CLOCK = re.compile(r"\b(?:(?:import time|from time|datetime|monotonic)\b|now\()")
+
+
 def test_no_clock_of_the_machine_is_read() -> None:
     # WA6, D3: domain/ has its own contract; app/ has none, so the text of the module is searched.
     root = Path(infra.__file__).parent
@@ -168,4 +177,6 @@ def test_no_clock_of_the_machine_is_read() -> None:
         "domain/guard/scw_creations.py",
     ):
         text = (root / name).read_text(encoding="utf-8")
-        assert re.search(r"\b(import time|from time|datetime|now\(|monotonic)\b", text) is None
+        assert CLOCK.search(text) is None
+    for text in ("import time", "from time import time", "clock.now()", "now(tz)", "datetime.x"):
+        assert CLOCK.search(text) is not None

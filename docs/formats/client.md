@@ -262,11 +262,12 @@ Answers of the API: an unknown key `GUARD-IDENTITY-008`; 401 `GUARD-API-004`; 40
 
 **Who created the API keys.** Last, the guard reads the events of the creation of API keys (`ListEvents`, `CreateAPIKey`) that Audit Trail keeps, 90 days back, so it also sees a key that is already deleted:
 
-- A person of `project.yaml` creates keys only for themselves; a bootstrap administrator also for the plan applications of `project.yaml`. Anything else, and an active key of a plan application that no administrator created, is a possible takeover (`GUARD-CREATION-001`). Keys created by other people are covered by the alert above and, while active, by `GUARD-ORG-003`.
+- A person of `project.yaml` creates keys only for themselves; a bootstrap administrator also for the plan applications of `project.yaml`. Anything else, and an active key of a plan application that no administrator created, is a possible takeover (`GUARD-CREATION-001`). Keys created by other people are covered by the alert above; an active key whose bearer is outside `project.yaml` also by `GUARD-ORG-003`.
 - An event the guard cannot judge blocks (`GUARD-CREATION-002`).
 - Every active key of these people and applications has the event of its creation (`GUARD-CREATION-003`). An event can come several minutes late, so for a key created in the last 10 minutes the code is `GUARD-RETRY-001`: run the command again in 10 minutes.
 - The guard reads at most 2000 events, the newest first, with 20 requests of their own. More of them block (`GUARD-CREATION-004`), and those that were read are judged all the same.
 - These messages give the time and the `id` of the event and the identifiers of the caller and the bearer, to find it in the Scaleway console; never an access key. The guard does not check yet how the person logged in before creating the key.
+- `GUARD-CREATION-001` and `GUARD-CREATION-002` come back in every run until the event is older than 90 days, also when the key is deleted and the team recognizes the event. No command of this version accepts such an event.
 
 **A separate file for the plan profile.** A file written by `scw init` or `scw config set` holds `send_telemetry` (in newer SDK versions also in named profiles), so it gives `GUARD-PROFILE-007`. Keep the plan profile in a separate file with only the fields of the table, and point `SCW_CONFIG_PATH` at it:
 

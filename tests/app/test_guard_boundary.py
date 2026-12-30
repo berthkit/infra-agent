@@ -32,6 +32,8 @@ argument, so only a test chooses other ports.
 
 import ast
 import dataclasses
+import subprocess
+import sys
 from pathlib import Path
 
 import infra.app.guard
@@ -624,6 +626,33 @@ def test_the_scan_of_the_requests_hits_and_misses() -> None:
         "def get(self, request: ScwRequest) -> None: ...",
     ):
         assert request_subclasses(ast.parse(source)) == set(), source
+
+
+# Every module of the package, then ``ScwRequest`` and all that inherits from it, however it was
+# written; in a process of its own, because the tests load the probe, which has a subclass.
+SUBCLASSES = """
+import importlib, pkgutil, infra
+for one in pkgutil.walk_packages(infra.__path__, "infra."):
+    if not one.name.endswith(".__main__"):
+        importlib.import_module(one.name)
+from infra.domain.guard.scw_identity import ScwRequest
+{extra}
+def below(kind):
+    return [name for one in kind.__subclasses__() for name in (one.__name__, *below(one))]
+print(sorted(below(ScwRequest)))
+"""
+
+
+def test_no_loaded_class_of_src_inherits_from_the_request() -> None:
+    # The forms the scan above cannot see. Known limit: a request made without a subclass
+    # (``object.__setattr__``, another object with the two fields) is left to the review and mypy.
+    two_steps = "A: type = ScwRequest\nB = A\nclass R(B): ...\nclass Q(R): ..."
+    for extra, expected in (("", "[]"), (two_steps, "['Q', 'R']")):
+        code = SUBCLASSES.format(extra=extra)
+        done = subprocess.run(  # noqa: S603 (this interpreter, a constant text)
+            [sys.executable, "-c", code], capture_output=True, text=True, timeout=120, check=False
+        )
+        assert (done.returncode, done.stdout.strip()) == (0, expected), done.stderr
 
 
 def test_the_scaleway_adapters_never_take_tls_from_the_environment() -> None:
