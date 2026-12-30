@@ -70,8 +70,7 @@ class RenderedReport:
 def render_report(text: str, shown: str, assets: Assets) -> RenderedReport:
     """The report of the file ``shown`` with ``text``; ``Failed`` with every finding of it. An
     analysis that did not pass its checks is left out, with its findings as warnings."""
-    letters = {language: texts.letters for language, texts in assets.texts.items()}
-    checked = check_file(text, shown, letters)
+    checked = check_file(text, shown, assets.text_rules())
     summary, left_out = summarize(checked.report), checked.state == "left_out"
     html = render_html(checked.report, summary, assets, checked.analysis, left_out=left_out)
     state = "shown" if checked.state == "passed" else checked.state

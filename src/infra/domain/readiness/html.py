@@ -21,6 +21,7 @@ from jinja2 import DictLoader, Environment, StrictUndefined
 
 from infra.domain.readiness.analysis import Analysis
 from infra.domain.readiness.analysis_view import analysis_blocks
+from infra.domain.readiness.model_text import TextRules
 from infra.domain.readiness.models import Meta, Readiness
 from infra.domain.readiness.summary import Summary
 from infra.domain.readiness.view import Texts, build_view
@@ -40,6 +41,11 @@ class Assets:
     template: str
     style: str
     texts: Mapping[str, Texts]  # by language
+
+    def text_rules(self) -> dict[str, TextRules]:
+        """What a text of a model may hold in a report of each language."""
+        settled = tuple(one.settled for one in self.texts.values())
+        return {name: TextRules(one.letters, settled) for name, one in self.texts.items()}
 
 
 def environment(template: str, style: str) -> Environment:

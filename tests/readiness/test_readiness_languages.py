@@ -104,13 +104,50 @@ def test_the_letters_of_both_languages() -> None:
         ("Luka zamknięta.", "settled", "Luka pozostaje otwarta, żółć i jaźń."),
         ("Zagrożenie zniknęło; zostaje kopia.", "settled", "Zagrożenie zostaje; kopia zniknęła."),
         ("Usunięto tę lukę.", "settled", "Usunięto tę kopię."),
+        ("Dwadzieścia kopii przepadnie.", "count", "Kopie przepadną."),
+        ("Dwaj operatorzy.", "count", "Inni operatorzy."),
+        ("Trzej operatorzy.", "count", "Operatorzy."),
+        ("Czterej operatorzy.", "count", "Każdy operator."),
+        ("To zgodne z rozporządzeniem.", "regulation", "To zgodne z planem."),
+        ("Zagrożenia brak.", "settled", "Kopii brak."),
         ("Der Schlüssel fehlt.", "letters", "Klucza brakuje."),
     ],
 )
 def test_a_polish_text_of_a_model(refused: str, reason: str, accepted: str) -> None:
-    problem = text_problem(refused, POLISH.letters)
+    rules = ASSETS.text_rules()["pl"]
+    problem = text_problem(refused, rules)
     assert problem is not None and reason in problem
-    assert text_problem(accepted, POLISH.letters) is None
+    assert text_problem(accepted, rules) is None
+
+
+def test_the_phrases_that_say_that_there_is_no_gap() -> None:
+    """The exact lists: a shorter one would let a model talk a gap away."""
+    phrases = {one: ASSETS.texts[one].settled.model_dump() for one in LANGUAGES}
+    assert phrases == {
+        "en": {"before": "no, without", "after": "does not exist, do not exist, is not there"},
+        "pl": {
+            "before": "bez, nie ma, nie bedzie, brak",
+            "after": "nie ma, nie bedzie, nie istnieje, nie istnieja, brak, brakuje",
+        },
+    }
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_a_phrase_counts_in_a_report_of_every_language(language: str) -> None:
+    rules = ASSETS.text_rules()[language]
+    for refused in (
+        *("Bez ryzyka.", "Nie ma luki.", "Luki nie ma.", "Ryzyka brak.", "Ryzyko nie istnieje."),
+        *("Po migracji nie ma tu blokady.", "Bez wielkiego ryzyka.", "Luki tu nie ma."),
+        *("Nie-ma luki.", "B.ez ryzyka.", "Nie ma, luki.", "Brak luk.", "There is no risk."),
+        *("Without risk.", "Nie ma: luki.", "NIE MA LUKI."),
+    ):
+        assert "settled" in (text_problem(refused, rules) or ""), refused
+    for accepted in (
+        *("Nie ma kopii.", "Bez kopii ryzyko rosnie.", "Nie ma kopii. Luka zostaje."),
+        *("Luka zostaje, a kopii nie ma.", "Bez blokowania plik zostaje.", "Plik nie istnieje."),
+        *("There is no copy.", "The risk is that the copy is late."),
+    ):
+        assert text_problem(accepted, rules) is None, accepted
 
 
 def test_the_statements_about_request_logs_in_polish() -> None:

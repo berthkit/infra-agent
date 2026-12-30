@@ -13,7 +13,7 @@ from infra.domain.human_file import HumanFile, validate_part
 from infra.domain.readiness import analysis as a
 from infra.domain.readiness import models as m
 from infra.domain.readiness.model_names import known_model
-from infra.domain.readiness.model_text import Letters, text_problem
+from infra.domain.readiness.model_text import TextRules, text_problem
 from infra.domain.readiness.switches import Hit, switch_rows
 from infra.domain.yaml_input import DataPath
 
@@ -115,13 +115,13 @@ def _twice(code: str, ids: list[str], path: DataPath) -> Iterator[Hit]:
             yield code, (*path, number, "id"), "An earlier entry already has this id."
 
 
-def _text(text: str, letters: Letters, path: DataPath) -> Iterator[Hit]:
-    problem = text_problem(text, letters)
+def _text(text: str, text_rules: TextRules, path: DataPath) -> Iterator[Hit]:
+    problem = text_problem(text, text_rules)
     if problem is not None:
         yield TEXT, (*path, "text"), f"A text of a model {problem}"
 
 
-def _proposal(proposal: a.Proposal, report: m.Readiness, letters: Letters) -> Iterator[Hit]:
+def _proposal(proposal: a.Proposal, report: m.Readiness, text_rules: TextRules) -> Iterator[Hit]:
     known, path = _Report(report), (*_PROPOSAL, "claims")
     yield from _twice(PROPOSAL, [one.id for one in proposal.claims], path)
     counted: Counter[str] = Counter()
@@ -129,7 +129,7 @@ def _proposal(proposal: a.Proposal, report: m.Readiness, letters: Letters) -> It
     for number, claim in enumerate(proposal.claims):
         here = (*path, number)
         yield from known.refs(PROPOSAL, claim.refs, here)
-        yield from _text(claim.text, letters, here)
+        yield from _text(claim.text, text_rules, here)
         targets = {_target(ref) for ref in claim.refs}
         named |= targets
         counted[claim.item] += 1
@@ -152,16 +152,16 @@ def _proposal(proposal: a.Proposal, report: m.Readiness, letters: Letters) -> It
         yield COMPLETE, place, message
 
 
-def _blind_list(blind: a.BlindList, report: m.Readiness, letters: Letters) -> Iterator[Hit]:
+def _blind_list(blind: a.BlindList, report: m.Readiness, text_rules: TextRules) -> Iterator[Hit]:
     known, path = _Report(report), (*_BLIND, "combinations")
     yield from _twice(REVIEW, [one.id for one in blind.combinations], path)
     for number, one in enumerate(blind.combinations):
         yield from known.refs(REVIEW, one.refs, (*path, number))
-        yield from _text(one.text, letters, (*path, number))
+        yield from _text(one.text, text_rules, (*path, number))
 
 
 def _result(
-    result: a.ReviewResult, proposal: a.Proposal, blind: a.BlindList, letters: Letters
+    result: a.ReviewResult, proposal: a.Proposal, blind: a.BlindList, text_rules: TextRules
 ) -> Iterator[Hit]:
     path = (*_RESULT, "notes")
     yield from _twice(REVIEW, [one.id for one in result.notes], path)
@@ -172,7 +172,7 @@ def _result(
         if note.severity == "blocking":
             message = "A note that blocks is still open, so the claims are not ready."
             yield REVIEW, (*path, number, "severity"), message
-        yield from _text(note.text, letters, (*path, number))
+        yield from _text(note.text, text_rules, (*path, number))
     combinations = {one.id for one in blind.combinations}
     for number, missed in enumerate(result.undescribed):
         if missed not in combinations:
@@ -217,38 +217,38 @@ def _checked[M: m.Model](
 
 
 def check_proposal(
-    data: object, report: m.Readiness, letters: Letters
+    data: object, report: m.Readiness, text_rules: TextRules
 ) -> tuple[a.Proposal | None, tuple[Hit, ...]]:
     """The claims of the author alone."""
-    return _checked(data, a.Proposal, _PROPOSAL, lambda one: _proposal(one, report, letters))
+    return _checked(data, a.Proposal, _PROPOSAL, lambda one: _proposal(one, report, text_rules))
 
 
 def check_blind_list(
-    data: object, report: m.Readiness, letters: Letters
+    data: object, report: m.Readiness, text_rules: TextRules
 ) -> tuple[a.BlindList | None, tuple[Hit, ...]]:
     """The combinations that the reviewer named before it saw the claims."""
-    return _checked(data, a.BlindList, _BLIND, lambda one: _blind_list(one, report, letters))
+    return _checked(data, a.BlindList, _BLIND, lambda one: _blind_list(one, report, text_rules))
 
 
 def check_review_result(
-    data: object, proposal: a.Proposal, blind: a.BlindList, letters: Letters
+    data: object, proposal: a.Proposal, blind: a.BlindList, text_rules: TextRules
 ) -> tuple[a.ReviewResult | None, tuple[Hit, ...]]:
     """The notes of the reviewer, and the combinations that no claim describes."""
     return _checked(
-        data, a.ReviewResult, _RESULT, lambda one: _result(one, proposal, blind, letters)
+        data, a.ReviewResult, _RESULT, lambda one: _result(one, proposal, blind, text_rules)
     )
 
 
 def check_analysis(
-    data: object, report: m.Readiness, letters: Letters
+    data: object, report: m.Readiness, text_rules: TextRules
 ) -> tuple[a.Analysis | None, tuple[Hit, ...]]:
     """The whole part of a file; None in its place with any hit."""
 
     def rules(part: a.Analysis) -> Iterator[Hit]:
         blind, result = part.review.blind_list, part.review.result
-        yield from _proposal(part.proposal, report, letters)
-        yield from _blind_list(blind, report, letters)
-        yield from _result(result, part.proposal, blind, letters)
+        yield from _proposal(part.proposal, report, text_rules)
+        yield from _blind_list(blind, report, text_rules)
+        yield from _result(result, part.proposal, blind, text_rules)
         yield from _record(part, report)
 
     return _checked(data, a.Analysis, (a.ANALYSIS,), rules)

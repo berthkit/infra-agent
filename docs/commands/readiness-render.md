@@ -43,6 +43,8 @@ A file can hold the claims of an AI model in the optional key [`analysis`](../fo
 
 When a check fails, the report has no such section and one sentence on its first page says so. **The exit code does not show this:** it is 0, each finding is a warning, and `analysis` in the `--json` data is `left_out`.
 
+Without the key `analysis` the file always gives the report without this part, the same bytes as before the part was added. Remove the key when the command ends with `CLI-INTERNAL-001` on a file that has it.
+
 The fixed texts are in the language of `meta.language`: English (`en`) or Polish (`pl`). Texts of the author, identifiers, dates and amounts stay as they are in the file.
 
 ## Result

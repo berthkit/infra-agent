@@ -21,7 +21,7 @@ from pydantic import BaseModel, ConfigDict
 
 from infra.domain.readiness import models as m
 from infra.domain.readiness import values as v
-from infra.domain.readiness.model_text import Letters
+from infra.domain.readiness.model_text import Letters, Settled
 from infra.domain.readiness.summary import Summary, Total
 from infra.domain.readiness.switches import SwitchRow, switch_rows
 
@@ -61,6 +61,7 @@ class Texts(BaseModel):
     words: dict[str, dict[str, str]]
     fixed: dict[str, str]
     letters: Letters  # what a text of a model may hold
+    settled: Settled  # and what it may not say about a gap or a risk
 
 
 def _span(kind: str, text: object, to: str = "") -> Span:

@@ -103,7 +103,7 @@ text:
   ai_left_out: "Plik ma część z analizą AI, ale nie przeszła ona kontroli, więc raport jej nie pokazuje."
   ai_text: "(ocena modelu)"
   ai_by_author: "(podane przez autora raportu)"
-  ai_by_infra: "(policzone przez infra)"
+  ai_by_infra: "(policzone przez infra z tego pliku)"
   ai_instructions: "wersja instrukcji {version}, skrót:"
   ai_list: "Recenzent podał te kombinacje jako nieopisane w żadnym twierdzeniu. infra nie wyliczyła tej listy."
 section:
@@ -283,3 +283,8 @@ fixed:
 letters:
   allowed: "aąbcćdeęfghijklłmnńoópqrsśtuvwxyzźż"
   latin: "aabccdeefghijkllmnnoopqrsstuvwxyzzz"
+# What a text of a model may not say before or after the word for a gap or a risk, without the
+# marks of the letters. The phrases of every language count in every report.
+settled:
+  before: "bez, nie ma, nie bedzie, brak"
+  after: "nie ma, nie bedzie, nie istnieje, nie istnieja, brak, brakuje"

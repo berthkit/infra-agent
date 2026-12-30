@@ -95,7 +95,7 @@ def test_an_analysis_changes_no_row(
 ) -> None:
     analysis = (FIXTURES / "readiness" / "analysis.yaml").read_text(encoding="utf-8")
     shown = []
-    for part in ("", analysis, "analysis: 1\n"):  # none, one of the right shape, a broken one
+    for part in ("", analysis, "analysis: 1\n"):  # none, one with stale digests, a broken one
         assert run(tmp_path, READY + part) == 0
         shown.append(capsys.readouterr())
     assert shown[0] == shown[1] == shown[2]

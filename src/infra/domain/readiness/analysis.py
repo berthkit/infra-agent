@@ -57,7 +57,7 @@ ModelName = Annotated[str, AfterValidator(_check_model)]
 CheckedWith = Annotated[
     str,
     matching(
-        re.compile(r"[0-9]{1,4}(?:\.[0-9]{1,4}){2}|[0-9a-f]{40}"),
+        re.compile(r"[0-9]{1,3}(?:\.[0-9]{1,3}){2}|[0-9a-f]{40}"),
         "a released version, e.g. 0.1.0, or a whole commit of 40 hex digits",
     ),
 ]

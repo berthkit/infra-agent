@@ -15,7 +15,7 @@ from typing import Literal
 from infra.domain.human_file import FileCheck, HumanFile, check_text, locator
 from infra.domain.readiness.analysis import ANALYSIS, FIELD_NAMES, Analysis
 from infra.domain.readiness.analysis_rules import check_analysis
-from infra.domain.readiness.model_text import Letters
+from infra.domain.readiness.model_text import TextRules
 from infra.domain.readiness.models import IDENTIFIER_MAPS, Readiness, ordered
 from infra.domain.readiness.rules import redaction_findings, rule_findings
 from infra.domain.results import Failed, Finding
@@ -76,15 +76,15 @@ def check_readiness(text: str, shown: str) -> FileCheck[Readiness]:
     return (None if report is None else ordered(report)), findings, parsed
 
 
-def check_file(text: str, shown: str, letters: Mapping[str, Letters]) -> CheckedFile:
+def check_file(text: str, shown: str, text_rules: Mapping[str, TextRules]) -> CheckedFile:
     """The report and its analysis; ``Failed`` with every finding of the report. A finding
-    of the analysis is a warning. ``letters``: those of each language."""
+    of the analysis is a warning. ``text_rules``: those of each language."""
     report, findings, parsed = _read(text, shown)
     if report is None or parsed is None or not isinstance(parsed.data, dict):
         raise Failed(*sorted(findings, key=Finding.sort_key))
     if ANALYSIS not in parsed.data:
         return CheckedFile(ordered(report), None, "absent", ())
-    part, hits = check_analysis(parsed.data[ANALYSIS], report, letters[report.meta.language])
+    part, hits = check_analysis(parsed.data[ANALYSIS], report, text_rules[report.meta.language])
     if part is not None:
         return CheckedFile(ordered(report), ordered(part), "passed", ())
     locate = locator(parsed, READINESS_FILE)

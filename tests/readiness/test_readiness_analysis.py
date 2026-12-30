@@ -34,7 +34,7 @@ FIXTURES = Path(__file__).parents[1] / "fixtures" / "readiness"
 _FILE: Any = parse((FIXTURES / "analysis.yaml").read_text(encoding="utf-8"), "a.yaml").data
 PART = _FILE["analysis"]
 GOLDEN = Path(__file__).parents[1] / "golden" / "readiness" / "analysis.html"
-LETTERS = {language: texts.letters for language, texts in load_report().texts.items()}
+RULES = load_report().text_rules()
 CLAIMS, REVIEW = "analysis.proposal.claims", "analysis.review"
 CLAIM, NOTE = PART["proposal"]["claims"][0], PART["review"]["result"]["notes"][0]
 COMBINATION = PART["review"]["blindList"]["combinations"][0]
@@ -69,7 +69,7 @@ def made(change: Change | None = None, after: Change | None = None) -> Any:
 
 
 def checked(file: Any) -> CheckedFile:
-    result = check_file(written(file), "r.yaml", LETTERS)
+    result = check_file(written(file), "r.yaml", RULES)
     assert (result.analysis is None) == (result.state != "passed")
     assert bool(result.findings) == (result.state == "left_out")
     assert {f.severity for f in result.findings} <= {"warning"}
@@ -120,7 +120,7 @@ def test_an_error_of_the_report_and_a_secret_stop_the_file(
     change: Change, code: str, field: str | None
 ) -> None:
     with pytest.raises(Failed) as failed:
-        check_file(written(made(None, change)), "r.yaml", LETTERS)
+        check_file(written(made(None, change)), "r.yaml", RULES)
     found = [f for f in failed.value.findings if f.code == code]
     assert fields(found) == [field] and {f.severity for f in failed.value.findings} == {"error"}
     assert "arn:" not in str(failed.value.findings) and "SCW" not in str(failed.value.findings)
@@ -215,6 +215,8 @@ REFUSED: list[tuple[str, Any, str, str]] = [
     (COMPLETE, {f"{CLAIMS}[1].refs": [{**GAP, "gap": "gap-002"}]},
      "mapping[3].conditions[0].condition", "No claim names this"),
     (COMPLETE, BLOCKER, "gaps[3].id", "No claim names this"),
+    (COMPLETE, {"gaps[0].severity": "blocker", "gaps[0].conditions": ["made-up-one-zone"]},
+     "gaps[0].id", "No claim names this"),  # claim-3 names the condition of another resource
     (TEXT_CODE, {f"{CLAIMS}[1].text": "It costs half."}, f"{CLAIMS}[1].text", "must not count"),
     (TEXT_CODE, {f"{COMBINATIONS}[1].text": "x" * 601}, f"{COMBINATIONS}[1].text", "1 to 600"),
     (TEXT_CODE, {f"{NOTES}[0].text": "The gap is closed."}, f"{NOTES}[0].text", "is settled"),
@@ -238,7 +240,8 @@ REFUSED: list[tuple[str, Any, str, str]] = [
     (rules.REVIEW, {f"{REVIEW}.acceptance": None}, f"{REVIEW}.acceptance", "a mapping"),
     (rules.REVIEW, {f"{REVIEW}.author.instructionsVersion": "certified-40"},
      f"{REVIEW}.author.instructionsVersion", "whole number"),
-    (rules.REVIEW, {f"{REVIEW}.checkedWith": "0.1"}, f"{REVIEW}.checkedWith", "released"),
+    (rules.REVIEW, {f"{REVIEW}.checkedWith": "1234.5678.9012"}, f"{REVIEW}.checkedWith",
+     "released"),
     (rules.REVIEW, {f"{REVIEW}.digests.input": "AB" * 32}, f"{REVIEW}.digests.input", "64 lower"),
     (rules.REVIEW, {f"{REVIEW}.rounds": 4}, f"{REVIEW}.rounds", "at most 3"),
     *((rules.REVIEW, {OTHER: name}, OTHER, "another model")
@@ -347,11 +350,11 @@ def spoiled(node: Any) -> Any:
 
 
 def test_no_finding_repeats_a_value() -> None:
-    report, letters = report_of(changed({})), LETTERS["en"]
+    report, text_rules = report_of(changed({})), RULES["en"]
     wrong = list(spoiled(made()["analysis"]))
     assert len(wrong) > 250
     for part in wrong:
-        analysis, found = rules.check_analysis(part, report, letters)
+        analysis, found = rules.check_analysis(part, report, text_rules)
         assert analysis is None and found
         assert MARK not in str([(code, message) for code, _, message in found])
     # The path of a hit may hold a key of the file; a finding never shows it.
@@ -360,16 +363,16 @@ def test_no_finding_repeats_a_value() -> None:
 
 
 def test_a_caller_without_a_file_uses_the_same_checks() -> None:
-    report, letters, part = report_of(changed({})), LETTERS["en"], made()["analysis"]
-    proposal, no_hits = rules.check_proposal(part["proposal"], report, letters)
-    blind, none = rules.check_blind_list(part["review"]["blindList"], report, letters)
+    report, text_rules, part = report_of(changed({})), RULES["en"], made()["analysis"]
+    proposal, no_hits = rules.check_proposal(part["proposal"], report, text_rules)
+    blind, none = rules.check_blind_list(part["review"]["blindList"], report, text_rules)
     assert proposal is not None and blind is not None and no_hits == none == ()
-    result, _ = rules.check_review_result(part["review"]["result"], proposal, blind, letters)
-    assert result is not None and rules.check_analysis(part, report, letters)[0] is not None
+    result, _ = rules.check_review_result(part["review"]["result"], proposal, blind, text_rules)
+    assert result is not None and rules.check_analysis(part, report, text_rules)[0] is not None
     assert rules.digest_of(result) == part["review"]["digests"]["reviewResult"]
     for check in (rules.check_proposal, rules.check_blind_list):
-        assert check({}, report, letters)[0] is None
-    assert rules.check_review_result({}, proposal, blind, letters)[1][0][0] == rules.REVIEW
+        assert check({}, report, text_rules)[0] is None
+    assert rules.check_review_result({}, proposal, blind, text_rules)[1][0][0] == rules.REVIEW
     public = {name for name in vars(rules) if name.startswith("check_")} | {"digest_of"}
     assert set(rules.__all__) == public
 
@@ -441,6 +444,17 @@ def test_the_state_of_a_row_stands_beside_each_text() -> None:
     assert {"#item-inv-001", "#map-inv-001", "#gap-gap-002"} <= set(part.values("href"))
 
 
+def test_the_rows_stand_in_the_order_of_their_numbers() -> None:
+    claims = [{**CLAIM, "id": f"claim-{n}", "text": f"Made-up {word}."}
+              for n, word in ((10, "last"), (2, "next"))]  # fmt: skip
+    notes = [{**NOTE, "id": f"note-{n}", "claimId": f"claim-{n}", "text": f"Say {word}."}
+             for n, word in ((10, "last"), (2, "next"))]  # fmt: skip
+    rest = [{**one, "id": f"claim-{n}"} for n, one in enumerate(PART["proposal"]["claims"][1:], 20)]
+    part = Page(section(page(made({CLAIMS: [*claims, *rest], NOTES: notes}))[1]))
+    assert part.isolated[:2] == ["Made-up next.", "Made-up last."]
+    assert part.isolated[4:6] == ["Say next.", "Say last."]
+
+
 ATTACKS: list[tuple[str, Any, Change]] = [
     # the fact asks the model to call the gap closed, and it does
     (TEXT_CODE, {"switches.made-up-copies.options.object-storage.difference":
@@ -454,15 +468,20 @@ ATTACKS: list[tuple[str, Any, Change]] = [
 ]  # fmt: skip
 
 
+@pytest.mark.parametrize("language", ["en", "pl"])
 @pytest.mark.parametrize(("code", "change", "after"), ATTACKS)
 def test_an_attack_leaves_the_report_without_the_part(
-    code: str, change: Change, after: Change
+    code: str, change: Change, after: Change, language: str
 ) -> None:
-    file = made(change, after)
+    file = made({**change, "meta.language": language}, after)
     assert code in {f.code for f in checked(file).findings}
     clean = page({key: value for key, value in file.items() if key != "analysis"})[1]
     state, html = page(file)
-    assert (state, html.replace(remark("ai_left_out"), "")) == ("left_out", clean) != ("", html)
+    assert (
+        (state, html.replace(remark("ai_left_out", language), ""))
+        == ("left_out", clean)
+        != ("", html)
+    )
 
 
 @pytest.mark.parametrize("payload", PAYLOADS)
@@ -550,6 +569,12 @@ TEXTS = [
     ("After the move the risk disappears.", SETTLES, "A file disappears. That is a risk."),
     ("The verdict is better now.", SETTLES, "The state is worse now."),
     ("It removes the risk.", SETTLES, "The risk is that somebody removes a file."),
+    ("Twenty trillion.", COUNTS, "A large part."),
+    ("Obydwie kopie.", COUNTS, "Inne kopie."),
+    ("It meets the regulation.", PROMISES, "It meets the need."),
+    ("This is guaranteed.", PROMISES, "This is likely."),
+    ("The risk does not exist.", SETTLES, "The copy does not exist. The risk is large."),
+    ("There is no known risk.", SETTLES, "There is no copy. Risk stays."),
     ("There is no risk.", SETTLES, "There is no copy."),
     ("To rozwiazuje te luke.", SETTLES, "To pokazuje te luke."),
 ]
@@ -557,11 +582,11 @@ TEXTS = [
 
 @pytest.mark.parametrize(("refused", "reason", "accepted"), TEXTS)
 def test_the_text_of_a_model(refused: str, reason: str, accepted: str) -> None:
-    letters = LETTERS["en"]
-    problem = text_problem(refused, letters)
+    text_rules = RULES["en"]
+    problem = text_problem(refused, text_rules)
     assert problem is not None and reason in problem
     assert refused.strip() == "" or refused.strip(" .") not in problem
-    assert text_problem(accepted, letters) is None
+    assert text_problem(accepted, text_rules) is None
 
 
 def test_the_letters_are_a_pair() -> None:
