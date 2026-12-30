@@ -106,6 +106,7 @@ def test_an_event_is_read_with_the_fields_that_decide() -> None:
     assert (found.status, found.caller) == (200, ADMIN)
     assert found.resources == (("iam_api_key", access_key(1)),)
     assert found.bearer == ("application", APPLICATION)
+    assert ADMIN not in repr(found)
     assert EVENT_MARK not in repr(vars(found))  # W4: nothing else of the event is kept
 
 
@@ -330,3 +331,4 @@ def test_the_request_is_read_only_for_a_creation(status: object) -> None:
     assert isinstance(step, EventPages) and step.ended
     assert [each.bearer for each in step.events] == [None]
     assert EVENT_MARK not in repr(vars(step.events[0]))
+    assert one(status_code=status).bearer is None

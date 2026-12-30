@@ -144,12 +144,19 @@ def test_two_methods_share_the_budget_and_the_latest_border(
     prefix, form = scw_identity._PATHS["ListEvents"]
     both = re.compile(form.pattern.replace("CreateAPIKey", "CreateAPIKey|CommitLogin"))
     monkeypatch.setitem(scw_identity._PATHS, "ListEvents", (prefix, both))
-    api = Events(lambda method, n: paged(2 if method == "CreateAPIKey" else 1)(method, n))
+
+    def reply(method: str, number: int) -> ScwResponse:
+        first = method == "CreateAPIKey"
+        given = paged(2 if first else 1)(method, number)
+        assert isinstance(given, ScwResponse)
+        return answer(given.body, dates=(DATE if first else LATER,))
+
+    api = Events(reply)
     result = read(api, limit, "CreateAPIKey", "CommitLogin")
     order = [("CreateAPIKey", 0), ("CreateAPIKey", 1), ("CreateAPIKey", 2)]
     assert api.asked == [*order, ("CommitLogin", 0), ("CommitLogin", 1)][:asked]
     assert (result.read_after_ns, result.over_budget) == (border, limit < 5)
-    assert len(result.events) == asked
+    assert (len(result.events), result.date_ns) == (asked, BEFORE)
 
 
 def test_no_clock_of_the_machine_is_read() -> None:

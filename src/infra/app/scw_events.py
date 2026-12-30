@@ -40,7 +40,7 @@ def read_events(
     over_budget = False
     for method in methods:
         pages = EventPages(window)
-        while not (pages.ended or failed or over_budget):
+        while not (pages.ended or failed):
             if not budget.take():
                 over_budget = True
                 break
