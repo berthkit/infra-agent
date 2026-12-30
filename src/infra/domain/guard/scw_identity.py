@@ -12,7 +12,9 @@ and pages of lists: ``ListProjects`` (plan Z1.2.5b, D11, W-B1), ``ListAPIKeys`` 
 Z1.2.5n) and ``ListCustomAlertRules`` of one fixed region (plan Z1.2.5q): every parameter in a
 fixed order, the page at most ``MAX_ORGANIZATION_READS``; their rules are in ``scw_lists``,
 ``scw_organization``, ``scw_keys``, ``scw_policies`` and ``scw_alerts``, their status here, with
-a text of its own per operation (W-B4).
+a text of its own per operation (W-B4). ``ListEvents`` (plan Z1.2.5c) reads the events of one
+method in the same region between two moments, the newest first; it has a token of an answer in
+place of the number of a page, percent-encoded, so it adds no parameter, and never in ``repr``.
 
 Rules on the answers, every finding at once:
 
@@ -53,7 +55,8 @@ import re
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta, timezone
-from typing import Final, Literal
+from typing import Final, Literal, get_args
+from urllib.parse import quote
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
@@ -83,8 +86,7 @@ _NS: Final = 1_000_000_000
 # (``ReadCounter``), 30 s each, so at most 30 minutes of a key that lives at most one hour. It
 # counts the projects (part b), the groups, policies and rules (n), the alert rules (q; one
 # request for up to 100 of them) and the keys, applications and users (p); 60 is enough for the
-# 50 policies of the default quota. Parts c and d decide in their own plans whether
-# ``ListEvents`` counts here.
+# 50 policies of the default quota. ``ListEvents`` does not count here: ``EventBudget``.
 MAX_ORGANIZATION_READS: Final = 60
 PAGE_SIZE: Final = 100
 
@@ -99,6 +101,7 @@ Operation = Literal[
     "ListPolicies",
     "ListRules",
     "ListCustomAlertRules",
+    "ListEvents",
 ]
 # D7, W-B14: the largest body the adapter reads, with an entry for every operation.
 BODY_LIMITS: Final[Mapping[Operation, int]] = {
@@ -112,6 +115,7 @@ BODY_LIMITS: Final[Mapping[Operation, int]] = {
     "ListPolicies": 1024 * 1024,
     "ListRules": 1024 * 1024,
     "ListCustomAlertRules": 1024 * 1024,
+    "ListEvents": 1024 * 1024,
 }
 _PAGES: Final = "|".join(str(page) for page in range(1, MAX_ORGANIZATION_READS + 1))  # W-B18
 
@@ -123,6 +127,16 @@ def _pages_of(path: str, parameter: str, order: str = "") -> tuple[str, re.Patte
 
 ALERT_REGION: Final = "fr-par"  # the region of the IAM events; a constant, not a parameter
 _BY_AGE: Final = "&order_by=created_at_asc"
+EventMethod = Literal["CreateAPIKey"]  # parts v and t add the names they read
+# Plan Z1.2.5c, D2: the token of the next page is untrusted and its form was not measured.
+EVENT_TOKEN: Final = re.compile(r"[\x21-\x7e]{1,1024}")
+_EVENTS_ORDER: Final = f"&order_by=recorded_at_desc&page_size={PAGE_SIZE}"
+_MOMENT: Final = "[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}%3A[0-9]{2}%3A[0-9]{2}Z"
+_EVENTS: Final = re.compile(
+    rf"{UUID_PATTERN.pattern}&method_name=(?:{'|'.join(get_args(EventMethod))})"
+    rf"&recorded_after={_MOMENT}&recorded_before={_MOMENT}{_EVENTS_ORDER}"
+    r"(?:&page_token=(?:[A-Za-z0-9._~-]|%(?:2[1-9A-F]|[3-6][0-9A-F]|7[0-9A-E])){1,1024})?"
+)
 _PATHS: Final[Mapping[Operation, tuple[str, re.Pattern[str]]]] = {
     "GetAPIKey": ("/iam/v1alpha1/api-keys/", FIELDS["access_key"]),
     "GetProject": ("/account/v3/projects/", FIELDS["default_project_id"]),
@@ -135,6 +149,10 @@ _PATHS: Final[Mapping[Operation, tuple[str, re.Pattern[str]]]] = {
     "ListRules": _pages_of("/iam/v1alpha1/rules", "policy_id"),
     "ListCustomAlertRules": _pages_of(
         f"/audit-trail/v1alpha1/regions/{ALERT_REGION}/custom-alert-rules", "organization_id"
+    ),
+    "ListEvents": (
+        f"/audit-trail/v1alpha1/regions/{ALERT_REGION}/events?organization_id=",
+        _EVENTS,
     ),
 }
 _ORGANIZATION_DENIED: Final[Mapping[Operation, str]] = {
@@ -151,6 +169,7 @@ _ORGANIZATION_DENIED: Final[Mapping[Operation, str]] = {
     "ListRules": "list the rules of an IAM policy: the plan application needs IAMPolicyReadOnly",
     "ListCustomAlertRules": "list the custom alerts of Audit Trail: the plan application needs"
     " AuditTrailReadOnly",
+    "ListEvents": "list the events of Audit Trail: the plan application needs AuditTrailReadOnly",
 }
 _RFC3339: Final = re.compile(
     r"([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})(?:\.([0-9]{1,9}))?"
@@ -176,6 +195,7 @@ _IMF_FIXDATE: Final = re.compile(
     r" ([0-9]{2}):([0-9]{2}):([0-9]{2}) GMT"
 )
 _EPOCH: Final = datetime(1970, 1, 1, tzinfo=UTC)
+_NOT_CLOSED: Final = "not a request of the closed list of the Scaleway guard"
 
 
 @dataclass(frozen=True)
@@ -183,14 +203,14 @@ class ScwRequest:
     """A read of the closed list; any other operation or path is refused (D17)."""
 
     operation: Operation
-    path: str
+    path: str = field(repr=False)  # a token of an answer may be in it (plan Z1.2.5c, W3)
 
     def __post_init__(self) -> None:
         prefix, alphabet = _PATHS.get(self.operation, ("", None))
         if alphabet is None or not (
             self.path.startswith(prefix) and alphabet.fullmatch(self.path.removeprefix(prefix))
         ):
-            raise ValueError("not a request of the closed list of the Scaleway guard")
+            raise ValueError(_NOT_CLOSED)
 
 
 def api_key_request(access_key: str) -> ScwRequest:
@@ -229,6 +249,27 @@ def alerts_request(organization_id: str, page: int) -> ScwRequest:
     """A page of the custom alert rules of Audit Trail; the API has no order for them."""
     query = f"{organization_id}&page={page}&page_size={PAGE_SIZE}"
     return ScwRequest("ListCustomAlertRules", _PATHS["ListCustomAlertRules"][0] + query)
+
+
+def utc_text(nanoseconds: int) -> str:
+    """A moment in RFC 3339 with ``Z``, to the second."""
+    return (_EPOCH + timedelta(seconds=nanoseconds // _NS)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def events_request(
+    organization_id: str, method: EventMethod, after_ns: int, before_ns: int, token: str | None
+) -> ScwRequest:
+    """A page of the events of one method, the newest first; ``token`` of the page before, or
+    ``None`` for the first one. Without both ends of the window the API gives the last hour."""
+    query = (
+        f"{organization_id}&method_name={method}&recorded_after={quote(utc_text(after_ns))}"
+        f"&recorded_before={quote(utc_text(before_ns))}{_EVENTS_ORDER}"
+    )
+    if token is not None:
+        if EVENT_TOKEN.fullmatch(token) is None:
+            raise ValueError(_NOT_CLOSED)
+        query += f"&page_token={quote(token, safe='')}"
+    return ScwRequest("ListEvents", _PATHS["ListEvents"][0] + query)
 
 
 @dataclass(frozen=True)

@@ -356,12 +356,13 @@ def test_the_request_of_the_probe_is_closed_and_hides_its_token() -> None:
     request = probe.events_request(ORGANIZATION, window, 5, f"{TOKEN_MARK}&page_size=1#/../")
     assert request.path.count("&page_size=") == 1 and request.path.count("?") == 1
     assert "marker" not in repr(request) and "marker" in request.path
-    # The limit of the body is the one of a list of the guard: no entry of its own in src/.
-    assert BODY_LIMITS[request.operation] == 1024 * 1024
+    assert (request.operation, BODY_LIMITS[request.operation]) == ("ListEvents", 1024 * 1024)
     for path in (request.path.replace("page_size=5", "page_size=100"), f"{request.path}&page=1"):
         with pytest.raises(ValueError, match="not a request of the probe") as refused:
             probe.EventsRequest(request.operation, path)
         assert "marker" not in str(refused.value)
-    for operation in BODY_LIMITS:  # WA1: the closed list of src/ knows none of it
+    with pytest.raises(ValueError, match="not a request of the probe"):
+        probe.EventsRequest("ListProjects", request.path)
+    for operation in BODY_LIMITS:  # WA1: the closed list of src/ knows no other size of a page
         with pytest.raises(ValueError, match="closed list"):
             ScwRequest(operation, request.path)

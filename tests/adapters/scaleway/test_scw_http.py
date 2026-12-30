@@ -38,6 +38,7 @@ from infra.domain.guard.scw_identity import (
     ScwResponse,
     alerts_request,
     api_key_request,
+    events_request,
     list_request,
     project_request,
     rules_request,
@@ -62,6 +63,9 @@ LIMITS = [
     pytest.param(list_request("ListPolicies", ORGANIZATION, 1), 1024 * 1024, id="ListPolicies"),
     pytest.param(rules_request(PROJECT, 1), 1024 * 1024, id="ListRules"),
     pytest.param(alerts_request(ORGANIZATION, 1), 1024 * 1024, id="ListCustomAlertRules"),
+    pytest.param(
+        events_request(ORGANIZATION, "CreateAPIKey", 0, 0, None), 1024 * 1024, id="ListEvents"
+    ),
 ]
 
 

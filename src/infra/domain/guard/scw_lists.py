@@ -30,7 +30,9 @@ that a read set in the scope of the organization gives the whole list (plan Z1.2
 assumption 1, not measured yet).
 
 ``CompleteList.date_ns`` is the ``Date`` of the first page: part p measures the age of keys
-against it (W-B15). No value of an answer is in a finding or in ``repr`` (W-B9).
+against it (W-B15), and the last one of a run ends the window of the events
+(``ReadCounter.last_date_ns``; plan Z1.2.5c, D3). No value of an answer is in a finding or in
+``repr`` (W-B9).
 """
 
 from collections.abc import Callable
@@ -116,9 +118,11 @@ def list_finding(operation: Operation, code: str, message: str) -> Finding:
 
 @dataclass
 class ReadCounter:
-    """The requests of every list of the organization in one run (plan Z1.2.5n, D6)."""
+    """The requests of every list of the organization in one run (plan Z1.2.5n, D6), and the
+    ``Date`` of the last whole list, which only ``read_list`` sets (plan Z1.2.5c, D3)."""
 
     used: int = 0
+    last_date_ns: int | None = None
 
     def take(self, operation: Operation, shorten: str) -> Finding | None:
         """Counts the next request, or ``GUARD-API-005`` at the operation whose request may not

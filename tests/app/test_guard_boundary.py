@@ -575,6 +575,57 @@ def client_seams(tree: ast.AST) -> set[str]:
     return found
 
 
+REQUEST = "ScwRequest"
+
+
+def request_subclasses(tree: ast.AST) -> set[str]:
+    """The classes that inherit from ``ScwRequest``, by a ``class`` statement or by a call with it
+    among the bases (``type``), also under an alias."""
+    names = _aliases(tree, REQUEST)
+    found: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ClassDef) and {_tail(base) for base in node.bases} & names:
+            found.add(node.name)
+        elif isinstance(node, ast.Call):
+            for given in (*node.args, *(one.value for one in node.keywords)):
+                bases = given.elts if isinstance(given, ast.Tuple | ast.List) else []
+                if {_tail(base) for base in bases} & names:
+                    found.add(_tail(node.func) or "<call>")
+    return found
+
+
+def test_no_request_in_src_goes_around_the_closed_list() -> None:
+    # A subclass with its own ``__post_init__`` could send any GET with the key of the profile,
+    # because ``ScwHttpApi`` reads only the operation and the path (plan Z1.2.5c, the review of
+    # the probe, d2). The probe has one, for sizes of a page the guard never asks for.
+    found = {
+        f"{path.relative_to(SRC).as_posix()}: {name}"
+        for path in _sources()
+        for name in request_subclasses(_parse(path))
+    }
+    assert found == set()
+
+
+def test_the_scan_of_the_requests_hits_and_misses() -> None:
+    hits = {
+        "class R(ScwRequest):\n    pass": {"R"},
+        "class R(Other, scw_identity.ScwRequest): ...": {"R"},
+        "from x import ScwRequest as S\nclass R(S): ...": {"R"},
+        "Base = ScwRequest\ndef f():\n    class R(Base): ...": {"R"},
+        "R = type('R', (ScwRequest,), {})": {"type"},
+        "R = make_dataclass('R', [], bases=(ScwRequest,))": {"make_dataclass"},
+    }
+    for source, expected in hits.items():
+        assert request_subclasses(ast.parse(source)) == expected, source
+    for source in (
+        "class ScwRequest: ...",
+        "class R(ScwRequests): ...",
+        "ScwRequest('GetUser', path)",
+        "def get(self, request: ScwRequest) -> None: ...",
+    ):
+        assert request_subclasses(ast.parse(source)) == set(), source
+
+
 def test_the_scaleway_adapters_never_take_tls_from_the_environment() -> None:
     found = {
         f"{path.relative_to(SRC).as_posix()}: {name}"

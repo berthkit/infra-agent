@@ -53,13 +53,16 @@ def read_list[T](
     api: ScwApi, profile: IsolatedScwProfile, counter: ReadCounter, query: ListQuery[T]
 ) -> CompleteList[T] | Finding:
     """Page after page with the profile's secret until ``add_page`` ends the list or the
-    counter is used up; the first finding ends it."""
+    counter is used up; the first finding ends it. A whole list leaves its ``Date`` in the
+    counter."""
     read: PartialList[T] = PartialList()
     while True:
         refused = counter.take(query.operation, query.shorten)
         if refused is not None:
             return refused
         step = add_page(read, api.get(query.request(read.next_page), profile.secret_key), query)
+        if isinstance(step, CompleteList):
+            counter.last_date_ns = step.date_ns
         if not isinstance(step, PartialList):
             return step
         read = step

@@ -21,6 +21,7 @@ from infra.domain.guard.scw_identity import (
     alerts_request,
     api_key_request,
     check_key_identity,
+    events_request,
     http_date_ns,
     key_dates,
     list_request,
@@ -148,6 +149,13 @@ PAGE_1: dict[str, str] = {
     f"?organization_id={ORGANIZATION}&page=1&page_size=100",
 }
 NO_ORDER = ("ListRules", "ListCustomAlertRules")  # the API has no order for them
+# Plan Z1.2.5c, D2, D3: the events have a token in place of the number of the page.
+AFTER, BEFORE = 1_789_207_500 * 10**9, 1_796_983_500 * 10**9
+EVENTS = (
+    f"/audit-trail/v1alpha1/regions/fr-par/events?organization_id={ORGANIZATION}"
+    "&method_name=CreateAPIKey&recorded_after=2026-09-12T10%3A05%3A00Z"
+    "&recorded_before=2026-12-11T10%3A05%3A00Z&order_by=recorded_at_desc&page_size=100"
+)
 
 
 def listing(operation: str, page: int) -> ScwRequest:
@@ -224,8 +232,62 @@ def test_any_other_page_of_a_list_is_refused(operation: str, old: str, new: str)
     assert ORGANIZATION not in str(raised.value) and POLICY not in str(raised.value)
 
 
+def test_a_page_of_the_events_has_one_fixed_form() -> None:
+    first = events_request(ORGANIZATION, "CreateAPIKey", AFTER, BEFORE, None)
+    assert (first.operation, first.path) == ("ListEvents", EVENTS)
+    # D2, W3: a token adds no parameter, whatever is in it, and is not in ``repr``.
+    token = "marker&page_size=1#/../?%41"  # noqa: S105 (synthetic)
+    following = events_request(ORGANIZATION, "CreateAPIKey", AFTER, BEFORE, token)
+    assert following.path == EVENTS + "&page_token=marker%26page_size%3D1%23%2F..%2F%3F%2541"
+    assert "marker" not in repr(following) and "/events" not in repr(following)
+    longest = events_request(ORGANIZATION, "CreateAPIKey", AFTER, BEFORE, "~" * 1024)
+    assert longest.path.endswith("=" + "~" * 1024)
+
+
+@pytest.mark.parametrize("token", ["", "marker 1", "marker\n", "marker\ud800", "é", "~" * 1025])
+def test_a_token_of_another_form_makes_no_request(token: str) -> None:
+    with pytest.raises(ValueError, match="closed list") as raised:
+        events_request(ORGANIZATION, "CreateAPIKey", AFTER, BEFORE, token)
+    assert "marker" not in repr(raised.value) and raised.value.__context__ is None
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ("page_size=100", "page_size=1000"),
+        ("page_size=100", "page_size=5"),
+        ("&page_size=100", ""),
+        ("CreateAPIKey", "DeleteAPIKey"),
+        ("CreateAPIKey", "CreateAPIKey&status=200"),
+        ("&method_name=CreateAPIKey", ""),
+        ("&recorded_after=2026-09-12T10%3A05%3A00Z", ""),
+        ("&recorded_before=2026-12-11T10%3A05%3A00Z", ""),
+        ("%3A05%3A00Z&order", ":05:00Z&order"),
+        ("_desc", "_asc"),
+        ("&order_by=recorded_at_desc", ""),
+        ("fr-par", "nl-ams"),
+        (ORGANIZATION, ORGANIZATION.upper()),
+        *(
+            ("page_size=100", f"page_size=100&page_token={token}")
+            for token in ("", "a&b", "a b", "a%2", "a%20", "a%7F", "a%C3%BC", "a%2f", "~" * 1025)
+        ),
+        ("page_size=100", "page_size=100&page=1"),
+    ],
+)
+def test_any_other_page_of_the_events_is_refused(old: str, new: str) -> None:
+    path = EVENTS.replace(old, new)
+    assert path != EVENTS
+    with pytest.raises(ValueError, match="closed list"):
+        ScwRequest("ListEvents", path)
+
+
 def test_the_operations_do_not_share_their_paths() -> None:
-    paths = {**PAGE_1, "GetProject": project_request(PROJECT).path, "GetQuota": ""}
+    paths = {
+        **PAGE_1,
+        "ListEvents": EVENTS,
+        "GetProject": project_request(PROJECT).path,
+        "GetQuota": "",
+    }
     paths |= {"GetAPIKey": api_key_request(ACCESS_KEY).path, "GetUser": user_request(USER).path}
     for operation in paths:
         for other, path in paths.items():
@@ -249,7 +311,7 @@ def test_every_operation_has_its_path_and_its_limit() -> None:
         (500, "GUARD-API-003", "error", "Run the command again"),
     ],
 )
-@pytest.mark.parametrize("operation", [*PAGE_1, "GetUser"])
+@pytest.mark.parametrize("operation", [*PAGE_1, "GetUser", "ListEvents"])
 def test_the_status_of_a_list_has_its_own_meaning(
     operation: Any, status: int, code: str, severity: str, says: str
 ) -> None:
@@ -283,6 +345,7 @@ def test_the_status_of_a_list_has_its_own_meaning(
             "ListCustomAlertRules",
             "alerts of Audit Trail: the plan application needs AuditTrailRead",
         ),
+        ("ListEvents", "events of Audit Trail: the plan application needs AuditTrailReadOnly"),
         ("GetProject", "the key's or the project's metadata"),
     ],
 )
