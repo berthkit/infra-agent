@@ -32,6 +32,8 @@ argument, so only a test chooses other ports.
 
 import ast
 import dataclasses
+import subprocess
+import sys
 from pathlib import Path
 
 import infra.app.guard
@@ -573,6 +575,124 @@ def client_seams(tree: ast.AST) -> set[str]:
         ):
             found.add(f"certifi.{node.attr}")
     return found
+
+
+REQUEST = "ScwRequest"
+
+
+def request_subclasses(tree: ast.AST) -> set[str]:
+    """The classes that inherit from ``ScwRequest``, by a ``class`` statement or by a call with it
+    among the bases (``type``), also under an alias."""
+    names = _aliases(tree, REQUEST)
+    found: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ClassDef) and {_tail(base) for base in node.bases} & names:
+            found.add(node.name)
+        elif isinstance(node, ast.Call):
+            for given in (*node.args, *(one.value for one in node.keywords)):
+                bases = given.elts if isinstance(given, ast.Tuple | ast.List) else []
+                if {_tail(base) for base in bases} & names:
+                    found.add(_tail(node.func) or "<call>")
+    return found
+
+
+def test_no_request_in_src_goes_around_the_closed_list() -> None:
+    # A subclass with its own ``__post_init__`` could send any GET with the key of the profile,
+    # because ``ScwHttpApi`` reads only the operation and the path (plan Z1.2.5c, the review of
+    # the probe, d2). The probe has one, for sizes of a page the guard never asks for.
+    found = {
+        f"{path.relative_to(SRC).as_posix()}: {name}"
+        for path in _sources()
+        for name in request_subclasses(_parse(path))
+    }
+    assert found == set()
+
+
+def test_the_scan_of_the_requests_hits_and_misses() -> None:
+    hits = {
+        "class R(ScwRequest):\n    pass": {"R"},
+        "class R(Other, scw_identity.ScwRequest): ...": {"R"},
+        "from x import ScwRequest as S\nclass R(S): ...": {"R"},
+        "Base = ScwRequest\ndef f():\n    class R(Base): ...": {"R"},
+        "R = type('R', (ScwRequest,), {})": {"type"},
+        "R = make_dataclass('R', [], bases=(ScwRequest,))": {"make_dataclass"},
+    }
+    for source, expected in hits.items():
+        assert request_subclasses(ast.parse(source)) == expected, source
+    for source in (
+        "class ScwRequest: ...",
+        "class R(ScwRequests): ...",
+        "ScwRequest('GetUser', path)",
+        "def get(self, request: ScwRequest) -> None: ...",
+    ):
+        assert request_subclasses(ast.parse(source)) == set(), source
+
+
+# Modules that assert one platform at import, with that platform; the test below skips them by name
+# elsewhere, and any other import error fails it. A subclass in one of them is still seen by the
+# run on its own platform, and by the scan of the sources on every platform.
+PLATFORM_ONLY = {"infra.adapters.tools._windows": "win32"}
+
+
+def platform_asserts(tree: ast.AST) -> list[str]:
+    """The conditions of the asserts on ``sys.platform`` at the top level of a module."""
+    tests = [
+        ast.unparse(node.test)
+        for node in ast.iter_child_nodes(tree)
+        if isinstance(node, ast.Assert)
+    ]
+    return [test for test in tests if "platform" in test]
+
+
+def test_only_the_listed_modules_assert_a_platform() -> None:
+    assert platform_asserts(ast.parse("assert sys.platform == 'linux'")) == [
+        "sys.platform == 'linux'"
+    ]
+    assert platform_asserts(ast.parse("assert ready\nif sys.platform == 'linux': ...")) == []
+    found = {
+        ".".join(("infra", *path.relative_to(SRC).with_suffix("").parts)): asserts
+        for path in _sources()
+        if (asserts := platform_asserts(_parse(path)))
+    }
+    assert found == {name: [f"sys.platform == {only!r}"] for name, only in PLATFORM_ONLY.items()}
+    # Only these platforms run in the job that a merge requires; a module skipped on both of them
+    # would be loaded by no required run.
+    assert set(PLATFORM_ONLY.values()) <= {"win32", "linux"}
+
+
+# Every module of the package, then ``ScwRequest`` and all that inherits from it, however it was
+# written; in a process of its own, because the tests load the probe, which has a subclass.
+SUBCLASSES = """
+import importlib, pkgutil, infra
+for one in pkgutil.walk_packages(infra.__path__, "infra."):
+    if not one.name.endswith(".__main__") and one.name not in {skipped}:
+        importlib.import_module(one.name)
+from infra.domain.guard.scw_identity import ScwRequest
+{extra}
+def below(kind):
+    return [name for one in kind.__subclasses__() for name in (one.__name__, *below(one))]
+print(sorted(below(ScwRequest)))
+"""
+
+
+def test_no_loaded_class_of_src_inherits_from_the_request() -> None:
+    # The forms the scan above cannot see. Known limit: a request made without a subclass
+    # (``object.__setattr__``, another object with the two fields) is left to the review and mypy.
+    # A class in a branch ``if sys.platform == ...`` is seen only by the run on that platform, and
+    # one in a branch for macOS by no required run: that is left to the review as well.
+    skipped = [name for name, only in PLATFORM_ONLY.items() if sys.platform != only]
+    two_steps = "A: type = ScwRequest\nB = A\nclass R(B): ...\nclass Q(R): ..."
+    for extra, expected in (("", "[]"), (two_steps, "['Q', 'R']")):
+        code = SUBCLASSES.format(extra=extra, skipped=skipped)
+        done = subprocess.run(  # noqa: S603 (this interpreter, a constant text)
+            [sys.executable, "-c", code],
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=120,
+            check=False,
+        )
+        assert (done.returncode, done.stdout.strip()) == (0, expected), done.stderr
 
 
 def test_the_scaleway_adapters_never_take_tls_from_the_environment() -> None:

@@ -11,6 +11,7 @@ from functools import partial
 
 import pytest
 
+from infra.app.scw_organization import read_list
 from infra.domain.guard.scw_identity import (
     MAX_ORGANIZATION_READS,
     PAGE_SIZE,
@@ -30,7 +31,7 @@ from infra.domain.guard.scw_lists import (
     ends_reads,
 )
 from infra.domain.results import Finding
-from scw_guard_fixtures import DATE, ORGANIZATION, answer
+from scw_guard_fixtures import DATE, ORGANIZATION, TOOL_PROFILE_OF_PLAN, ScwApiStub, answer
 
 MARK = "marker-of-an-answer"
 LATER = "Fri, 11 Dec 2026 10:06:00 GMT"
@@ -204,3 +205,17 @@ def test_an_answer_that_is_no_first_page_is_api_003(first: ScwResponse) -> None:
 )
 def test_a_refusal_ends_the_list_on_any_page(stop: ScwResponse | Finding, expected: str) -> None:
     assert code(read(stop)) == code(read(FIRST, stop)) == expected
+
+
+def test_only_a_whole_list_leaves_its_date_in_the_counter() -> None:
+    # Plan Z1.2.5c, D3: the end of the window of the events; a list read in part proves nothing.
+    later = [answer(body(["a"], 2)), answer(body(["b"], 2), dates=(LATER,))]
+    counter, api = ReadCounter(), ScwApiStub(projects=later)
+    assert isinstance(read_list(api, TOOL_PROFILE_OF_PLAN, counter, QUERY), CompleteList)
+    assert counter.last_date_ns == http_date_ns(DATE)
+    api.projects = [answer(body(["a"], 1), dates=(LATER,))]
+    assert isinstance(read_list(api, TOOL_PROFILE_OF_PLAN, counter, QUERY), CompleteList)
+    assert counter.last_date_ns == http_date_ns(LATER)
+    api.projects = [later[0], answer(b"", 403)]
+    assert isinstance(read_list(api, TOOL_PROFILE_OF_PLAN, counter, QUERY), Finding)
+    assert counter.last_date_ns == http_date_ns(LATER)

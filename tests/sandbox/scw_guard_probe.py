@@ -21,10 +21,10 @@ an answer, the key or the path of the configuration file. The exit code is that 
 
 ``--measure-events`` (plan Z1.2.5c, D12; WA1, W2, W8) then reads the ``CreateAPIKey`` events of
 the last 90 days twice, in one page of 1000 and in pages of 5, at most ``MAX_EVENT_REQUESTS``
-requests together. The closed list of the guard has no ``ListEvents`` yet, so ``EventsRequest``
-goes around it, in this file only and with a closed form of its own. The client is the same
-``ScwHttpApi``: the pinned host, TLS, no redirect and the limit of a body, borrowed from another
-list (1 MiB); a larger page is a result of the measurement, ``GUARD-API-003``. It prints numbers,
+requests together. The closed list of the guard has ``ListEvents`` with pages of 100 only, so
+``EventsRequest`` goes around it, in this file only and with a closed form of its own. The client
+is the same ``ScwHttpApi``: the pinned host, TLS, no redirect and the limit of a body (1 MiB); a
+larger page is a result of the measurement, ``GUARD-API-003``. It prints numbers,
 yes or no and fixed words: never a token, an identifier, a date or a text of an event.
 """
 
@@ -171,7 +171,7 @@ RECENT_NS: Final = 600 * SECOND  # up to it an event may still be missing
 EVENT_SIZES: Final = (1000, 5)
 MAX_EVENT_REQUESTS: Final = 60  # of both sizes together
 BODY_LIMIT: Final = 1024 * 1024
-BORROWED: Final[Operation] = "ListCustomAlertRules"  # its limit of a body is that of a list
+EVENTS: Final[Operation] = "ListEvents"
 TOKEN: Final = re.compile(r"[\x21-\x7e]{1,1024}")  # D2
 TOKEN_CLASSES: Final = {
     "digits": "[0-9]",
@@ -198,7 +198,7 @@ class EventsRequest(ScwRequest):
 
     def __post_init__(self) -> None:
         query = self.path.removeprefix(_EVENTS)
-        if self.operation != BORROWED or _EVENTS + query != self.path:
+        if self.operation != EVENTS or _EVENTS + query != self.path:
             raise ValueError("not a request of the probe")
         if _EVENTS_QUERY.fullmatch(query) is None:
             raise ValueError("not a request of the probe")
@@ -219,7 +219,7 @@ def events_request(
         f"&recorded_before={before}&order_by=recorded_at_desc&page_size={size}"
     )
     return EventsRequest(
-        BORROWED, _EVENTS + query + (f"&page_token={quote(token, safe='')}" if token else "")
+        EVENTS, _EVENTS + query + (f"&page_token={quote(token, safe='')}" if token else "")
     )
 
 

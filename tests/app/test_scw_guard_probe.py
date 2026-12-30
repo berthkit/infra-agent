@@ -7,7 +7,6 @@ the guard's closed list still refuses them, and that no token, identifier or tex
 in the output. Every event here is synthetic (W9)."""
 
 import importlib.util
-import json
 import os
 import re
 import sys
@@ -29,17 +28,20 @@ from scw_guard_fixtures import (
     ACCESS_KEY,
     ADMIN,
     APPLICATION,
+    EVENT_MARK,
     IAM_MARK,
     OF_ADMIN,
     ORGANIZATION,
     PERSON_MARK,
     SCALEWAY,
     SECRET_KEY,
+    TOKEN_MARK,
     Json,
     ScwApiStub,
     ScwFiles,
-    access_key,
     answer,
+    event,
+    events_page,
     first_bootstrap,
     key_body,
     listed_key,
@@ -100,32 +102,12 @@ def test_the_probe_checks_the_stage_of_its_arguments(
 # --- --measure-events (plan Z1.2.5c) ------------------------------------------------------------
 
 MEASURE = [*EU, "--measure-events"]
-EVENT_MARK = "text-of-an-event-marker"
-TOKEN_MARK = "Token-marker/+"  # noqa: S105 (synthetic)
 EVENT_PATH = re.compile(
     r"/audit-trail/v1alpha1/regions/fr-par/events"
     rf"\?organization_id={ORGANIZATION}&method_name=CreateAPIKey"
     r"&recorded_after=2026-09-12T10%3A05%3A00Z&recorded_before=2026-12-11T10%3A05%3A00Z"
     r"&order_by=recorded_at_desc&page_size=(5|1000)(?:&page_token=[A-Za-z0-9%._~-]+)?"
 )
-
-
-def event(number: int, **changes: object) -> Json:
-    """The creation of ``access_key(number)``, the newest first; ``...`` removes a field."""
-    fields: Json = {
-        "id": f"01a20000-0000-7000-8000-{number:012x}",
-        "recorded_at": f"2026-12-11T09:{59 - number // 60:02}:{59 - number % 60:02}.500000Z",
-        "organization_id": ORGANIZATION,
-        "principal": {"id": ADMIN},
-        "user_agent": EVENT_MARK,
-        "product_name": "iam",
-        "method_name": "CreateAPIKey",
-        "resources": [{"type": "iam_api_key", "id": access_key(number)}],
-        "request_body": {"application_id": APPLICATION, "description": EVENT_MARK},
-        "status_code": 200,
-    }
-    fields.update(changes)
-    return {k: v for k, v in fields.items() if v is not ...}
 
 
 OWN = event(0, recorded_at="2026-12-11T10:00:02.500000Z")  # of the key of the profile
@@ -161,12 +143,7 @@ class EventsApi(ScwApiStub):
             return self.reply(size, start)
         end = start + size
         following = f"{TOKEN_MARK}{end}" if end < len(self.events) else None
-        return page(self.events[start:end], following)
-
-
-def page(events: Sequence[Json], token: object) -> ScwResponse:
-    body = {"events": events, "next_page_token": token}
-    return answer(json.dumps({k: v for k, v in body.items() if v is not ...}).encode())
+        return events_page(self.events[start:end], following)
 
 
 def measured(
@@ -197,7 +174,7 @@ def test_the_measurement_reads_the_same_events_with_both_sizes(
     sizes = [parse_qs(urlsplit(one.path).query)["page_size"] for one in api.sent]
     assert sizes == [["1000"], ["5"], ["5"]]
     ended = "ended by the end of the list, next_page_token there null"
-    body = page(api.events, None).body
+    body = events_page(api.events, None).body
     assert int(lines.pop("largest page (bytes)")) == len(body)
     assert lines.pop("100 events of the largest size (bytes)").endswith("below 1 MiB True")
     assert float(lines.pop("seconds of both reads")) >= 0
@@ -272,12 +249,12 @@ def test_a_page_too_large_and_another_set_of_events_are_results(
     lines = measured(
         monkeypatch,
         capsys,
-        EventsApi(reply=lambda size, _: too_large if size == 1000 else page([OWN], None)),
+        EventsApi(reply=lambda size, _: too_large if size == 1000 else events_page([OWN], None)),
     )
     assert "ended by GUARD-API-003" in lines["size 1000"]
     assert lines["same events with both sizes"] == "not compared"
     assert lines["active keys"].startswith("1 of 1 with an event")
-    other = EventsApi(reply=lambda size, _: page([event(size)], None))
+    other = EventsApi(reply=lambda size, _: events_page([event(size)], None))
     lines = measured(monkeypatch, capsys, other)
     assert lines["same events with both sizes"] == "False (1 compared)"
 
@@ -291,14 +268,14 @@ def test_a_page_too_large_and_another_set_of_events_are_results(
         (lambda *_: answer(b'{"events": "' + EVENT_MARK.encode()), "an unreadable page"),
         (lambda *_: answer(b"\xff" + EVENT_MARK.encode()), "an unreadable page"),
         (lambda *_: answer(b'{"events": [7], "next_page_token": null}'), "an unreadable page"),
-        (lambda *_: page([OWN], f"{TOKEN_MARK} 1"), "a token outside D2"),
-        (lambda *_: page([OWN], f"{TOKEN_MARK}\ud800"), "a token outside D2"),
-        (lambda *_: page([OWN], TOKEN_MARK + "1" * 1024), "a token outside D2"),
-        (lambda *_: page([OWN], 7), "a token outside D2"),
-        (lambda *_: page([OWN], f"{TOKEN_MARK}1"), "a repeated token"),
-        (lambda _, start: page([], f"{TOKEN_MARK}{start + 1}"), "the limit of requests"),
-        (lambda *_: page([OWN], ...), "the end of the list, next_page_token there absent"),
-        (lambda *_: page([OWN], ""), "the end of the list, next_page_token there empty"),
+        (lambda *_: events_page([OWN], f"{TOKEN_MARK} 1"), "a token outside D2"),
+        (lambda *_: events_page([OWN], f"{TOKEN_MARK}\ud800"), "a token outside D2"),
+        (lambda *_: events_page([OWN], TOKEN_MARK + "1" * 1024), "a token outside D2"),
+        (lambda *_: events_page([OWN], 7), "a token outside D2"),
+        (lambda *_: events_page([OWN], f"{TOKEN_MARK}1"), "a repeated token"),
+        (lambda _, start: events_page([], f"{TOKEN_MARK}{start + 1}"), "the limit of requests"),
+        (lambda *_: events_page([OWN], ...), "the end of the list, next_page_token there absent"),
+        (lambda *_: events_page([OWN], ""), "the end of the list, next_page_token there empty"),
     ],
     ids=[
         "denied",
@@ -356,12 +333,13 @@ def test_the_request_of_the_probe_is_closed_and_hides_its_token() -> None:
     request = probe.events_request(ORGANIZATION, window, 5, f"{TOKEN_MARK}&page_size=1#/../")
     assert request.path.count("&page_size=") == 1 and request.path.count("?") == 1
     assert "marker" not in repr(request) and "marker" in request.path
-    # The limit of the body is the one of a list of the guard: no entry of its own in src/.
-    assert BODY_LIMITS[request.operation] == 1024 * 1024
+    assert (request.operation, BODY_LIMITS[request.operation]) == ("ListEvents", 1024 * 1024)
     for path in (request.path.replace("page_size=5", "page_size=100"), f"{request.path}&page=1"):
         with pytest.raises(ValueError, match="not a request of the probe") as refused:
             probe.EventsRequest(request.operation, path)
         assert "marker" not in str(refused.value)
-    for operation in BODY_LIMITS:  # WA1: the closed list of src/ knows none of it
+    with pytest.raises(ValueError, match="not a request of the probe"):
+        probe.EventsRequest("ListProjects", request.path)
+    for operation in BODY_LIMITS:  # WA1: the closed list of src/ knows no other size of a page
         with pytest.raises(ValueError, match="closed list"):
             ScwRequest(operation, request.path)

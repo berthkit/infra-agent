@@ -35,6 +35,7 @@ from infra.domain.catalog.models import Platform
 from infra.domain.context import Context
 from infra.domain.guard.aws_rules import GuardData, bootstrap_finding
 from infra.domain.guard.enforce import enforce_finding
+from infra.domain.guard.scw_creations import CreationsCheck
 from infra.domain.guard.scw_identity import ScwIdentityCheck, transport_finding
 from infra.domain.guard.scw_policies import ADMIN_SETS, PLAN_READ_SETS, reader_of
 from infra.domain.guard.scw_profile import ScwGuardData
@@ -51,6 +52,7 @@ from scw_guard_fixtures import (
     ALERTS,
     APPLICATION,
     BACKEND,
+    EVENT_MARK,
     GROUPS,
     IAM_MARK,
     KEY_QUERY,
@@ -79,7 +81,9 @@ from scw_guard_fixtures import (
     backend_facts,
     backend_files,
     bootstrap_context,
+    creation_events,
     eu_context,
+    event,
     first_bootstrap,
     group,
     iam_id,
@@ -494,6 +498,11 @@ ALERTS_PATH = (
     "/audit-trail/v1alpha1/regions/fr-par/custom-alert-rules"
     f"?organization_id={ORGANIZATION}&page=1&page_size=100"
 )
+EVENTS_PATH = (
+    f"/audit-trail/v1alpha1/regions/fr-par/events?organization_id={ORGANIZATION}"
+    "&method_name=CreateAPIKey&recorded_after=2026-09-12T10%3A05%3A00Z"
+    "&recorded_before=2026-12-11T10%3A05%3A00Z&order_by=recorded_at_desc&page_size=100"
+)
 
 
 # Plan Z1.2.5p, W-S6: the people of project.yaml, each once; nobody of an answer.
@@ -534,9 +543,10 @@ def test_the_online_phases_read_the_key_and_the_organization_inside_the_aws_bloc
             for n in (19, 20, 21)
         ),
         ("ListCustomAlertRules", ALERTS_PATH),
+        ("ListEvents", EVENTS_PATH),
     ]
-    assert api.secrets == [SECRET_KEY] * 14
-    assert seen == [(1, False)] * 14
+    assert api.secrets == [SECRET_KEY] * 15
+    assert seen == [(1, False)] * 15
     assert outcome.scaleway == ONLINE_DATA  # W-V7: the only case with the online fields
     assert store.closed
 
@@ -644,8 +654,8 @@ def test_a_finding_of_the_organization_stops_tofu(
 ) -> None:
     # W-B13: the data of the key stays, because the key passed; also without N1 no file with
     # the secret and no environment. A finding on the second page ends the list. W-N15: the
-    # keys and people (5 requests), the policies (5) and the alerts (1) are read unless the
-    # finding ends the reads.
+    # keys and people (5 requests), the policies (5), the alerts (1) and the events (1) are
+    # read unless the finding ends the reads.
     if lifted:
         lift_n1(monkeypatch)
     called, scw_store, api = spies(monkeypatch), ScwStore(), ScwApiStub(projects=pages)
@@ -655,7 +665,7 @@ def test_a_finding_of_the_organization_stops_tofu(
         ON_ENVIRONMENT - {"tofu-env"} - (AFTER_PROJECTS if ends else set())
     )
     assert sorted(codes(outcome)) == sorted([found] if lifted else [found, "GUARD-INCOMPLETE-001"])
-    reads = 2 + len(pages) + (0 if ends else 11)
+    reads = 2 + len(pages) + (0 if ends else 12)
     assert (len(api.calls), outcome.scaleway) == (reads, ONLINE_DATA)
     assert (scw_store.materialized, outcome.tool_env, outcome.worker) == ([], None, None)
     assert FOREIGN_PROJECT not in repr(outcome) and PROJECT_NAME not in repr(outcome)
@@ -753,7 +763,7 @@ def test_a_finding_of_the_keys_or_the_people_stops_tofu(
     after = {"iam-policies", "audit-alerts"} if ends else set()
     assert sorted(called) == sorted(ON_ENVIRONMENT - {"tofu-env"} - after)
     assert sorted(codes(outcome)) == sorted([*found, *([] if lifted else ["GUARD-INCOMPLETE-001"])])
-    assert (len(api.calls), outcome.scaleway) == (3 + reads + (0 if ends else 6), ONLINE_DATA)
+    assert (len(api.calls), outcome.scaleway) == (3 + reads + (0 if ends else 7), ONLINE_DATA)
     assert (scw_store.materialized, outcome.tool_env, outcome.worker) == ([], None, None)
     (now,) = phases
     assert (now.active_keys is not None) == proof
@@ -847,7 +857,9 @@ def test_a_finding_of_the_policies_or_the_alerts_stops_tofu(
         ON_ENVIRONMENT - {"tofu-env"} - ({"audit-alerts"} if ends else set())
     )
     assert sorted(codes(outcome)) == sorted([*found, *([] if lifted else ["GUARD-INCOMPLETE-001"])])
-    assert (len(api.calls), outcome.scaleway) == (8 + reads, ONLINE_DATA)
+    # Plan Z1.2.5c, W10: the events come last, never after a finding that ends the reads.
+    events = int(found[0] not in ("GUARD-API-001", "GUARD-API-004"))
+    assert (len(api.calls), outcome.scaleway) == (8 + reads + events, ONLINE_DATA)
     assert (scw_store.materialized, outcome.tool_env, outcome.worker) == ([], None, None)
     for value in (IAM_MARK, "IAMManager", ALERT_MARK, "principalId", *OPERATORS):
         assert value not in repr(outcome)
@@ -883,7 +895,7 @@ def test_one_counter_holds_every_request_of_the_organization(
         projects = [answer(projects_body(PROJECTS[:1], 3)), answer(projects_body(PROJECTS[1:], 3))]
     api = ScwApiStub(projects=projects, policies=held)
     outcome = run(eu_context(), scw_tenancy(), Store(), Source(backend_facts()), api=api)
-    assert len(api.calls) == 2 + 60
+    assert len(api.calls) == 2 + 60 + (not over)  # the events have a budget of their own
     # The rules are read in the order of ListPolicies.
     read = [path for operation, path in api.calls if operation == "ListRules"]
     assert [iam_id(n) in path for n, path in zip(numbers, read, strict=False)] == [True] * len(read)
@@ -896,6 +908,132 @@ def test_one_counter_holds_every_request_of_the_organization(
     if over == 1:  # R2: what took the requests, not the alerts
         advice = "Delete the projects, the IAM groups and the IAM policies nobody uses."
         assert outcome.findings[0].message.endswith(advice)
+
+
+# --- who created the keys (plan Z1.2.5c, D3, D5, D8, D10; W10, WA4) -----------------------------
+
+OWN_EVENT = creation_events([listed_key()])[0]
+FOR_ANOTHER: dict[str, Any] = {
+    "principal": {"id": OPERATORS[0]},
+    "request_body": {"user_id": ADMIN, "note": EVENT_MARK},
+}
+TAKEOVER = event(1, **FOR_ANOTHER)
+OLD = {"created_at": "2026-12-11T09:50:00Z", "expires_at": "2026-12-11T10:45:00Z"}
+# The change, the codes and the requests of the events.
+CREATION_FINDINGS = [
+    pytest.param({"events": [OWN_EVENT, TAKEOVER]}, ["GUARD-CREATION-001"], 1, id="takeover"),
+    pytest.param(
+        {"events": [OWN_EVENT, event(1, status_code=302)]}, ["GUARD-CREATION-002"], 1, id="status"
+    ),
+    pytest.param(
+        {"keys": [listed_key(), listed_key(1, **OLD)], "events": [OWN_EVENT]},
+        ["GUARD-CREATION-003"],
+        1,
+        id="no-event",
+    ),
+    pytest.param({"events": []}, ["GUARD-RETRY-001"], 1, id="too-new"),
+    # C55: a flood of refused requests hides nothing that was read before the budget ended.
+    pytest.param(
+        {"events": [OWN_EVENT, TAKEOVER, *(event(n, status_code=403) for n in range(2, 2001))]},
+        ["GUARD-CREATION-001", "GUARD-CREATION-004"],
+        20,
+        id="flood",
+    ),
+    *(
+        pytest.param({"lists": {"ListEvents": given}}, [code], 1, id=code)
+        for given, code in (
+            (transport_finding("ListEvents"), "GUARD-API-001"),
+            (answer(b"", 401), "GUARD-API-004"),
+            (answer(b"", 403), "GUARD-API-002"),
+            (answer(b"{}"), "GUARD-API-003"),
+        )
+    ),
+]
+
+
+@pytest.mark.parametrize("lifted", [False, True], ids=["n1", "every-check-done"])
+@pytest.mark.parametrize("ctx", [eu_context(), bootstrap_context()], ids=["env", "bootstrap"])
+@pytest.mark.parametrize(("change", "found", "reads"), CREATION_FINDINGS)
+def test_a_finding_of_the_creations_stops_tofu(
+    monkeypatch: pytest.MonkeyPatch,
+    ctx: Context,
+    change: dict[str, Any],
+    found: list[str],
+    reads: int,
+    lifted: bool,
+) -> None:
+    if lifted:
+        lift_n1(monkeypatch)
+    called, scw_store, api = spies(monkeypatch), ScwStore(), ScwApiStub(**change)
+    source = Source(backend_facts())
+    outcome = run(ctx, scw_tenancy(), Store(), source, api=api, scw_store=scw_store)
+    assert sorted(codes(outcome)) == sorted([*found, *([] if lifted else ["GUARD-INCOMPLETE-001"])])
+    assert [operation for operation, _ in api.calls].count("ListEvents") == reads
+    assert (scw_store.materialized, outcome.tool_env, outcome.worker) == ([], None, None)
+    assert "tofu-env" not in called and EVENT_MARK not in repr(outcome)
+
+
+def test_the_first_bootstrap_checks_the_creations_too() -> None:
+    own = creation_events([listed_key(0, **OF_ADMIN)])
+    outcome = bootstrap(first_bootstrap(events=[*own, TAKEOVER]))
+    assert sorted(codes(outcome)) == ["GUARD-BOOTSTRAP-001", "GUARD-CREATION-001", N1]
+
+
+def test_a_takeover_comes_before_the_key_of_the_issuer_and_run_it_again_last() -> None:
+    # C33, WA4: the order of the codes, among findings of one severity and one source.
+    keys = [listed_key(), listed_key(1, **OF_ADMIN)]
+    api = ScwApiStub(keys=keys, events=[creation_events(keys)[1], event(2, **FOR_ANOTHER)])
+    outcome = run(eu_context(), scw_tenancy(), Store(), Source(backend_facts()), api=api)
+    expected = ["GUARD-CREATION-001", "GUARD-IDENTITY-011", N1, "GUARD-RETRY-001"]
+    assert codes(outcome) == expected
+    assert {(one.severity, one.source) for one in outcome.findings} == {("blocked", "guard")}
+
+
+def test_the_window_ends_at_the_date_of_the_last_whole_list() -> None:
+    # D3: a ``Date`` of Scaleway, the last one, whatever the clock of the machine says.
+    late = answer(list_body("custom_alert_rules", ALERTS), dates=("Fri, 11 Dec 2026 10:06:07 GMT",))
+    api = ScwApiStub(lists={"ListCustomAlertRules": late})
+    run(eu_context(), scw_tenancy(), Store(), Source(backend_facts()), api=api)
+    assert api.calls[-1] == ("ListEvents", EVENTS_PATH.replace("%3A05%3A00Z", "%3A06%3A07Z"))
+
+
+def test_without_any_whole_list_no_event_is_read_and_tofu_gets_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # W10: no ``Date`` for the window; every list has already said why.
+    lift_n1(monkeypatch)
+    names = ("ListAPIKeys", "ListApplications", "ListGroups", "ListCustomAlertRules")
+    refused = answer(b"", 403)
+    api = ScwApiStub(projects=[refused], lists=dict.fromkeys(names, refused))
+    scw_store, source = ScwStore(), Source(backend_facts())
+    outcome = run(eu_context(), scw_tenancy(), Store(), source, api=api, scw_store=scw_store)
+    assert codes(outcome) == ["GUARD-API-002"] * 5
+    assert "ListEvents" not in dict(api.calls)
+    assert (scw_store.materialized, outcome.tool_env, outcome.worker) == ([], None, None)
+
+
+@pytest.mark.parametrize("date", ["Mon, 01 Jan 0001 00:00:00 GMT", "Mon, 30 Mar 1970 00:00:00 GMT"])
+def test_a_date_that_gives_no_window_is_a_finding(date: str) -> None:
+    # Both are good IMF-fixdate, but the window would start before 1970, the first before year 1.
+    ancient = answer(list_body("custom_alert_rules", ALERTS), dates=(date,))
+    api = ScwApiStub(lists={"ListCustomAlertRules": ancient})
+    outcome = run(eu_context(), scw_tenancy(), Store(), Source(backend_facts()), api=api)
+    assert codes(outcome) == ["GUARD-API-003", N1]
+    assert outcome.findings[0].location == Location(field="scaleway-api ListEvents")
+    assert "ListEvents" not in dict(api.calls)
+
+
+def test_without_the_proof_of_the_creations_tofu_gets_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # No finding stops tofu here, so only the missing proof can.
+    lift_n1(monkeypatch)
+    unproved = CreationsCheck((), checked=False, unjudged=None)
+    monkeypatch.setattr(scw_guard, "online_key_creations", lambda *_: unproved)
+    called, scw_store, source = spies(monkeypatch), ScwStore(), Source(backend_facts())
+    outcome = run(eu_context(), scw_tenancy(), Store(), source, scw_store=scw_store)
+    assert (codes(outcome), called) == ([], ORDER[:-1])
+    assert (scw_store.materialized, outcome.tool_env, outcome.worker) == ([], None, None)
 
 
 def test_a_warning_of_the_key_gives_no_environment_without_the_organization(
@@ -1117,7 +1255,7 @@ def test_a_warning_of_an_offline_phase_stops_nothing_and_stays_in_the_result(
     )
     n1 = [] if lifted else ["GUARD-INCOMPLETE-001"]
     assert sorted(codes(outcome)) == sorted(["GUARD-REGION-002", "TEST-EU-001", *n1])
-    assert (called, len(api.calls), outcome.scaleway) == (ORDER, 14, ONLINE_DATA)
+    assert (called, len(api.calls), outcome.scaleway) == (ORDER, 15, ONLINE_DATA)
     assert outcome.tool_env == (SCW_TOOL_ENV if lifted else None)
     assert (outcome.worker is not None, len(scw_store.materialized)) == (lifted, int(lifted))
 
@@ -1206,8 +1344,11 @@ def test_only_none_ends_the_list_and_every_finding_is_kept() -> None:
 def test_tofus_profile_needs_the_proof_that_the_organization_was_read() -> None:
     now = phases_of()
     assert (scw_guard._tofu_env(now), now.config) == (None, None)
-    now.organization_read = True
     now.reader = reader_of(scw_tenancy(), APPLICATION, None)
+    for organization, creations in ((True, False), (False, True)):  # each needs the other
+        now.organization_read, now.creations_checked = organization, creations
+        assert (scw_guard._tofu_env(now), now.config) == (None, None)
+    now.organization_read = True
     assert (scw_guard._tofu_env(now), now.config) == ((), tool_config(TOOL_PROFILE_OF_PLAN))
 
 
@@ -1221,6 +1362,7 @@ def test_the_profile_of_an_administrator_needs_both_proofs_of_the_first_bootstra
     ):
         now = phases_of(*found)
         now.organization_read, now.no_application = True, nobody
+        now.creations_checked = True
         now.reader = reader_of(scw_tenancy(), None, user_id)
         answered = scw_guard._tofu_env(now)
         assert answered == (() if passes else (enforce_finding(),))
@@ -1228,7 +1370,13 @@ def test_the_profile_of_an_administrator_needs_both_proofs_of_the_first_bootstra
 
 
 @pytest.mark.parametrize(
-    "phase", [scw_guard._iam_keys_users, scw_guard._iam_policies, scw_guard._audit_alerts]
+    "phase",
+    [
+        scw_guard._iam_keys_users,
+        scw_guard._iam_policies,
+        scw_guard._audit_alerts,
+        scw_guard._key_creations,
+    ],
 )
 def test_a_phase_that_may_not_start_reads_nothing_and_leaves_no_proof(
     phase: scw_guard._Phase,
@@ -1237,7 +1385,7 @@ def test_a_phase_that_may_not_start_reads_nothing_and_leaves_no_proof(
     now.api, now.key_clean, now.last = api, True, (READS_ENDED,)
     now.reader = reader_of(scw_tenancy(), APPLICATION, None)
     assert (phase(now), api.calls, now.organization_read) == (None, [], False)
-    assert now.active_keys is None
+    assert (now.active_keys, now.creations_checked) == (None, False)
 
 
 def test_no_proof_can_be_given_to_the_shared_object() -> None:
@@ -1246,7 +1394,7 @@ def test_no_proof_can_be_given_to_the_shared_object() -> None:
     assert given == {"api", "tenancy", "key", "scaleway", "found"}
 
 
-@pytest.mark.parametrize("phase", scw_guard.ONLINE[1:5])
+@pytest.mark.parametrize("phase", scw_guard.ONLINE[1:6])
 def test_a_clean_key_without_its_holder_is_identity_001_and_reads_nothing(
     phase: scw_guard._Phase,
 ) -> None:
