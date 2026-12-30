@@ -655,6 +655,9 @@ def test_only_the_listed_modules_assert_a_platform() -> None:
         if (asserts := platform_asserts(_parse(path)))
     }
     assert found == {name: [f"sys.platform == {only!r}"] for name, only in PLATFORM_ONLY.items()}
+    # Only these platforms run in the job that a merge requires; a module skipped on both of them
+    # would be loaded by no required run.
+    assert set(PLATFORM_ONLY.values()) <= {"win32", "linux"}
 
 
 # Every module of the package, then ``ScwRequest`` and all that inherits from it, however it was
@@ -675,6 +678,8 @@ print(sorted(below(ScwRequest)))
 def test_no_loaded_class_of_src_inherits_from_the_request() -> None:
     # The forms the scan above cannot see. Known limit: a request made without a subclass
     # (``object.__setattr__``, another object with the two fields) is left to the review and mypy.
+    # A class in a branch ``if sys.platform == ...`` is seen only by the run on that platform, and
+    # one in a branch for macOS by no required run: that is left to the review as well.
     skipped = [name for name, only in PLATFORM_ONLY.items() if sys.platform != only]
     two_steps = "A: type = ScwRequest\nB = A\nclass R(B): ...\nclass Q(R): ..."
     for extra, expected in (("", "[]"), (two_steps, "['Q', 'R']")):
@@ -683,6 +688,7 @@ def test_no_loaded_class_of_src_inherits_from_the_request() -> None:
             [sys.executable, "-c", code],
             capture_output=True,
             encoding="utf-8",
+            errors="replace",
             timeout=120,
             check=False,
         )
