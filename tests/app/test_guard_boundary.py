@@ -628,12 +628,41 @@ def test_the_scan_of_the_requests_hits_and_misses() -> None:
         assert request_subclasses(ast.parse(source)) == set(), source
 
 
+# Modules that assert one platform at import, with that platform; the test below skips them by name
+# elsewhere, and any other import error fails it. A subclass in one of them is still seen by the
+# run on its own platform, and by the scan of the sources on every platform.
+PLATFORM_ONLY = {"infra.adapters.tools._windows": "win32"}
+
+
+def platform_asserts(tree: ast.AST) -> list[str]:
+    """The conditions of the asserts on ``sys.platform`` at the top level of a module."""
+    tests = [
+        ast.unparse(node.test)
+        for node in ast.iter_child_nodes(tree)
+        if isinstance(node, ast.Assert)
+    ]
+    return [test for test in tests if "platform" in test]
+
+
+def test_only_the_listed_modules_assert_a_platform() -> None:
+    assert platform_asserts(ast.parse("assert sys.platform == 'linux'")) == [
+        "sys.platform == 'linux'"
+    ]
+    assert platform_asserts(ast.parse("assert ready\nif sys.platform == 'linux': ...")) == []
+    found = {
+        ".".join(("infra", *path.relative_to(SRC).with_suffix("").parts)): asserts
+        for path in _sources()
+        if (asserts := platform_asserts(_parse(path)))
+    }
+    assert found == {name: [f"sys.platform == {only!r}"] for name, only in PLATFORM_ONLY.items()}
+
+
 # Every module of the package, then ``ScwRequest`` and all that inherits from it, however it was
 # written; in a process of its own, because the tests load the probe, which has a subclass.
 SUBCLASSES = """
 import importlib, pkgutil, infra
 for one in pkgutil.walk_packages(infra.__path__, "infra."):
-    if not one.name.endswith(".__main__"):
+    if not one.name.endswith(".__main__") and one.name not in {skipped}:
         importlib.import_module(one.name)
 from infra.domain.guard.scw_identity import ScwRequest
 {extra}
@@ -646,11 +675,16 @@ print(sorted(below(ScwRequest)))
 def test_no_loaded_class_of_src_inherits_from_the_request() -> None:
     # The forms the scan above cannot see. Known limit: a request made without a subclass
     # (``object.__setattr__``, another object with the two fields) is left to the review and mypy.
+    skipped = [name for name, only in PLATFORM_ONLY.items() if sys.platform != only]
     two_steps = "A: type = ScwRequest\nB = A\nclass R(B): ...\nclass Q(R): ..."
     for extra, expected in (("", "[]"), (two_steps, "['Q', 'R']")):
-        code = SUBCLASSES.format(extra=extra)
+        code = SUBCLASSES.format(extra=extra, skipped=skipped)
         done = subprocess.run(  # noqa: S603 (this interpreter, a constant text)
-            [sys.executable, "-c", code], capture_output=True, text=True, timeout=120, check=False
+            [sys.executable, "-c", code],
+            capture_output=True,
+            encoding="utf-8",
+            timeout=120,
+            check=False,
         )
         assert (done.returncode, done.stdout.strip()) == (0, expected), done.stderr
 
