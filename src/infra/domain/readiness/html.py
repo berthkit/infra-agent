@@ -14,10 +14,13 @@ import base64
 import hashlib
 from collections.abc import Mapping
 from dataclasses import dataclass
+from functools import partial
 from typing import Final, get_args
 
 from jinja2 import DictLoader, Environment, StrictUndefined
 
+from infra.domain.readiness.analysis import Analysis
+from infra.domain.readiness.analysis_view import analysis_blocks
 from infra.domain.readiness.models import Meta, Readiness
 from infra.domain.readiness.summary import Summary
 from infra.domain.readiness.view import Texts, build_view
@@ -54,11 +57,21 @@ def environment(template: str, style: str) -> Environment:
     return env
 
 
-def render_html(report: Readiness, summary: Summary, assets: Assets) -> str:
+def render_html(
+    report: Readiness,
+    summary: Summary,
+    assets: Assets,
+    analysis: Analysis | None = None,
+    *,
+    left_out: bool = False,
+) -> str:
     """The page, with LF and the same text on every system. A language without texts is a
-    ``KeyError``, never a report in another language."""
+    ``KeyError``, never a report in another language. ``analysis``: only one that passed every
+    check; ``left_out``: the file has one that did not."""
     language = report.meta.language
-    view = build_view(report, summary, assets.texts[language])
+    remark = "ai_shown" if analysis is not None else "ai_left_out" if left_out else None
+    section = None if analysis is None else partial(analysis_blocks, part=analysis)
+    view = build_view(report, summary, assets.texts[language], remark, section)
     digest = hashlib.sha256(assets.style.encode("utf-8")).digest()
     html = (
         environment(assets.template, assets.style)

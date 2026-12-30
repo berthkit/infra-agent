@@ -6,15 +6,16 @@ from collections.abc import Callable
 from dataclasses import replace
 from decimal import Decimal
 from functools import partial
-from typing import Any, get_args
+from typing import Any, Literal, get_args, get_origin
 
 import pytest
 from pydantic import BaseModel
 from test_readiness_check import data, unused
 from test_readiness_html import ASSETS, Page, full, places, render, replaced, report
 
+from infra.domain.readiness import analysis as a
+from infra.domain.readiness import analysis_view, html, summary, switches, view
 from infra.domain.readiness import models as m
-from infra.domain.readiness import summary, switches, view
 from infra.domain.readiness import values as v
 from infra.domain.readiness.html import LANGUAGES, render_html
 from infra.domain.readiness.view import FIXED, FIXED_DATA
@@ -332,6 +333,7 @@ GROUPS: dict[str, Any] = {
     "DataClass": m.DataClass | m.Undeclared,
     "Critical": m.CriticalFunction | m.Undeclared,
     "ManagedBy": m.ManagedBy | m.Unknown,
+    **{"ClaimKind": a.ClaimKind, "NoteSeverity": a.NoteSeverity, "AcceptedBy": a.AcceptedBy},
 }
 FIELD = {"Support": "status", "DataReadCheck": "status", "Identity": "result"}
 
@@ -343,7 +345,9 @@ def test_every_word_of_the_format_has_a_label() -> None:
             expected = set(m.Attributes.model_fields)
         elif group == "Flag":
             expected = {"yes", "no"}
-        elif group == "Verdict" or source is None:
+        elif group == "Digest":
+            expected = set(a.Digests.model_fields)
+        elif source is None or get_origin(source) is Literal:
             expected = set(get_args(source or getattr(v, group)))
         else:
             models = get_args(source) or (source,)
@@ -372,5 +376,6 @@ def test_the_fixed_texts_promise_nothing_and_name_nothing_private() -> None:
 
 
 def test_every_fixed_text_is_used() -> None:
-    named = set(re.findall(r"\w+", inspect.getsource(view)))
+    sources = "".join(map(inspect.getsource, (view, analysis_view, html)))
+    named = set(re.findall(r"\w+", sources))
     assert {*TEXTS.text, *TEXTS.label, *TEXTS.section} - named == set()

@@ -35,6 +35,7 @@ def test_the_report_and_its_data(source: Path, capsys: pytest.CaptureFixture[str
     assert envelope["data"] == {
         "path": result.as_posix(),
         "sha256": hashlib.sha256(html).hexdigest(),
+        "analysis": "absent",
         "verdict": "feasible_with_changes",
         "rated": 5,
         "not_rated": 1,
@@ -116,3 +117,49 @@ def test_every_process_gives_the_same_bytes(source: Path, seed: str) -> None:
     assert (run.returncode, run.stderr) == (0, b"")
     assert run.stdout.startswith(b"report acme.html\n")
     assert source.with_suffix(".html").read_bytes() == GOLDEN
+
+
+ANALYSIS = (TESTS / "fixtures" / "readiness" / "analysis.yaml").read_text(encoding="utf-8")
+MARK = "CANARY-7f3a"
+
+
+def test_an_analysis_that_is_left_out_is_a_warning(
+    source: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    source.write_text(TEXT + ANALYSIS, encoding="utf-8", newline="\n")  # its digests are zeros
+    assert main(["readiness", "render", str(source), "--json"]) == 0
+    envelope = json.loads(capsys.readouterr().out)
+    assert envelope["data"]["analysis"] == "left_out"
+    assert {(f["code"], f["severity"]) for f in envelope["findings"]} == {
+        ("READINESS-DIGEST-001", "warning")
+    }
+    sentence = b"it did not pass the checks, so the report does not show it."
+    assert source.with_suffix(".html").read_bytes().count(sentence) == 1
+    assert main(["readiness", "render", str(source)]) == 0
+    out, err = capsys.readouterr()
+    assert "analysis: left out of the report" in out and "READINESS-DIGEST-001" in err
+
+
+@pytest.mark.parametrize("options", [(), ("--json",)])
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ('"claim-1"\n        item', f'"{MARK}"\n        item'),
+        ('text: "Made-up: say', f'text: "{MARK} \u0441'),
+        ("rounds: 1", f"rounds: [{MARK}]"),
+        ("rounds: 1", f"rounds: 1\n    {MARK}: {{{MARK}: 1}}"),
+        ('model: "claude-fable-5-2"', f'model: "{MARK}"'),
+        ('gap: "gap-002"', f'gap: "{MARK.lower()}"'),
+        ('kind: "gap", gap: "gap-002"', f'kind: "{MARK}"'),
+        ("undescribed: [", f'undescribed: ["{MARK}", '),
+    ],
+)
+def test_no_output_repeats_a_value_of_the_analysis(
+    source: Path, capsys: pytest.CaptureFixture[str], old: str, new: str, options: tuple[str, ...]
+) -> None:
+    changed = ANALYSIS.replace(old, new, 1)
+    assert changed != ANALYSIS
+    source.write_text(TEXT + changed, encoding="utf-8", newline="\n")
+    assert main(["readiness", "render", str(source), *options]) == 0
+    shown = "".join(capsys.readouterr()) + source.with_suffix(".html").read_text(encoding="utf-8")
+    assert "READINESS-" in shown and MARK.lower() not in shown.lower()

@@ -406,7 +406,9 @@ def build_app(*, cloud: CloudPorts | None = None) -> typer.Typer:
         report = render_report(files.read(), files.source.name, load_report())
         files.write(report.html)
         path = sanitize_text(file.with_suffix(".html").as_posix())
-        return CommandResult(data=report.data(path), text=report.text(path))
+        return CommandResult(
+            findings=report.warnings, data=report.data(path), text=report.text(path)
+        )
 
     register_price(readiness, _PlainUsage)
     app.add_typer(readiness, name="readiness")

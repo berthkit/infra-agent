@@ -1,16 +1,20 @@
 """The report in Polish: the same report as in English, with other fixed texts (Z2.7b.2e)."""
 
 import re
+from functools import partial
 from pathlib import Path
 from string import Formatter
 from typing import Any
 
 import pytest
+from test_readiness_analysis import PART
 from test_readiness_check import data
 from test_readiness_html import ASSETS, full, render, report
 from test_readiness_view import STATEMENTS, sections
 
 from infra.domain.readiness import view
+from infra.domain.readiness.analysis import Analysis
+from infra.domain.readiness.analysis_view import analysis_blocks
 from infra.domain.readiness.html import LANGUAGES
 from infra.domain.readiness.model_text import text_problem
 from infra.domain.readiness.summary import summarize
@@ -56,13 +60,17 @@ def test_the_polish_page_is_the_same_bytes() -> None:
 
 def test_no_english_text_is_left_in_a_polish_report() -> None:
     """Span by span: what does not change with the language is data of the file or a source."""
-    shown = []
+    shown, part = [], Analysis.model_validate(PART)
     for language in LANGUAGES:
         made = full(language)
-        shown.append(leaves(build_view(made, summarize(made), ASSETS.texts[language])))
+        blocks = partial(analysis_blocks, part=part)
+        view_ = build_view(made, summarize(made), ASSETS.texts[language], "ai_shown", blocks)
+        shown.append(leaves(view_))
     english, polish = shown
     assert list(polish) == list(english)  # the same places, links and rows
-    known = " ".join([str(full().model_dump(mode="json", by_alias=True)), *SAME, *STATEMENTS])
+    known = " ".join(
+        [str(full().model_dump(mode="json", by_alias=True)), *SAME, *STATEMENTS, str(part)]
+    )
     known += " Made up protection Made up interface "  # the titles of the groups
     known += str([*view.FIXED.values(), *view.FIXED_DATA.values()])
     same = {text for key, text in polish.items() if key.endswith(".text") and english[key] == text}

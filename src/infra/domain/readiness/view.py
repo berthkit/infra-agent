@@ -94,7 +94,7 @@ def _block(
     return {"id": key, "title": title, "lines": [*lines], "head": [*head], "rows": [*rows]}
 
 
-class _View:
+class View:
     def __init__(self, report: m.Readiness, summary: Summary, texts: Texts) -> None:
         self.report, self.summary, self.texts = report, summary, texts
         self.labels = {item.id: item.label for item in report.inventory.items}
@@ -116,6 +116,13 @@ class _View:
 
     def label(self, key: str) -> str:
         return self.texts.label[key]
+
+    def link(self, text: str, to: str = "") -> Line:
+        """An identifier, a number or a word, as a link when ``to`` names a place."""
+        return _plain(text, to)
+
+    def lines(self, *lines: Line) -> Block:
+        return _block(lines=lines)
 
     def say(self, key: str, **values: object) -> Line:
         return _plain(self.text(key, **values))
@@ -203,7 +210,7 @@ class _View:
 
     # --- the first page ----------------------------------------------------------------
 
-    def first_page(self) -> list[Block]:
+    def first_page(self, remark: str | None = None) -> list[Block]:
         meta, counted = self.report.meta, self.summary
         ratings = {str(rating): count for rating, count in counted.ratings.items()}
         word = self.word("Verdict", counted.verdict)
@@ -223,6 +230,8 @@ class _View:
         none = self.text("no_version")
         versions = f"{meta.tool_version or none}; {meta.catalog_version or none}"
         lines = [_strong(verdict), self.say("ratings", **ratings), self.say("definition")]
+        if remark is not None:
+            lines.append(self.say(remark))
         facts: list[tuple[str, Cell]] = [
             ("customer", [self.free(meta.customer)]),
             ("id", [_plain(meta.report_id)]),
@@ -844,14 +853,22 @@ class _View:
         return [self.facts(facts)]
 
 
-def build_view(report: m.Readiness, summary: Summary, texts: Texts) -> dict[str, Any]:
-    view = _View(report, summary, texts)
+def build_view(
+    report: m.Readiness,
+    summary: Summary,
+    texts: Texts,
+    remark: str | None = None,
+    analysis: Callable[[View], list[Block]] | None = None,
+) -> dict[str, Any]:
+    """``remark``: the text about the analysis on the first page; ``analysis``: its section."""
+    view = View(report, summary, texts)
     sections = {
-        "summary": view.first_page,
+        "summary": lambda: view.first_page(remark),
         "scope": view.scope,
         "inventory": view.inventory,
         "mapping": view.mapping,
         "gaps": view.gaps,
+        **({} if analysis is None else {"analysis": lambda: analysis(view)}),
         "dataAndState": view.data,
         "cost": view.costs,
         "exitPlan": view.plan,
