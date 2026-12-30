@@ -16,6 +16,7 @@ from typing import Final
 
 from infra.domain.readiness import models as m
 from infra.domain.readiness import values as v
+from infra.domain.readiness.analysis import FIELD_NAMES
 from infra.domain.readiness.switches import GAP, Hit, switch_hits
 from infra.domain.results import Finding, Location
 from infra.domain.tenancy.secrets import render_path
@@ -45,7 +46,7 @@ def _location(parsed: Parsed, path: DataPath, *, key: bool = False) -> Location:
     shown = [_HIDDEN if m.is_identifier_map(path[:n]) else step for n, step in enumerate(path)]
     if key:
         shown[-1] = _HIDDEN
-    field = render_path(shown, m.FIELD_NAMES)
+    field = render_path(shown, FIELD_NAMES)
     return Location(path=parsed.path, line=line, column=column, field=field)
 
 

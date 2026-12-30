@@ -4,12 +4,12 @@ The data of a readiness report: what an organization runs on AWS, what stands in
 
 **The file is confidential:** it describes the account of a customer. Do not commit it to a shared repository. An example with made-up data only is [synthetic.yaml](../../tests/fixtures/readiness/synthetic.yaml).
 
-[`infra readiness render`](../commands/readiness-render.md) makes the report. The reader checks its shape, the grammar of each value, secrets, identifiers of the account and the [rules between the sections](#rules-between-the-sections). A file with any finding gives no report.
+[`infra readiness render`](../commands/readiness-render.md) makes the report. The reader checks its shape, the grammar of each value, secrets, identifiers of the account and the [rules between the sections](#rules-between-the-sections). A file with any finding gives no report, but a finding of the optional [`analysis`](#checks-of-the-analysis) only takes that part out.
 
 ## Rules of the file
 
 - One YAML document with the strict rules of [files that people edit](../codes.md#input-codes). The field `format` stands in place of `apiVersion` and `kind`.
-- **Every key is written.** Only `via` of a source, `targetRegion` of a mapping and single attributes of a resource may be left out. A value that nobody assessed is `{status: "not_assessed", reason: …}`, never a missing key.
+- **Every key is written.** Only `analysis`, `via` of a source, `targetRegion` of a mapping and single attributes of a resource may be left out. A value that nobody assessed is `{status: "not_assessed", reason: …}`, never a missing key.
 - A list that can be unassessed is `{status: "assessed", rows: […]}`; empty `rows` mean that there is nothing.
 - Lists may be in any order: the reader sorts them.
 - **Labels, not identifiers.** `redaction: "collected"` states that the author replaced the identifiers of the account with labels: `account-1`, `bucket-3`, and `service-1..3` for a `count` of 3. A label has no run of 8 digits. The reader looks for [known forms of identifiers](#identifiers-that-the-reader-finds), but it cannot prove that statement.
@@ -34,6 +34,22 @@ What to do about each code is in [codes](../codes.md#readiness-codes). The field
 | `READINESS-EVIDENCE-001` | `tested` is `true` exactly when a test has the result `verified` |
 
 The reader checks that a rating fits its proof, not that the proof is true.
+
+### Checks of the analysis
+
+These read [`analysis`](#analysis) only. One finding takes the whole part out of the report, and `infra` corrects nothing in it. A finding is a warning, because the report without the part is still made.
+
+| Code | Rule |
+| --- | --- |
+| `READINESS-PROPOSAL-001` | the shape of `proposal`: at most 40 claims, 12 of them for one resource, each with 1 to 8 different `refs`; an id stands once; a ref names a setting or a condition of the resource, or a gap, that is in the file; the resource of a claim is one of those that its refs name; a `loss` names an [open](#settings-gaps-and-weights) setting, a condition with `no` or `unknown`, or a gap |
+| `READINESS-PROPOSAL-002` | a claim names each used open setting with the aspect `security`, `durability` or `availability`, each condition with `no` or `unknown`, and each gap `blocker`, itself or through one of its settings or conditions |
+| `READINESS-TEXT-001` | each `text` has 1 to 600 characters: letters of `meta.language`, spaces and `. , ; : ! ? ( ) - ' "`, a dash and the quotation marks of Polish, in the form NFC. It has no digit and no numeral in words or Roman letters, names no regulation and no certification, calls nothing tested, promises no savings, and does not say that a gap or a risk is settled or speak about the verdict |
+| `READINESS-REVIEW-001` | the shape of `review`; two different [models that `infra` knows](#analysis), whatever name of each the file uses; at most 40 combinations, each with 2 to 8 different refs that are in the file; at most 40 notes, each about a claim and none `blocking`; `undescribed` names combinations, each once |
+| `READINESS-DIGEST-001` | the digests of `proposal`, `reviewResult`, `report` and `blindList` fit the file, and so do the three in `acceptance` |
+
+The words are looked for in English and Polish, whatever the language of the report. **The lists of words are not full,** and no rule compares a text with its refs: read the texts before you accept them.
+
+A secret or an identifier of the account in `analysis` stops the whole file, like anywhere else, with exit code 1 and without a report. Correct the part or remove it.
 
 ### Settings, gaps and weights
 
@@ -119,6 +135,8 @@ A name in *italics* is a list of [words](#words). `origin`, `claim` and `sources
 | `exitPlan`, `testPlan` | sections below, or not assessed |
 | `sources` | map from an id to `{title, ref, read, via}`: a text, a [ref](#values), the date of reading and *Via*, which is optional |
 | `switchAssessments` | [assessments](#settings) of settings, written by a person; `infra` writes `[]` |
+
+The optional key `analysis` stands beside these fields, see [below](#analysis).
 
 ### `meta`
 
@@ -275,6 +293,28 @@ What to test. This is not a proof of a test.
 | `preparedBy`, `reviewedBy` | role; the second may be `null` |
 | `declarationProof` | `{method, digest}` or `null` |
 | `vendorCompensation` | `{value: "none"}` or `{value: "present", text}` |
+
+### `analysis`
+
+Claims of an AI model about the report, and the record of their review by another model. The key is optional: a report is complete without it. The models are called outside `infra`, which checks this part and shows it in a section of its own. A claim changes no state, gap, verdict or number.
+
+| Field | Value |
+| --- | --- |
+| `proposal` | `{origin: "model", claims}`; a claim is `{id, item, kind, claim: "assessment", refs, text}` with the kind `loss` or `risk` |
+| `review` | `{author, reviewer, checkedWith, rounds, runsStarted, blindList, result, digests, acceptance}` |
+
+- **`refs`** are `{kind: "switch", item, switch}`, `{kind: "condition", item, condition}` or `{kind: "gap", gap}`.
+- **Ids** are `claim-<number>`, `combination-<number>` and `note-<number>`. The report numbers its rows itself and shows none of them.
+- **`author` and `reviewer`** are `{model, instructionsVersion, instructionsDigest}`. `infra` knows two models, `claude-opus-5-6` and `claude-fable-5-2`, both of the family Claude; it also reads their names with a region, a provider or a date around them. The report shows the name of the table.
+- **`checkedWith`** is a released version of `infra` or a whole commit of 40 hex digits; `rounds` is 1 to 3; `runsStarted` and `instructionsVersion` are 1 to 1000.
+- **`blindList`** is `{combinations}` with `{id, refs, text}`: what the reviewer found before it saw the claims.
+- **`result`** is `{notes, undescribed}`. A note is `{id, claimId, severity, text}` with `minor`, `important` or `blocking`; `undescribed` holds the ids of combinations that no claim describes, as the reviewer says.
+- **`digests`** are `{input, proposal, reviewResult, report, blindList}`. `infra` compares all of them but `input`, which it only shows.
+- **`acceptance`** is `{by, date, proposal, reviewResult, report}` with the role `report-author` or `customer-operator`, never a name.
+
+A digest is SHA-256 of one line of JSON with sorted keys, lists in the order of the reader and no field that is `null`, with a line feed at its end. `report` is the whole report without `analysis`, also with the assessments and gaps of a person. So finish the report first, with the [prices](../commands/readiness-price.md) and the answers of the customer: **a later change of any value takes the analysis out of the report**, and a new version of this format can do the same before the first release.
+
+The digests find a mistake, not a change on purpose: whoever writes the file can write the digests too. `infra` never writes them into a file. It does not check either whether a label names the customer, so check the labels before a model reads them.
 
 ## Words
 

@@ -1,0 +1,73 @@
+# The key analysis for synthetic.yaml, written from scratch for the tests: no model wrote it,
+# and nothing in it comes from a real review. A test fills in the digests that infra computes,
+# so with the zeros below the part is left out. The other digests are those of made-up texts.
+analysis:
+  proposal:
+    origin: "model"
+    claims:
+      - id: "claim-1"
+        item: "inv-001"
+        kind: "risk"
+        claim: "assessment"
+        refs:
+          - {kind: "switch", item: "inv-001", switch: "made-up-copies"}
+          - {kind: "switch", item: "inv-001", switch: "made-up-notices"}
+        text: "Made-up: a removed file cannot be restored, and the notice about it comes late."
+      - id: "claim-2"
+        item: "inv-004"
+        kind: "loss"
+        claim: "assessment"
+        refs:
+          - {kind: "condition", item: "inv-004", condition: "made-up-fixed-size"}
+          - {kind: "gap", gap: "gap-002"}
+        text: "Made-up: the database no longer grows with its load, so a peak can stop it."
+      - id: "claim-3"
+        item: "inv-005"
+        kind: "risk"
+        claim: "assessment"
+        refs:
+          - {kind: "condition", item: "inv-005", condition: "made-up-one-zone"}
+        text: "Made-up: nobody knows whether this network needs another zone."
+  review:
+    author:
+      model: "claude-opus-5-6[1m]"
+      instructionsVersion: 1
+      instructionsDigest: "9234459ec546eeddf1f6d86e83c283a4c54d5b855b173834ef29de24604cbba4"
+    reviewer:
+      model: "claude-fable-5-2"
+      instructionsVersion: 2
+      instructionsDigest: "e1fcfbc333623d22a4a67cb94f5e3b2b68b59afc98599f0fa01c69a742338d70"
+    checkedWith: "0.1.0"
+    rounds: 1
+    runsStarted: 2
+    blindList:
+      combinations:
+        - id: "combination-1"
+          refs:
+            - {kind: "switch", item: "inv-001", switch: "made-up-copies"}
+            - {kind: "switch", item: "inv-001", switch: "made-up-notices"}
+          text: "Made-up: the customer learns too late that a file is lost."
+        - id: "combination-2"
+          refs:
+            - {kind: "condition", item: "inv-003", condition: "made-up-one-zone"}
+            - {kind: "gap", gap: "gap-001"}
+          text: "Made-up: a zone that fails takes the database and its copy with it."
+    result:
+      notes:
+        - id: "note-1"
+          claimId: "claim-1"
+          severity: "minor"
+          text: "Made-up: say who gets the notice."
+      undescribed: ["combination-2"]
+    digests:
+      input: "949bc9f6c639a058294f7a5728cadd20c89963201c86c511b9a044b254b907a2"
+      proposal: "0000000000000000000000000000000000000000000000000000000000000000"
+      reviewResult: "0000000000000000000000000000000000000000000000000000000000000000"
+      report: "0000000000000000000000000000000000000000000000000000000000000000"
+      blindList: "0000000000000000000000000000000000000000000000000000000000000000"
+    acceptance:
+      by: "report-author"
+      date: 2026-11-02
+      proposal: "0000000000000000000000000000000000000000000000000000000000000000"
+      reviewResult: "0000000000000000000000000000000000000000000000000000000000000000"
+      report: "0000000000000000000000000000000000000000000000000000000000000000"

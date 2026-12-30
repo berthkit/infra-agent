@@ -10,7 +10,7 @@ identifier that does not exist, a fact without a source, a rating without its pr
 here: they come with their own codes. ``ORDER`` of a row is the key its list is sorted by.
 """
 
-from typing import ClassVar, Literal
+from typing import Any, ClassVar, Literal, cast
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, ValidationInfo, field_validator
 from pydantic.alias_generators import to_camel
@@ -23,6 +23,27 @@ from infra.domain.yaml_input import DataPath
 class Model(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, strict=True, alias_generator=to_camel)
     ORDER: ClassVar[tuple[str, ...]] = ("id",)
+
+
+def _key(row: object) -> tuple[Any, ...]:
+    """The sort key of a row: its fields ``ORDER`` (null as an empty text), then all of it, so
+    rows with equal keys have one order too."""
+    if not isinstance(row, Model):
+        return (row,)
+    return (*(getattr(row, name) or "" for name in row.ORDER), row.model_dump_json())
+
+
+def ordered[T](value: T) -> T:
+    """The same value with every list in the one order of the report."""
+    made: object = value
+    if isinstance(value, BaseModel):
+        fields = {name: ordered(getattr(value, name)) for name in type(value).model_fields}
+        made = value.model_copy(update=fields)
+    elif isinstance(value, dict):
+        made = {key: ordered(value[key]) for key in sorted(value)}
+    elif isinstance(value, tuple):
+        made = tuple(sorted((ordered(item) for item in value), key=_key))
+    return cast(T, made)
 
 
 class NotAssessed(Model):
@@ -620,11 +641,15 @@ def is_identifier_map(path: DataPath) -> bool:
     return path in IDENTIFIER_MAPS or (path[:1] == ("switches",) and path[2:] == ("options",))
 
 
-# Every field name of the format: only these, and valid identifiers, go into the path of a
-# finding.
-FIELD_NAMES = frozenset(
-    info.alias or name
-    for model in tuple(globals().values())
-    if isinstance(model, type) and issubclass(model, Model)
-    for name, info in model.model_fields.items()
-)
+def field_names(namespace: dict[str, object]) -> frozenset[str]:
+    """The field names of the models of a module: only these, and valid identifiers, go into
+    the path of a finding."""
+    return frozenset(
+        info.alias or name
+        for model in tuple(namespace.values())
+        if isinstance(model, type) and issubclass(model, Model)
+        for name, info in model.model_fields.items()
+    )
+
+
+FIELD_NAMES = field_names(globals())

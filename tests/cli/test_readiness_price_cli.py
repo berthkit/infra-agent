@@ -90,6 +90,17 @@ def test_the_rows_fit_into_the_file(
     assert capsys.readouterr().out == out
 
 
+def test_an_analysis_changes_no_row(
+    tmp_path: Path, pages: Pages, capsys: pytest.CaptureFixture[str]
+) -> None:
+    analysis = (FIXTURES / "readiness" / "analysis.yaml").read_text(encoding="utf-8")
+    shown = []
+    for part in ("", analysis, "analysis: 1\n"):  # none, one of the right shape, a broken one
+        assert run(tmp_path, READY + part) == 0
+        shown.append(capsys.readouterr())
+    assert shown[0] == shown[1] == shown[2]
+
+
 def test_what_to_set_before_the_rows_are_pasted(
     tmp_path: Path, pages: Pages, capsys: pytest.CaptureFixture[str]
 ) -> None:
