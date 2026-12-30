@@ -94,6 +94,18 @@ text:
   no_reviewer: "nobody"
   no_proof: "no proof"
   no_version: "not given"
+  # The analysis by AI. No field of the file changes one of these.
+  ai_made: "AI models prepared this part. It changes no state, gap, verdict or number of the report: infra takes or computes those from the other parts of the file. infra does not check whether the models named every combination of settings that matters."
+  ai_stated: "Four things are only a statement of the author of the report: that the review took place, which models were used, what they were given and who accepted this part. infra confirms none of them. It checked only the form of the analysis and whether it fits the rows of the report."
+  ai_called: "The models were called outside infra."
+  ai_family: "Both models are of one family ({family}), so they can miss the same things."
+  ai_shown: "The report has a separate part with an analysis by AI. It does not affect the verdict, and its origin is a statement of the author of the report."
+  ai_left_out: "The file has a part with an analysis by AI, but it did not pass the checks, so the report does not show it."
+  ai_text: "(assessment of a model)"
+  ai_by_author: "(stated by the author of the report)"
+  ai_by_infra: "(computed by infra from this file)"
+  ai_instructions: "instructions version {version}, with the digest:"
+  ai_list: "The reviewer names these combinations as not described by any claim. infra did not work out this list."
 section:
   summary: "First page"
   scope: "Scope"
@@ -108,6 +120,7 @@ section:
   limitations: "Limitations"
   sources: "Sources"
   attestation: "Statements"
+  analysis: "Analysis by AI"
 label:
   accounts: "Accounts"
   access: "Access"
@@ -188,6 +201,20 @@ label:
   versions: "Versions of infra and its catalogue"
   volume: "Volume of data"
   weaker: "Weaker aspects"
+  ai_accepted: "Accepted by"
+  ai_author: "Model that wrote the claims"
+  ai_checked_with: "Checked with infra"
+  ai_claims: "Claims"
+  ai_digests: "Digests"
+  ai_notes: "Notes of the reviewer"
+  ai_record: "Record of the review"
+  ai_reviewer: "Model that reviewed them"
+  ai_rounds: "Rounds"
+  ai_runs: "Runs that were started"
+  ai_undescribed: "Combinations without a claim"
+  claim: "Claim"
+  number: "No."
+  state_here: "State in this report"
 # Labels of the closed lists of the format.
 words:
   Verdict: {not_assessed: "Feasibility was not assessed", blocked: "Blocked", feasible_with_changes: "Feasible with changes", feasible: "Feasible"}
@@ -232,6 +259,10 @@ words:
   ManagedBy: {cloudformation: "managed by CloudFormation", terraform: "managed by Terraform", none: "managed by no tool", unknown: "manager unknown"}
   Attribute: {engine: "engine", engine_version: "version", aurora_mode: "Aurora", size_class: "size", aws_class: "AWS class", storage_gb: "storage in GB", versioning: "versioning", encrypted: "encrypted", high_availability: "high availability"}
   Flag: {"yes": "yes", "no": "no"}
+  ClaimKind: {loss: "loss", risk: "risk"}
+  NoteSeverity: {minor: "minor", important: "important", blocking: "blocking"}
+  AcceptedBy: {report-author: "author of the report", customer-operator: "operator of the customer"}
+  Digest: {input: "input of the models", proposal: "claims", review_result: "result of the review", report: "report without this part", blind_list: "first list of the reviewer"}
 # Statements that every report has, whatever its file says.
 fixed:
   L1: "The report describes the state on the date given on its first page. It does not monitor the account."
@@ -248,3 +279,12 @@ fixed:
   F1: "According to the provider's documentation, a request for data at the target cannot be attributed to a key or an identity from the request logs. These logs carry the names of objects and the source address and are kept for 7 days by default (a setting from 1 to 1825 days)."
   F2: "When a person runs the copy from a workstation, the data passes through that workstation."
   F3: "The migration is partial as long as the state, the keys and the log stay in AWS."
+# The lowercase letters that a text of a model may hold, and what each is compared as.
+letters:
+  allowed: "abcdefghijklmnopqrstuvwxyz"
+  latin: "abcdefghijklmnopqrstuvwxyz"
+# What a text of a model may not say before or after the word for a gap or a risk, without the
+# marks of the letters. The phrases of every language count in every report.
+settled:
+  before: "no, without"
+  after: "does not exist, do not exist, is not there"

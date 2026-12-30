@@ -12,7 +12,7 @@ infra readiness render FILE [--json]
 
 | Exit code | Meaning |
 | --- | --- |
-| 0 | report written, whatever its verdict is |
+| 0 | report written, whatever its verdict is, also when its [analysis by AI](#analysis-by-ai) was left out |
 | 1 | error: `FILE` cannot be read or has a finding, or the report cannot be written (`READINESS-WRITE-001`); nothing was written |
 
 ## Writing
@@ -37,21 +37,30 @@ One page without scripts, images, fonts and links to other pages. Its content se
 - **Costs:** a difference is shown only for one resource with both amounts in one currency and period, never between the two sums.
 - **Fixed statements** about the limits of the report are always there. No field of the file removes one.
 
+### Analysis by AI
+
+A file can hold the claims of an AI model in the optional key [`analysis`](../formats/readiness.md#analysis). The models are called outside `infra`. When the part passes [every check](../formats/readiness.md#checks-of-the-analysis), the report has a section for it after the gaps: the claims with the present state of what each one names, the notes of the reviewer, the combinations that the reviewer missed among the claims, and the record of the review. Fixed sentences say what `infra` did not check. The first page gets one sentence; the verdict, the sums and every other section stay as they are.
+
+When a check fails, the report has no such section and one sentence on its first page says so. **The exit code does not show this:** it is 0, each finding is a warning, and `analysis` in the `--json` data is `left_out`.
+
+Without the key `analysis` the file always gives the report without this part, the same bytes as before the part was added. Remove the key when the command ends with `CLI-INTERNAL-001` on a file that has it.
+
 The fixed texts are in the language of `meta.language`: English (`en`) or Polish (`pl`). Texts of the author, identifiers, dates and amounts stay as they are in the file.
 
 ## Result
 
-Text (not a contract): the path of the report, the verdict with its numbers, the line `settings:` with the counts of open rows and of rows that were not compared, the line `conditions:` with the counts of conditions that are not known and not met, and the reminder that the report is confidential.
+Text (not a contract): the path of the report, the verdict with its numbers, the line `settings:` with the counts of open rows and of rows that were not compared, the line `conditions:` with the counts of conditions that are not known and not met, a line when the analysis was left out, and the reminder that the report is confidential.
 
 The `--json` data ([README.md](README.md#--json)):
 
 ```json
-{"path": "readiness.html", "sha256": "<64 hex digits>", "verdict": "feasible_with_changes", "rated": 5, "not_rated": 1, "outside": 1, "protection_not_applicable": 0, "resources": 19, "unassessed_resources": 10, "switches_unread": 2, "switches_without_effect": 2, "switches_not_assessed": 1, "switches_blocking_condition": 0, "not_compared": 5, "conditions_unknown": 1, "conditions_not_met": 1}
+{"path": "readiness.html", "sha256": "<64 hex digits>", "analysis": "absent", "verdict": "feasible_with_changes", "rated": 5, "not_rated": 1, "outside": 1, "protection_not_applicable": 0, "resources": 19, "unassessed_resources": 10, "switches_unread": 2, "switches_without_effect": 2, "switches_not_assessed": 1, "switches_blocking_condition": 0, "not_compared": 5, "conditions_unknown": 1, "conditions_not_met": 1}
 ```
 
 | Field | Meaning |
 | --- | --- |
 | `path`, `sha256` | the report beside `FILE`, as `FILE` was given; the digest of its bytes |
+| `analysis` | `absent` (the file has none), `shown` or `left_out` |
 | `verdict` | `not_assessed`, `blocked`, `feasible_with_changes` or `feasible`; read it only with the numbers below |
 | `rated`, `not_rated` | rows of `inventory.items` with and without a rating |
 | `outside` | rows that `infra` cannot deploy and does not plan to |

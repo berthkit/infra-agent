@@ -349,10 +349,32 @@ def unreadable(failed: Failed) -> tuple[None, list[Finding], None]:
     return None, list(failed.findings), None
 
 
+def validate_part[M: BaseModel](
+    data: object, model: type[M], kind: HumanFile, base: DataPath = ()
+) -> tuple[M | None, list[tuple[DataPath, str]]]:
+    """``data``, which stands at ``base`` of its file, as the model, or the place and the fixed
+    text of each error."""
+    problems: list[tuple[DataPath, str]] = []
+    try:
+        return model.model_validate(data), problems
+    except ValidationError as exc:
+        for error in exc.errors(include_input=False, include_url=False):
+            path = data_path(model, error["loc"])
+            if str(error["type"]).startswith("union_tag_"):
+                # Point at the field that selects the variant (type, method, cloud).
+                selector = str((error.get("ctx") or {}).get("discriminator", "")).strip("'")
+                if selector:
+                    path = (*path, selector)
+            here = (*base, *path)
+            problems.append((here, error_message(error, _value_at(data, path), here, kind)))
+        return None, problems
+
+
 def check_text[M: BaseModel](
-    text: str, shown: str, model: type[M], kind: HumanFile
+    text: str, shown: str, model: type[M], kind: HumanFile, *, apart: str | None = None
 ) -> FileCheck[M]:
-    """Secrets, YAML constructs, key names and the model, for the text of one file."""
+    """Secrets, YAML constructs, key names and the model, for the text of one file. The key
+    ``apart`` of the file is scanned like the rest, but the model does not get it."""
     text_hits = scan_text(text)
     findings = [_secret_value(shown, hit, kind) for hit in text_hits]
     parsed = parse(text, shown)
@@ -379,27 +401,20 @@ def check_text[M: BaseModel](
                 location=locate(path),
             )
         )
-    try:
-        obj = model.model_validate(parsed.data)
-    except ValidationError as exc:
-        for error in exc.errors(include_input=False, include_url=False):
-            path = data_path(model, error["loc"])
-            if str(error["type"]).startswith("union_tag_"):
-                # Point at the field that selects the variant (type, method, cloud).
-                selector = str((error.get("ctx") or {}).get("discriminator", "")).strip("'")
-                if selector:
-                    path = (*path, selector)
-            message = error_message(error, _value_at(parsed.data, path), path, kind)
-            findings.append(
-                Finding(
-                    source=kind.source,
-                    severity="error",
-                    code=SCHEMA,
-                    message=message,
-                    location=locate(path),
-                )
-            )
-        return None, findings, parsed
+    data = parsed.data
+    if apart is not None and isinstance(data, dict):
+        data = {key: value for key, value in data.items() if key != apart}
+    obj, problems = validate_part(data, model, kind)
+    findings.extend(
+        Finding(
+            source=kind.source,
+            severity="error",
+            code=SCHEMA,
+            message=message,
+            location=locate(path),
+        )
+        for path, message in problems
+    )
     return obj, findings, parsed
 
 
@@ -446,4 +461,5 @@ __all__ = [
     "raise_findings",
     "unreadable",
     "unsupported_unions",
+    "validate_part",
 ]

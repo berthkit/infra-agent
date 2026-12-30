@@ -4,8 +4,9 @@ import re
 from pathlib import Path
 from typing import get_args, get_origin
 
+from infra.domain.readiness import analysis as a
+from infra.domain.readiness import analysis_rules, rules, switches
 from infra.domain.readiness import models as m
-from infra.domain.readiness import rules, switches
 from infra.domain.readiness import values as v
 
 PAGE = Path(__file__).parents[2] / "docs" / "formats" / "readiness.md"
@@ -26,6 +27,7 @@ TABLES: dict[str, list[type[m.Model]]] = {
     "`testPlan`": [m.TestCase],
     "`evidence`": [m.Evidence],
     "`limitations` and `attestation`": [m.Limitations, m.Attestation],
+    "`analysis`": [a.Analysis],
 }
 SUPPORT: list[type[m.Model]] = [m.ModuleSupport, m.PlannedSupport, m.OutsideSupport]
 
@@ -81,10 +83,13 @@ def test_every_rule_is_on_both_pages() -> None:
     known = {x for x in names if isinstance(x, str) and code.fullmatch(x)}
     assert len(known) == 11
     assert {row[0].strip("`") for row in rows("Rules between the sections")} == known
+    of_analysis = {x for x in vars(analysis_rules).values() if isinstance(x, str) and code.match(x)}
+    assert len(of_analysis - known) == 5
+    assert {row[0].strip("`") for row in rows("Checks of the analysis")} == of_analysis
     index = (PAGE.parents[1] / "codes.md").read_text(encoding="utf-8")
     listed = set(re.findall(r"^\| `(READINESS-[^`]+)` \|", index, flags=re.M))
     others = {"READINESS-SECRET-001", "READINESS-SECRET-002", "READINESS-WRITE-001"}
-    assert listed == known | others
+    assert listed == known | of_analysis | others
 
 
 def test_the_repositories_are_those_of_the_code() -> None:

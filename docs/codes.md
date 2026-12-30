@@ -132,7 +132,7 @@ The choice of a stage in [infra spec show](commands/spec-show.md). Severity `err
 
 ## READINESS codes
 
-The content of a readiness report ([readiness.md](formats/readiness.md)) and the write of its page ([infra readiness render](commands/readiness-render.md)). Severity `error`, exit code 1, `source` `readiness`. A field that does not match the format is `INPUT-SCHEMA-001` with the same source.
+The content of a readiness report ([readiness.md](formats/readiness.md)) and the write of its page ([infra readiness render](commands/readiness-render.md)). Severity `error`, exit code 1, `source` `readiness`; the five codes at the end are warnings and stop nothing. A field that does not match the format is `INPUT-SCHEMA-001` with the same source.
 
 | Code | When | What to do |
 | --- | --- | --- |
@@ -150,6 +150,11 @@ The content of a readiness report ([readiness.md](formats/readiness.md)) and the
 | `READINESS-PLAN-001` | the point of no return stands twice, not at the cutover or differs from `stores`, or a step requires itself or a later one | correct the steps |
 | `READINESS-EVIDENCE-001` | `tested` does not fit the results of `tests` | write `true` only with a test that is `verified` |
 | `READINESS-WRITE-001` | at the name of the report stands something else than a report of `infra` (another file, a link, a directory), or the write failed; what was there is unchanged | move it away or rename the readiness file; for a failed write check the permissions and the free space |
+| `READINESS-PROPOSAL-001` | the claims of a model do not have the [shape](formats/readiness.md#checks-of-the-analysis), or one points at nothing or at the wrong resource; the report leaves the analysis out | make the claims again or correct the refs; or remove `analysis` |
+| `READINESS-PROPOSAL-002` | a used setting that protects data, a condition or a blocker has no claim | add a claim that names it |
+| `READINESS-TEXT-001` | a text of a model holds a sign, a numeral or a statement that is not allowed there | write the text without it |
+| `READINESS-REVIEW-001` | the record of the review does not have its shape, names one model twice or an unknown one, points at nothing or has a note that blocks | review the claims again; correct the record |
+| `READINESS-DIGEST-001` | the report, the claims or the review changed after they were reviewed or accepted | review and accept them again; never copy a new digest into an old acceptance |
 
 ## PRICING codes
 

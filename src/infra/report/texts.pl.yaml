@@ -94,6 +94,18 @@ text:
   no_reviewer: "nikt"
   no_proof: "brak dowodu"
   no_version: "nie podano"
+  # The analysis by AI. No field of the file changes one of these.
+  ai_made: "Tę część przygotowały modele AI. Nie zmienia ona stanów, luk, werdyktu ani liczb w raporcie: infra bierze je albo wylicza z pozostałych części pliku. infra nie sprawdza, czy modele wskazały wszystkie ważne połączenia ustawień."
+  ai_stated: "Cztery informacje są tylko oświadczeniem autora raportu: że recenzja się odbyła, jakich modeli użyto, co dostały na wejściu i kto przyjął tę część. infra żadnej z nich nie potwierdza. Sprawdziła tylko budowę analizy i to, czy pasuje ona do wierszy raportu."
+  ai_called: "Modele wywołano poza narzędziem."
+  ai_family: "Oba modele są z jednej rodziny ({family}), więc mogą przeoczyć to samo."
+  ai_shown: "Raport ma osobną część z analizą AI. Nie wpływa ona na werdykt, a jej pochodzenie oświadcza autor raportu."
+  ai_left_out: "Plik ma część z analizą AI, ale nie przeszła ona kontroli, więc raport jej nie pokazuje."
+  ai_text: "(ocena modelu)"
+  ai_by_author: "(podane przez autora raportu)"
+  ai_by_infra: "(policzone przez infra z tego pliku)"
+  ai_instructions: "wersja instrukcji {version}, skrót:"
+  ai_list: "Recenzent podał te kombinacje jako nieopisane w żadnym twierdzeniu. infra nie wyliczyła tej listy."
 section:
   summary: "Pierwsza strona"
   scope: "Zakres"
@@ -108,6 +120,7 @@ section:
   limitations: "Ograniczenia"
   sources: "Źródła"
   attestation: "Oświadczenia"
+  analysis: "Analiza AI"
 label:
   accounts: "Konta"
   access: "Dostęp"
@@ -188,6 +201,20 @@ label:
   versions: "Wersje infra i jej katalogu"
   volume: "Ilość danych"
   weaker: "Słabsze aspekty"
+  ai_accepted: "Kto przyjął"
+  ai_author: "Model, który napisał twierdzenia"
+  ai_checked_with: "Sprawdzono wersją infra"
+  ai_claims: "Twierdzenia"
+  ai_digests: "Skróty"
+  ai_notes: "Uwagi recenzenta"
+  ai_record: "Zapis recenzji"
+  ai_reviewer: "Model, który je sprawdził"
+  ai_rounds: "Rundy"
+  ai_runs: "Rozpoczęte przebiegi"
+  ai_undescribed: "Kombinacje bez twierdzenia"
+  claim: "Twierdzenie"
+  number: "Nr"
+  state_here: "Stan w tym raporcie"
 # Labels of the closed lists of the format.
 words:
   Verdict: {not_assessed: "Nie oceniono wykonalności", blocked: "Zablokowane", feasible_with_changes: "Wykonalne ze zmianami", feasible: "Wykonalne"}
@@ -232,6 +259,10 @@ words:
   ManagedBy: {cloudformation: "zarządza CloudFormation", terraform: "zarządza Terraform", none: "nie zarządza tym żadne narzędzie", unknown: "nie wiadomo, co tym zarządza"}
   Attribute: {engine: "silnik", engine_version: "wersja", aurora_mode: "Aurora", size_class: "wielkość", aws_class: "klasa AWS", storage_gb: "dysk w GB", versioning: "wersjonowanie", encrypted: "szyfrowanie", high_availability: "wysoka dostępność"}
   Flag: {"yes": "tak", "no": "nie"}
+  ClaimKind: {loss: "strata", risk: "ryzyko"}
+  NoteSeverity: {minor: "drobna", important: "ważna", blocking: "blokująca"}
+  AcceptedBy: {report-author: "autor raportu", customer-operator: "operator klienta"}
+  Digest: {input: "dane wejściowe modeli", proposal: "twierdzenia", review_result: "wynik recenzji", report: "raport bez tej części", blind_list: "pierwsza lista recenzenta"}
 # Statements that every report has, whatever its file says.
 fixed:
   L1: "Raport opisuje stan z dnia podanego na pierwszej stronie. Nie monitoruje konta."
@@ -248,3 +279,12 @@ fixed:
   F1: "Według dokumentacji dostawcy na podstawie logów żądań u celu żądań do danych nie da się przypisać do klucza ani tożsamości; logi te zawierają nazwy obiektów i adres źródłowy i trwają domyślnie 7 dni (ustawienie od 1 do 1825 dni)."
   F2: "Gdy człowiek uruchamia kopiowanie ze swojej stacji roboczej, dane przechodzą przez tę stację."
   F3: "Dopóki stan, klucze i log zostają w AWS, przeniesienie jest tylko częściowe."
+# The lowercase letters that a text of a model may hold, and what each is compared as.
+letters:
+  allowed: "aąbcćdeęfghijklłmnńoópqrsśtuvwxyzźż"
+  latin: "aabccdeefghijkllmnnoopqrsstuvwxyzzz"
+# What a text of a model may not say before or after the word for a gap or a risk, without the
+# marks of the letters. The phrases of every language count in every report.
+settled:
+  before: "bez, nie ma, nie bedzie, brak"
+  after: "nie ma, nie bedzie, nie istnieje, nie istnieja, brak, brakuje"
