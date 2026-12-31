@@ -287,4 +287,5 @@ letters:
 # marks of the letters. The phrases of every language count in every report.
 settled:
   before: "no, without"
-  after: "does not exist, do not exist, is not there"
+  after: "does not exist, do not exist, is not there, does not apply, do not apply, doesnt apply,
+    dont apply, handled, been handled, now handled, is obsolete, are obsolete, now obsolete"

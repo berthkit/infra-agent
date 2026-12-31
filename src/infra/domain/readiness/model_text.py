@@ -71,14 +71,23 @@ NUMERALS: Final = _words(
     r"(?:two|three|four|five|six|seven|eight|nine|ten|hundred)fold|(?:hundred|thousand)s?",
     r"(?:m|b|tr)illions?|dozens?|half|halves|thirds?|quarters?|percent\w*|times|twice|thrice",
     r"doubl\w+|tripl\w+",
+    # "first" alone is also an adverb, and "seconds" and "per second" are a unit of time
+    r"(?:the|its|each|every) first|(?<!per )second",
+    r"(?:four|fif|six|seven|eigh|nin|ten|eleven|twelf)ths?",
+    r"(?:(?:thir|four|fif|six|seven|eigh|nine)teen|hundred|thousand|(?:m|b|tr)illion)ths?",
+    r"(?:twen|thir|for|fif|six|seven|eigh|nine)tieths?",
     # Polish
     r"jeden|jedn(?:a|o|ego|ej|emu|ym|ych|ymi|i)|dw(?:a|aj|ie|och|om|oma|oje|ojga|u|iema)|ob(?:a|ie|u|ydw\w*)",
     r"trz(?:y|ej|ech|em|ema)|troje|trojga|czter(?:y|ej|ech|em|ema)|czwor(?:o|ga)|zer(?:o|a|em)",
     r"(?:piec|szesc|dziewiec|dziesiec)(?:iu|ioma|ioro)?|siedem|osiem|(?:siedm|osm)(?:iu|ioma|ioro)",
     r"\w+(?:nascie|nastu|nastoma|dziescia?|dziestu|dziestoma|dziesiat|dziesieciu)",
     r"sto|stu|stoma|dwiescie|(?:trzy|cztery)sta|(?:piec|szesc|siedem|osiem|dziewiec)set|set(?:ka|ki|ek)",
-    r"tysi[ae]c\w*|milion\w*|miliard\w*|tuzin\w*|pol|polow\w*|poltor\w*|cwierc\w*",
-    r"trzeci(?:a|ej|e|ch)|procent\w*|odset\w*|razy|(?!wielo)\w*krotn\w*|podwoj\w*|potroj\w*",
+    r"tysi[ae]c\w*|milion\w*|miliard\w*|bilion\w*|tuzin\w*|pol|polow\w*|poltor\w*|cwierc\w*",
+    r"trzeci(?:a|ej|e|ch|ego|emu|m|mi)?|procent\w*|promil\w*|odset\w*|razy|(?!wielo)\w*krotn\w*|podwoj\w*|potroj\w*",
+    r"(?:pierwsz|czwart|piat|szost|siodm|osm|dziewiat|dziesiat|(?:dwu|trzy|czter)dziest|\w*setn"
+    r"|(?:jede|dwu|trzy|czter|piet|szes|siedem|osiem|dziewiet)nast"
+    r"|(?:piec|szesc|siedem|osiem|dziewiec)dziesiat)(?:y|a|e|ego|ej|emu|ym|ych|ymi|i)",
+    r"drug(?:i|a|ie|iego|iej|iemu|im|ich|imi)|drudzy|pierwsi",
 )
 # These are numerals of English and other words of Polish.
 _ENGLISH_NUMERALS: Final = _words("ten", "tens")
@@ -107,8 +116,9 @@ _SUBJECT: Final = _words(
     r"(?:gap|risk|threat|blocker|problem)s?|(?:luk|ryzyk|zagrozen|blokad)\w*|problem\w*"
 )
 _ENDS: Final = _words(
-    r"disappear\w*|vanish\w*|gone|no longer|ends?|ended|solved|fixed|lifted|ceas\w+",
+    r"disappear\w*|vanish\w*|gone|no longer|ends?|ended|solved|fixed|lifted|ceas\w+|addressed",
     r"znik\w*|przestaj\w*|przestan\w*|ustaj\w*|usta(?:l|la|lo)|ustanie|ustep\w*|ustap\w*|rozwiazan\w*|naprawion\w*|mija\w*",
+    r"dom(?:kn|yk)\w+|z?likwid\w+",
 )
 # What a phrase of Settled says to be gone. The Polish words have the forms that follow a negation,
 # so a sentence in which the risk grows without a copy passes.

@@ -577,6 +577,28 @@ TEXTS = [
     ("There is no known risk.", SETTLES, "There is no copy. Risk stays."),
     ("There is no risk.", SETTLES, "There is no copy."),
     ("To rozwiazuje te luke.", SETTLES, "To pokazuje te luke."),
+    # ordinals: "first" as an adverb and the unit of time are none
+    ("The first backup is missing.", COUNTS, "Stop the writes first."),
+    (
+        "A second region is needed.",
+        COUNTS,
+        "It answers within seconds, with few requests per second.",
+    ),
+    ("Every fourth request fails.", COUNTS, "Every request goes forth and fails."),
+    ("A tenth of the logs is missing.", COUNTS, "The tenant of the logs is missing."),
+    ("The sixteenth queue stops.", COUNTS, "The sixties are over."),
+    ("The thirtieth queue stops.", COUNTS, "The thirsty queue stops."),
+    ("A thousandth of the traffic.", COUNTS, "A part of the traffic."),
+    ("Koszt wzrosnie o promile.", COUNTS, "Koszt wzrosnie, bo to promocja."),
+    ("Biliony wpisow w tabeli.", COUNTS, "Bilans wpisow w tabeli."),
+    # a gap that is said to be settled, and the same word about something else
+    ("The threat was addressed last week.", SETTLES, "The threat is a wrong address."),
+    ("The blocker is handled by the script.", SETTLES, "The risk is that nobody handles errors."),
+    ("This problem has been handled.", SETTLES, "A request has been handled. The risk stays."),
+    ("These risks are obsolete.", SETTLES, "There is a risk of obsolete backups."),
+    ("The blocker is now obsolete.", SETTLES, "The driver is now obsolete."),
+    ("The threat does not apply here.", SETTLES, "The limit does not apply here."),
+    ("Those gaps don't apply.", SETTLES, "Those limits don't apply."),
 ]
 
 
@@ -587,6 +609,16 @@ def test_the_text_of_a_model(refused: str, reason: str, accepted: str) -> None:
     assert problem is not None and reason in problem
     assert refused.strip() == "" or refused.strip(" .") not in problem
     assert text_problem(accepted, text_rules) is None
+
+
+def test_each_ordinal_counts() -> None:
+    english = "fourth fifth sixth seventh eighth ninth tenth eleventh twelfth thirteenth nineteenth"
+    english += " twentieth thirtieth fortieth ninetieth hundredth thousandth millionth billionth"
+    english += " fourteenth fifteenth seventeenth eighteenth fiftieth sixtieth seventieth eightieth"
+    for word in (*english.split(), "trillionth", "fifths", "second", "twenty-first", "se'cond"):
+        assert COUNTS in (text_problem(f"The {word} queue stops.", RULES["en"]) or ""), word
+    for word in ("last", "next", "secondary", "forth", "north", "wealthy", "tense"):
+        assert text_problem(f"The {word} queue stops.", RULES["en"]) is None, word
 
 
 def test_the_letters_are_a_pair() -> None:
