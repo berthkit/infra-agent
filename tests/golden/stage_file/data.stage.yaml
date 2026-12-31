@@ -1,0 +1,53 @@
+# The status of this stage and its last changes, a readable view of the decision log.
+# infra writes this file: do not edit it. infra takes the status from the log, never
+# from here. If the file changed by hand, restore it from the history of the repository
+# or run infra stage sync (docs/formats/stage.md of infra).
+apiVersion: "infra/v0"
+kind: "Stage"
+metadata:
+  client: "acme"
+  project: "shop"
+  environment: "dev"
+  stage: "data"
+dependsOn:
+  - "net"
+  - "dns"
+status: "package-ready"
+tool_version: "0.1.0"
+history:
+  - seq: 1
+    entry_hash: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    status: "expanded"
+    time: "2026-12-01T10:00:00Z"
+    role: "infra-log-writer"
+    op_id: "0000000000000001"
+    author: null
+    tool_version: "0.1.0"
+    run_id: null
+    spec_hash: "1111111111111111111111111111111111111111111111111111111111111111"
+    render_hash: null
+    plan_hash: null
+  - seq: 3
+    entry_hash: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    status: "spec-approved"
+    time: "2026-12-01T10:00:00Z"
+    role: "infra-log-writer"
+    op_id: "0000000000000003"
+    author: "anna@example.com"
+    tool_version: "0.1.0"
+    run_id: null
+    spec_hash: "1111111111111111111111111111111111111111111111111111111111111111"
+    render_hash: null
+    plan_hash: null
+  - seq: 4
+    entry_hash: "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    status: "package-ready"
+    time: "2026-12-01T10:00:00Z"
+    role: "infra-log-writer"
+    op_id: "0000000000000004"
+    author: null
+    tool_version: "0.1.0"
+    run_id: "00000000000000aa"
+    spec_hash: "1111111111111111111111111111111111111111111111111111111111111111"
+    render_hash: "2222222222222222222222222222222222222222222222222222222222222222"
+    plan_hash: "3333333333333333333333333333333333333333333333333333333333333333"

@@ -134,9 +134,16 @@ def test_the_pages_have_no_private_references() -> None:
 def test_what_a_client_gets_has_no_private_references() -> None:
     """The files infra writes in a client's repository and the JSON schemas, as the goldens."""
     golden = ROOT / "tests" / "golden"
-    places = ["init/*", "blueprints/**/*.yaml", "names_lock/*", "yaml_output/*", "*.schema.json"]
+    places = ["init/*", "blueprints/**/*.yaml", "names_lock/*", "stage_file/*"]
+    places += ["yaml_output/*", "*.schema.json"]
     files = [p for place in places for p in sorted(golden.glob(place))]
-    assert {p.parent.name for p in files} >= {"init", "names_lock", "yaml_output", "golden"}
+    assert {p.parent.name for p in files} >= {
+        "init",
+        "names_lock",
+        "stage_file",
+        "yaml_output",
+        "golden",
+    }
     labels = (TASK, DECISION, LABEL)
     texts = {p.name: p.read_text(encoding="utf-8") for p in files}
     assert [name for name, text in texts.items() if any(r.search(text) for r in labels)] == []

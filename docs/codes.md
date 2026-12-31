@@ -4,7 +4,7 @@ Every finding of `infra` has a code `AREA-NAME-NNN`. The same code is in the tex
 
 The severity decides the [exit code](commands/README.md#exit-codes): `error` gives 1, `blocked` gives 2, `approval_required` gives 3; `warning` and `info` do not change it. Where a table has no Severity column, the text above it gives the severity.
 
-`infra bootstrap`, `infra verify` and `infra stage hold`, named in some rows, come with a later version.
+`infra bootstrap`, `infra verify`, `infra stage hold` and `infra stage sync`, named in some rows, come with a later version.
 
 ## CLI codes
 
@@ -46,13 +46,13 @@ An interruption (Ctrl+C; on Linux also SIGTERM and SIGHUP, for example from `doc
 
 ## INPUT codes
 
-Reading and syntax of the YAML files people edit (`client.yaml`, `project.yaml`, `spec.yaml`) and of the tool's file `generated/names.lock.yaml` ([names-lock.md](formats/names-lock.md)), read with the same strict reader. Severity `error`, exit code 1. The message gives the file, line and column, never a value from the file. Formats: [formats/README.md](formats/README.md).
+Reading and syntax of the YAML files people edit (`client.yaml`, `project.yaml`, `spec.yaml`) and of the tool's files `generated/names.lock.yaml` ([names-lock.md](formats/names-lock.md)) and `stage.yaml` ([stage.md](formats/stage.md)), read with the same strict reader. Severity `error`, exit code 1. The message gives the file, line and column, never a value from the file. Formats: [formats/README.md](formats/README.md).
 
-The `source` of `INPUT-READ-001`, `INPUT-YAML-001`, `INPUT-YAML-002` and `INPUT-PATH-001` is `input`; that of `INPUT-SCHEMA-001` is the area of the file: `tenancy` for `client.yaml` and `project.yaml`, `spec` for `spec.yaml`, `names` for `names.lock.yaml`. Messages about `names.lock.yaml` add that the tool writes the file: restore it from the history of the repository instead of editing it.
+The `source` of `INPUT-READ-001`, `INPUT-YAML-001`, `INPUT-YAML-002` and `INPUT-PATH-001` is `input`; that of `INPUT-SCHEMA-001` is the area of the file: `tenancy` for `client.yaml` and `project.yaml`, `spec` for `spec.yaml`, `names` for `names.lock.yaml`, `stage` for `stage.yaml`. In `stage.yaml` the constructs of `INPUT-YAML-002` are `STAGE-FILE-001`, and its messages name `infra stage sync`. Messages about `names.lock.yaml` add that the tool writes the file: restore it from the history of the repository instead of editing it.
 
 | Code | When | What to do |
 | --- | --- | --- |
-| `INPUT-READ-001` | the file is missing, cannot be read, is not a regular file (a directory, a named pipe, a device), is not UTF-8 or is larger than 1 MiB | correct the path or save the file as UTF-8 |
+| `INPUT-READ-001` | the file is missing, cannot be read, is not a regular file (a directory, a named pipe, a device), is not UTF-8 or is larger than 1 MiB; `stage.yaml` also with more than 2000 lines | correct the path or save the file as UTF-8; for `stage.yaml` run `infra stage sync` |
 | `INPUT-YAML-001` | a YAML syntax error, more than one document, a duplicate key or a forbidden character (for example a control character) | correct the file at the given line |
 | `INPUT-YAML-002` | a tag (`!…`), an anchor (`&…`), an alias (`*…`), a merge `<<`, a `%YAML` or `%TAG` directive, a key that is a list or a map | remove the construct and write the value directly |
 | `INPUT-PATH-001` | a path under the directory of the client repository goes through a symbolic link, a junction or another reparse point; the file has more than one hard link; the file changed between the check and the opening; a name is not allowed (`..`, `\`, `:`, a control character, a dot or a space at the end, a Windows device name such as `NUL`); in `infra render` also a name or a directory that is not one of the files of `infra` (reinstall `infra` from a release) and a missing directory of the stage (restore the stage). Links above the directory of the repository are allowed | the message gives the advice for the cause: replace a link with a regular file or directory; save a hard-linked file as a new copy (copy it under a new name and swap them); change a name that is not allowed; if the path could not be checked, check the permissions; then run again |
@@ -207,6 +207,15 @@ Names frozen in `generated/names.lock.yaml` ([names-lock.md](formats/names-lock.
 | `NAMES-LOCK-002` | the file is not what the tool writes (a comment, the order or quotes of keys, the indentation, a BOM); a separate message for CRLF line endings; also from `infra validate`, for the lock of any stage of the project | restore the file from the history of the repository; for CRLF add `* text=auto eol=lf` to `.gitattributes` (`infra init`) and check the file out again |
 | `NAMES-LOCK-003` | a frozen name equals a fixed role name of the tool (`infra-plan` and others); also from `infra validate`, for the lock of any stage of the project | restore the file from the history of the repository; a role of the tool is never a resource of a component |
 | `NAMES-LOCK-004` | the tool needs the name of an existing resource (the decision log bucket, the bucket of the state and the key of the state of an environment), and the `bootstrap` stage has no `generated/names.lock.yaml` or no entry in it (`location.field`); the tool never computes the name then | restore the file from the history of the repository; if the `bootstrap` stage was never rendered, start with `infra bootstrap` |
+
+## STAGE codes
+
+The file `stage.yaml` of a stage ([stage.md](formats/stage.md)). Severity `blocked`, exit code 2, `source` `stage`. The message contains no value from the file. No command of this version reads the file yet.
+
+| Code | When | What to do |
+| --- | --- | --- |
+| `STAGE-FILE-001` | the file is not what the tool writes: a comment, another header, the order or quotes of keys, the indentation, an anchor, an alias, a tag, a directive, `<<`, an empty file; the location gives the line; separate messages for a BOM and for CRLF line endings | restore the file from the history of the repository or run `infra stage sync`; for CRLF first add `* text=auto eol=lf` to `.gitattributes` (`infra init`) and check the file out again |
+| `STAGE-FILE-002` | the file belongs to another client, project, environment or stage than its directory | as above; never copy the file from one stage to another |
 
 ## RENDER codes
 
