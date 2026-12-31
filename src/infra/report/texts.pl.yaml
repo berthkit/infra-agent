@@ -287,4 +287,6 @@ letters:
 # marks of the letters. The phrases of every language count in every report.
 settled:
   before: "bez, nie ma, nie bedzie, brak"
-  after: "nie ma, nie bedzie, nie istnieje, nie istnieja, brak, brakuje"
+  after: "nie ma, nie bedzie, nie istnieje, nie istnieja, brak, brakuje, nie dotyczy,
+    nie dotycza, zerowa, zerowe, zerowy, nieaktualna, nieaktualne, nieaktualny, juz nieaktualna,
+    juz nieaktualne, juz nieaktualny, sie nieaktualna, sie nieaktualne, sie nieaktualny"

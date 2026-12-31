@@ -111,6 +111,26 @@ def test_the_letters_of_both_languages() -> None:
         ("To zgodne z rozporządzeniem.", "regulation", "To zgodne z planem."),
         ("Zagrożenia brak.", "settled", "Kopii brak."),
         ("Der Schlüssel fehlt.", "letters", "Klucza brakuje."),
+        (
+            "Pierwsza próba odtworzenia zawiedzie.",
+            "count",
+            "Najpierw odtworzenie, bo ma pierwszeństwo.",
+        ),
+        ("Drugiego regionu brakuje.", "count", "To drugorzędna sprawa."),
+        ("Trzeci region jest daleko.", "count", "Inny region jest daleko."),
+        ("W czwartym tygodniu.", "count", "W czwartek."),
+        ("Co piąte żądanie ginie.", "count", "W piątek żądanie ginie."),
+        ("Setną część ruchu widać.", "count", "Sedno ruchu widać."),
+        ("Domknięto wszystkie luki.", "settled", "Domknięto okno zmian. Luka zostaje."),
+        ("Migracja domyka tę lukę.", "settled", "Migracja omija tę lukę."),
+        ("Zlikwidowano zagrożenie.", "settled", "Zlikwidowano serwer. Zagrożenie rośnie."),
+        ("Nowy serwer likwiduje ryzyko.", "settled", "Nowy serwer zwiększa ryzyko."),
+        ("Ryzyko jest już nieaktualne.", "settled", "Ryzyko rośnie, gdy kopia jest nieaktualna."),
+        ("Zagrożenie stało się nieaktualne.", "settled", "Ryzyko nieaktualnej kopii rośnie."),
+        ("Ten problem jest nieaktualny.", "settled", "Ten sterownik jest nieaktualny."),
+        ("Blokady nie dotyczą tej bazy.", "settled", "Limity nie dotyczą tej bazy."),
+        ("Zagrożenie nas nie dotyczy.", "settled", "Zagrożenie dotyczy nas wszystkich."),
+        ("Zagrożenie jest zerowe.", "settled", "Ruch jest zerowy, zagrożenie zostaje."),
     ],
 )
 def test_a_polish_text_of_a_model(refused: str, reason: str, accepted: str) -> None:
@@ -120,14 +140,35 @@ def test_a_polish_text_of_a_model(refused: str, reason: str, accepted: str) -> N
     assert text_problem(accepted, rules) is None
 
 
+def test_each_polish_ordinal_counts() -> None:
+    rules = ASSETS.text_rules()["pl"]
+    stems = "pierwsz czwart piąt szóst siódm ósm dziewiąt dziesiąt jedenast dwunast trzynast"
+    stems += " piętnast dziewiętnast dwudziest trzydziest czterdziest pięćdziesiąt setn dwusetn"
+    stems += " czternast szesnast siedemnast osiemnast"
+    stems += " sześćdziesiąt siedemdziesiąt osiemdziesiąt dziewięćdziesiąt"
+    words = [stem + end for stem in stems.split() for end in ("y", "a", "ego", "ej", "ych", "ą")]
+    for word in (*words, "drugi", "drugich", "drudzy", "pierwsi", "trzeci", "trzecią", "trzecim"):
+        assert "count" in (text_problem(f"Kopia {word} ginie.", rules) or ""), word
+    for word in ("piątek", "czwartek", "szóstka", "następna", "drugorzędna", "pierwszeństwo"):
+        assert text_problem(f"Kopia {word} ginie.", rules) is None, word
+
+
 def test_the_phrases_that_say_that_there_is_no_gap() -> None:
     """The exact lists: a shorter one would let a model talk a gap away."""
     phrases = {one: ASSETS.texts[one].settled.model_dump() for one in LANGUAGES}
     assert phrases == {
-        "en": {"before": "no, without", "after": "does not exist, do not exist, is not there"},
+        "en": {
+            "before": "no, without",
+            "after": "does not exist, do not exist, is not there, "
+            "does not apply, do not apply, doesnt apply, dont apply, "
+            "handled, been handled, now handled, is obsolete, are obsolete, now obsolete",
+        },
         "pl": {
             "before": "bez, nie ma, nie bedzie, brak",
-            "after": "nie ma, nie bedzie, nie istnieje, nie istnieja, brak, brakuje",
+            "after": "nie ma, nie bedzie, nie istnieje, nie istnieja, brak, brakuje, "
+            "nie dotyczy, nie dotycza, zerowa, zerowe, zerowy, "
+            "nieaktualna, nieaktualne, nieaktualny, juz nieaktualna, juz nieaktualne, "
+            "juz nieaktualny, sie nieaktualna, sie nieaktualne, sie nieaktualny",
         },
     }
 
